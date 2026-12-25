@@ -1,0 +1,151 @@
+// PocketService of the application: money put aside from a wallet.
+
+import {
+  charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
+} from './store.js?v=2.5.0';
+import { inEuro } from './rates.js?v=2.5.0';
+
+const cents = (amount) => Math.round(amount * 100);
+
+/** In the order they were created. */
+export function pocketsOf(user) {
+  return rows('pockets').filter((pocket) => pocket.ownerId === user.id);
+}
+
+export function walletOf(pocket) {
+  return walletsOf(pocket.ownerId).find((wallet) => wallet.id === pocket.walletId);
+}
+
+/** What the pockets of the user hold together, in euros. */
+export function inPockets(user) {
+  return pocketsOf(user)
+    .reduce((sum, pocket) => sum + cents(inEuro(pocket.balance, walletOf(pocket).currency)), 0) / 100;
+}
+
+/** What the pockets that belong to one wallet hold, in its currency. */
+export function besideWallet(wallet) {
+  return rows('pockets').filter((pocket) => pocket.walletId === wallet.id)
+    .reduce((sum, pocket) => sum + cents(pocket.balance), 0) / 100;
+}
+
+const today = (now) => localIso(now).slice(0, 10);
+
+/** ChronoUnit.MONTHS.between */
+function wholeMonths(now, date) {
+  const [year, month, day] = date.split('-').map(Number);
+  return (year - now.getFullYear()) * 12 + month - 1 - now.getMonth() - (day < now.getDate() ? 1 : 0);
+}
+
+/** How far a pocket is: Pocket.getMissing, isReached, getPercent and getNeededPerMonth. */
+export function progressOf({ balance, targetAmount, targetDate }, now = new Date()) {
+  const target = cents(targetAmount ?? 0);
+  const missing = Math.max(target - cents(balance), 0);
+  const months = targetDate ? wholeMonths(now, targetDate) : 0;
+  return {
+    missing: missing / 100,
+    reached: target > 0 && missing === 0,
+    percent: target > 0 ? Math.floor((Math.min(cents(balance), target) * 100) / target) : 0,
+    perMonth: months >= 1 && missing > 0 ? Math.ceil(missing / months) / 100 : null,
+    late: Boolean(targetDate) && targetDate < today(now),
+  };
+}
+
+function dateProblem(date) {
+  return date && date <= today(new Date()) ? { field: 'targetDate', error: 'Choose a day in the future' } : null;
+}
+
+const frozen = (wallet) => (wallet.status === 'ACTIVE' ? null : `${wallet.nickname} is frozen. Unfreeze it first.`);
+
+export function createPocket(user, { name, wallet, targetAmount, targetDate }) {
+  const from = walletsOf(user.id).find(({ id }) => id === wallet);
+  if (!from) {
+    return { field: 'wallet', error: 'Choose a wallet' };
+  }
+  if (frozen(from)) {
+    return { field: 'wallet', error: frozen(from) };
+  }
+  const problem = dateProblem(targetDate);
+  if (problem) {
+    return problem;
+  }
+
+  const pocket = {
+    id: uuid(),
+    ownerId: user.id,
+    walletId: from.id,
+    name,
+    balance: 0.00,
+    targetAmount,
+    targetDate,
+    createdOn: nowIso(),
+  };
+  rows('pockets').push(pocket);
+  persist();
+  return { pocket };
+}
+
+function ownPocket(user, pocketId) {
+  return pocketsOf(user).find((pocket) => pocket.id === pocketId);
+}
+
+/** Changes the name and the target. The date a pocket already has may have passed. */
+export function editPocket(user, pocketId, { name, targetAmount, targetDate }) {
+  const pocket = ownPocket(user, pocketId);
+  const problem = targetDate === pocket.targetDate ? null : dateProblem(targetDate);
+  if (problem) {
+    return problem;
+  }
+  Object.assign(pocket, { name, targetAmount, targetDate });
+  persist();
+  return { pocket };
+}
+
+const purpose = (pocket, direction) => ({
+  description: `${direction} pocket ${pocket.name}`,
+  category: 'POCKET',
+  counterparty: pocket.name,
+});
+
+export function moveIn(user, pocketId, amount) {
+  const pocket = ownPocket(user, pocketId);
+  const wallet = walletOf(pocket);
+  if (frozen(wallet)) {
+    return { error: frozen(wallet) };
+  }
+  if (wallet.balance < amount) {
+    return { error: `There is not that much in ${wallet.nickname}` };
+  }
+  pocket.balance = (cents(pocket.balance) + cents(amount)) / 100;
+  charge(user, wallet.id, amount, purpose(pocket, 'To'));
+  return { pocket, wallet };
+}
+
+export function takeOut(user, pocketId, amount) {
+  const pocket = ownPocket(user, pocketId);
+  const wallet = walletOf(pocket);
+  if (pocket.balance < amount) {
+    return { error: `There is not that much in ${pocket.name}` };
+  }
+  if (frozen(wallet)) {
+    return { error: frozen(wallet) };
+  }
+  pocket.balance = (cents(pocket.balance) - cents(amount)) / 100;
+  credit(wallet.id, amount, purpose(pocket, 'From'));
+  return { pocket, wallet };
+}
+
+/** Removes the pocket and returns what is in it to its wallet. */
+export function closePocket(user, pocketId) {
+  const pocket = ownPocket(user, pocketId);
+  const wallet = walletOf(pocket);
+  const returned = pocket.balance;
+  if (returned > 0) {
+    const { error } = takeOut(user, pocketId, returned);
+    if (error) {
+      return { error };
+    }
+  }
+  rows('pockets').splice(rows('pockets').indexOf(pocket), 1);
+  persist();
+  return { pocket, wallet, returned };
+}

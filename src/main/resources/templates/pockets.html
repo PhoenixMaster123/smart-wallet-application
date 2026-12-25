@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Pockets', 'wallets', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <nav th:replace="~{fragments/parts :: wallet-tabs('pockets')}"></nav>
+
+    <section class="panel" th:if="${pockets.empty}">
+        <div class="empty">
+            <svg th:replace="~{fragments/parts :: icon('piggy-bank')}"></svg>
+            <h2>Nothing put aside yet</h2>
+            <p>A pocket keeps money apart from what you spend: for a holiday, a gift or a rainy day. You can take it back at any time.</p>
+            <button class="button" type="button" data-open="new-pocket">Create a pocket</button>
+        </div>
+    </section>
+
+    <div class="cards" th:unless="${pockets.empty}">
+        <section class="panel wallet" th:each="pocket : ${pockets}"
+                 th:with="wallet=${pocket.wallet}, currency=${pocket.wallet.currency}, frozen=${pocket.wallet.status.name() == 'INACTIVE'}, perMonth=${pocket.getNeededPerMonth(today)}, in=|in-${pocket.id}|, out=|out-${pocket.id}|, edit=|edit-${pocket.id}|, close=|close-${pocket.id}|"
+                 th:aria-labelledby="|name-${pocket.id}|">
+            <div class="pocket">
+                <span class="level" aria-hidden="true" th:if="${pocket.targetAmount != null}" th:classappend="${pocket.reached} ? 'level-full'"><span th:if="${pocket.percent > 0}" th:styleappend="|height: ${pocket.percent}%|"></span></span>
+                <span class="level level-open" aria-hidden="true" th:if="${pocket.targetAmount == null}"><svg th:replace="~{fragments/parts :: icon('piggy-bank')}"></svg></span>
+                <div class="pocket-text">
+                    <h2 th:id="|name-${pocket.id}|" th:text="${pocket.name}">Holiday</h2>
+                    <p class="muted small" th:if="${#lists.size(wallets) > 1}" th:text="|From ${wallet.nickname}|">From Vault Zero</p>
+                    <p class="wallet-balance num"><span th:text="${@format.major(pocket.balance, currency)}">€140</span><span class="minor" th:text="${@format.minor(pocket.balance, currency)}">.00</span></p>
+                    <p class="muted" th:if="${pocket.targetAmount != null}" th:text="|${pocket.percent}% of ${@format.money(pocket.targetAmount, currency)}|">23% of €600.00</p>
+                    <p class="muted" th:if="${pocket.targetAmount == null and pocket.targetDate != null}" th:text="|Until ${@format.date(pocket.targetDate)}|">Until 1 Jun 2027</p>
+                </div>
+                <details class="menu">
+                    <summary class="icon-button" th:aria-label="|More for ${pocket.name}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
+                    <div class="menu-panel">
+                        <button type="button" th:data-open="${edit}"><svg th:replace="~{fragments/parts :: icon('pencil')}"></svg>Edit</button>
+                        <button type="button" th:data-open="${close}"><svg th:replace="~{fragments/parts :: icon('trash-2')}"></svg>Close</button>
+                    </div>
+                </details>
+            </div>
+
+            <p class="hint" th:if="${pocket.reached}">You have reached your target.</p>
+            <p class="hint" th:if="${pocket.missing.signum() > 0}" th:with="date=${pocket.targetDate}, late=${pocket.targetDate != null and pocket.targetDate.isBefore(today)}"
+               th:text="|${@format.money(pocket.missing, currency)} to go${date == null ? '' : (late ? '. You wanted it by ' : ' by ') + @format.date(date)}${perMonth == null ? '' : ', or ' + @format.money(perMonth, currency) + ' a month'}.|">€460.00 to go by 1 Jun 2027, or €92.00 a month.</p>
+
+            <div class="button-row" th:unless="${frozen}">
+                <button class="button button-small" type="button" th:data-open="${in}">Add money</button>
+                <button class="button button-soft button-small" type="button" th:if="${pocket.balance.signum() > 0}" th:data-open="${out}">Take out</button>
+            </div>
+            <p class="hint" th:if="${frozen}" th:text="|${wallet.nickname} is frozen, so the money stays where it is.|">Vault Zero is frozen, so the money stays where it is.</p>
+
+            <dialog class="dialog" th:id="${in}" th:aria-labelledby="|${in}-title|" th:data-open-now="${rejected.isFor(in)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${in}, |Add money to ${pocket.name}|)}"></div>
+                <form class="form" method="post" th:action="@{/pockets/{id}/deposits(id=${pocket.id})}" novalidate>
+                    <div th:replace="~{fragments/forms :: amount(${in}, 'amount', 'Amount')}"></div>
+                    <p class="hint" th:text="|There is ${@format.money(wallet.balance, currency)} in ${wallet.nickname}.|">There is €36.03 in Vault Zero.</p>
+                    <button class="button button-wide" type="submit">Add money</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:id="${out}" th:aria-labelledby="|${out}-title|" th:data-open-now="${rejected.isFor(out)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${out}, |Take money out of ${pocket.name}|)}"></div>
+                <form class="form" method="post" th:action="@{/pockets/{id}/withdrawals(id=${pocket.id})}" novalidate>
+                    <div th:replace="~{fragments/forms :: amount(${out}, 'amount', 'Amount')}"></div>
+                    <div class="chips" th:if="${pocket.balance.signum() > 0}">
+                        <button class="chip num" type="button" th:data-fill="|${out}-amount|" th:value="${pocket.balance.toPlainString()}" th:text="|All of it, ${@format.money(pocket.balance, currency)}|">All of it, €140.00</button>
+                    </div>
+                    <p class="hint" th:text="|It goes back to ${wallet.nickname}.|">It goes back to Vault Zero.</p>
+                    <button class="button button-wide" type="submit">Take out</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:id="${edit}" th:aria-labelledby="|${edit}-title|" th:data-open-now="${rejected.isFor(edit)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${edit}, |Edit ${pocket.name}|)}"></div>
+                <form class="form" th:action="@{/pockets/{id}(id=${pocket.id})}" th:method="put" novalidate>
+                    <div th:replace="~{fragments/forms :: text(${edit}, 'name', 'Name', ${pocket.name}, 'Holiday, gifts, rainy days', 30)}"></div>
+                    <div th:replace="~{fragments/forms :: small-amount(${edit}, 'targetAmount', 'Target (optional)', ${pocket.targetAmount?.toPlainString()})}"></div>
+                    <div th:replace="~{fragments/forms :: date(${edit}, 'targetDate', 'By when (optional)', ${#strings.toString(pocket.targetDate)}, ${tomorrow})}"></div>
+                    <button class="button button-wide" type="submit">Save changes</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:id="${close}" th:aria-labelledby="|${close}-title|">
+                <div th:replace="~{fragments/forms :: dialog-head(${close}, |Close ${pocket.name}?|)}"></div>
+                <p class="muted" th:text="${pocket.balance.signum() == 0} ? 'There is nothing in it.' : |${@format.money(pocket.balance, currency)} goes back to ${wallet.nickname}.|">€140.00 goes back to Vault Zero.</p>
+                <form th:action="@{/pockets/{id}(id=${pocket.id})}" th:method="delete">
+                    <button class="button button-danger button-wide" type="submit">Close pocket</button>
+                </form>
+            </dialog>
+        </section>
+
+        <section class="wallet-more" th:with="count=${#lists.size(pockets)}">
+            <svg th:replace="~{fragments/parts :: icon('piggy-bank')}"></svg>
+            <p th:text="|${@format.euro(total)} put aside in ${count == 1 ? '1 pocket' : count + ' pockets'}. You can take it back at any time.|">€140.00 put aside in 1 pocket. You can take it back at any time.</p>
+            <button class="button button-soft" type="button" data-open="new-pocket">Create another pocket</button>
+        </section>
+    </div>
+
+    <dialog class="dialog" id="new-pocket" aria-labelledby="new-pocket-title" th:data-open-now="${rejected.isFor('new-pocket')} ? 'true'">
+        <div th:replace="~{fragments/forms :: dialog-head('new-pocket', 'Create a pocket')}"></div>
+        <form class="form" method="post" th:action="@{/pockets}" novalidate>
+            <div th:replace="~{fragments/forms :: text('new-pocket', 'name', 'Name', '', 'Holiday, gifts, rainy days', 30)}"></div>
+            <div th:replace="~{fragments/forms :: wallet('new-pocket', 'wallet', 'Money comes from', ${wallets})}"></div>
+            <div th:replace="~{fragments/forms :: small-amount('new-pocket', 'targetAmount', 'Target (optional)', '')}"></div>
+            <div th:replace="~{fragments/forms :: date('new-pocket', 'targetDate', 'By when (optional)', '', ${tomorrow})}"></div>
+            <button class="button button-wide" type="submit">Create pocket</button>
+        </form>
+    </dialog>
+</main>
+</body>
+</html>

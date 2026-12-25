@@ -134,6 +134,14 @@ from. A payment is declined if the card is frozen or used up, if it would go ove
 the card's monthly limit, or if its wallet cannot pay. Declined payments stay in the
 activity with the reason.
 
+## Pockets
+
+A pocket belongs to one wallet and has its currency. Its money is not part of the
+wallet's balance, so it cannot be spent by accident, and it goes back when the
+pocket is closed. Wallets and pockets together always hold the same amount before
+and after such a move. In the activity it is a movement of its own, and analytics
+leave it out because nothing was spent.
+
 ## Layout
 
 Packages are organised by feature rather than by layer.
@@ -142,6 +150,7 @@ Packages are organised by feature rather than by layer.
 | --- | --- |
 | `app.user`, `app.wallet`, `app.transaction`, `app.subscription` | Model, repository and service per feature |
 | `app.card` | Virtual cards that pay from a wallet |
+| `app.pocket` | Money put aside from a wallet, with an optional target |
 | `app.exchange` | Exchange rates, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
 | `app.web` | Controllers, DTOs and mappers |

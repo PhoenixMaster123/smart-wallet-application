@@ -93,6 +93,16 @@ document.addEventListener('keydown', (event) => {
   });
 });
 
+// A date that is only half typed would be sent as if there was none.
+document.addEventListener('submit', (event) => {
+  const unfinished = [...event.target.elements].find((field) => field.validity?.badInput);
+  if (unfinished) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    unfinished.reportValidity();
+  }
+}, true);
+
 // Sending the same form twice would move the money twice.
 document.addEventListener('submit', (event) => {
   const form = event.target;

@@ -1,0 +1,82 @@
+package app.pocket.model;
+
+import app.user.model.User;
+import app.wallet.model.Wallet;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+/** Money put aside from a wallet. It has the currency of that wallet and goes back there. */
+@Builder
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
+@Entity
+public class Pocket {
+
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @ManyToOne(optional = false)
+    private User owner;
+
+    @ManyToOne(optional = false)
+    private Wallet wallet;
+
+    @Column(nullable = false, length = 30)
+    private String name;
+
+    @Column(nullable = false)
+    private BigDecimal balance;
+
+    /** How much there should be one day, or null. */
+    private BigDecimal targetAmount;
+
+    /** When it should be there, or null. */
+    private LocalDate targetDate;
+
+    @Column(nullable = false)
+    private LocalDateTime createdOn;
+
+    /** What is still missing to the target. */
+    public BigDecimal getMissing() {
+        return targetAmount == null ? BigDecimal.ZERO : targetAmount.subtract(balance).max(BigDecimal.ZERO);
+    }
+
+    public boolean isReached() {
+        return targetAmount != null && getMissing().signum() == 0;
+    }
+
+    /** How much of the target is there. Rounded down, so 100 means that nothing is missing. */
+    public int getPercent() {
+        return targetAmount == null ? 0 : balance.min(targetAmount).multiply(HUNDRED)
+                .divide(targetAmount, 0, RoundingMode.DOWN).intValue();
+    }
+
+    /** What to put aside in each month that is left. Null within the last month and if nothing is missing. */
+    public BigDecimal getNeededPerMonth(LocalDate today) {
+        long months = targetDate == null ? 0 : ChronoUnit.MONTHS.between(today, targetDate);
+
+        return months < 1 || getMissing().signum() == 0
+                ? null : getMissing().divide(BigDecimal.valueOf(months), 2, RoundingMode.UP);
+    }
+}

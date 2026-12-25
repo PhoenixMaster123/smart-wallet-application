@@ -78,9 +78,7 @@ public class CardService {
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Wallet by id " + request.getWallet() + " not found"));
 
-        if (!walletService.isActiveWallet(wallet)) {
-            throw new RejectedException("wallet", "%s is frozen. Unfreeze it first.".formatted(wallet.getNickname()));
-        }
+        walletService.requireActive(wallet, "wallet");
         if (!canCreate(user)) {
             throw new RejectedException("name", "Your %s plan includes %s. Switch to a larger plan to create more."
                     .formatted(user.getPlan().getDisplayName(), user.getPlan().getCardLimitLabel()));
