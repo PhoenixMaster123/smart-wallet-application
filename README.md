@@ -142,6 +142,18 @@ pocket is closed. Wallets and pockets together always hold the same amount befor
 and after such a move. In the activity it is a movement of its own, and analytics
 leave it out because nothing was spent.
 
+## Requests
+
+A request asks one other user for an amount and says which wallet it is for. Only
+the person asked can pay or decline it, only the one who asked can cancel it, and
+only as long as it is open. Paying makes an ordinary transfer. From a wallet in
+another currency the price is rounded up, so the amount arrives in full. A payment
+that is not possible leaves the request open.
+
+A bill that is split becomes one request for each person. The shares are whole cents
+and add up to the total. Cents that are left over go to the first ones, beginning
+with the person who splits the bill.
+
 ## Layout
 
 Packages are organised by feature rather than by layer.
@@ -151,6 +163,7 @@ Packages are organised by feature rather than by layer.
 | `app.user`, `app.wallet`, `app.transaction`, `app.subscription` | Model, repository and service per feature |
 | `app.card` | Virtual cards that pay from a wallet |
 | `app.pocket` | Money put aside from a wallet, with an optional target |
+| `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.exchange` | Exchange rates, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
 | `app.web` | Controllers, DTOs and mappers |

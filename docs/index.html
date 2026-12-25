@@ -225,11 +225,11 @@
 <div class="grid">
   <div class="card">
     <h3>What works</h3>
-    <p>Sign in, register new accounts, send money with a note, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, put money aside in pockets, search and filter your activity, download it as CSV, change your plan, edit your profile, and read your analytics. In light and dark.</p>
+    <p>Sign in, register new accounts, send money with a note, request it, split a bill, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, put money aside in pockets, search and filter your activity, download it as CSV, change your plan, edit your profile, and read your analytics. In light and dark.</p>
   </div>
   <div class="card">
     <h3>Seeded state</h3>
-    <p><code>example</code> on the Premium plan, with a wallet in euros, one in dollars, three cards, two pockets and two months of payments behind them. An admin account, <code>admin</code>, also exists to manage users.</p>
+    <p><code>example</code> on the Premium plan, with a wallet in euros, one in dollars, three cards, two pockets, a request to answer and two months of payments behind them. An admin account, <code>admin</code>, also exists to manage users.</p>
   </div>
   <div class="card">
     <h3>Where state lives</h3>
@@ -263,6 +263,10 @@
   <div class="card">
     <h3>Transfers</h3>
     <p>A transfer is a withdrawal from the sender paired with a deposit to the recipient, inside one database transaction. It arrives in a wallet with the same currency, or converted in the main one. Both wallets are locked meanwhile, so the same money cannot be spent twice. Both people see the note that goes with it.</p>
+  </div>
+  <div class="card">
+    <h3>Requests</h3>
+    <p>Ask another user for an amount, or split a bill: one request for each person, with shares that add up to the exact total. Only the person asked can pay or decline, only the one who asked can cancel, and a request is paid once at most. Somebody with another currency sees what it takes, and the amount arrives in full.</p>
   </div>
   <div class="card">
     <h3>Activity</h3>
@@ -370,6 +374,8 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/cards</code></td><td>User</td><td>Create virtual cards, try them out, freeze, limit and delete them</td></tr>
     <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside, take it back, set a target and close a pocket</td></tr>
     <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send money to another user, with an optional note</td></tr>
+    <tr><td><span class="method">GET</span> <code>/requests</code></td><td>User</td><td>Request money, and pay, decline or cancel a request</td></tr>
+    <tr><td><span class="method">GET</span> <code>/requests/split</code></td><td>User</td><td>Split a bill between several people</td></tr>
     <tr><td><span class="method">GET</span> <code>/exchange</code></td><td>User</td><td>Exchange money between two of your own wallets</td></tr>
     <tr><td><span class="method">GET</span> <code>/transactions</code></td><td>User</td><td>Every movement by day, with search and filters</td></tr>
     <tr><td><span class="method">GET</span> <code>/transactions/statement</code></td><td>User</td><td>The same as a CSV file, respecting the filters</td></tr>
@@ -386,7 +392,7 @@ java -jar target/smart-wallet-application-*.jar \
 
 <h2>Architecture</h2>
 
-<p>Packages are organised by feature rather than by layer. Each of <code>user</code>, <code>wallet</code>, <code>card</code>, <code>pocket</code>, <code>transaction</code> and <code>subscription</code> owns its model, repository and service; <code>exchange</code> knows the rates; <code>web</code> holds the controllers, DTOs and mappers that sit in front of them.</p>
+<p>Packages are organised by feature rather than by layer. Each of <code>user</code>, <code>wallet</code>, <code>card</code>, <code>pocket</code>, <code>request</code>, <code>transaction</code> and <code>subscription</code> owns its model, repository and service; <code>exchange</code> knows the rates; <code>web</code> holds the controllers, DTOs and mappers that sit in front of them.</p>
 
 <ul>
   <li><strong>Persistence</strong> — Spring Data JPA over MySQL, schema managed by Hibernate.</li>
