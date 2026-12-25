@@ -12,6 +12,7 @@ import app.wallet.service.WalletService;
 import app.web.dto.UpgradeRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -46,6 +47,8 @@ public class SubscriptionService {
         return subscriptionRepository.save(subscription);
     }
 
+    // One transaction, so a wallet is never charged for a plan that was not saved.
+    @Transactional
     public Transaction upgrade(User user, UpgradeRequest upgradeRequest, SubscriptionType subscriptionType) {
 
         Optional<Subscription> currentActiveSubscriptionOpt =
@@ -57,7 +60,7 @@ public class SubscriptionService {
 
         Subscription currentActiveSubscription = currentActiveSubscriptionOpt.get();
 
-        BigDecimal subscriptionPrice = getUpgradePrice(subscriptionType, upgradeRequest.getPeriod());
+        BigDecimal subscriptionPrice = subscriptionType.priceFor(upgradeRequest.getPeriod());
         String chargeDescription = "Upgrade request for %s %s".formatted(upgradeRequest.getPeriod(), subscriptionType);
 
         Transaction chargeResultTransaction = walletService.withdrawal(user, upgradeRequest.getWalletId(),
@@ -93,27 +96,6 @@ public class SubscriptionService {
         subscriptionRepository.save(currentActiveSubscription);
         subscriptionRepository.save(newActiveSubscription);
 
-
-
         return chargeResultTransaction;
-
-    }
-
-    private BigDecimal getUpgradePrice(SubscriptionType subscriptionType, SubscriptionPeriod period) {
-
-        if (subscriptionType == SubscriptionType.DEFAULT) {
-            return BigDecimal.ZERO;
-        } else if (subscriptionType == SubscriptionType.PREMIUM && period == SubscriptionPeriod.MONTHLY) {
-            return BigDecimal.valueOf(19.99);
-        }  else if (subscriptionType == SubscriptionType.PREMIUM && period == SubscriptionPeriod.YEARLY) {
-            return BigDecimal.valueOf(199.99);
-        }  else if (subscriptionType == SubscriptionType.ULTIMATE && period == SubscriptionPeriod.MONTHLY) {
-            return BigDecimal.valueOf(49.99);
-        }  else if (subscriptionType == SubscriptionType.ULTIMATE && period == SubscriptionPeriod.YEARLY) {
-            return BigDecimal.valueOf(499.99);
-        }
-
-        throw new RuntimeException(
-                "Price for subscription type %s and period %s not found".formatted(subscriptionType, period));
     }
 }

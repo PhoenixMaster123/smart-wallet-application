@@ -1,0 +1,259 @@
+package app.web;
+
+import app.security.UserData;
+import app.subscription.model.SubscriptionType;
+import app.user.model.Country;
+import app.user.model.User;
+import app.user.model.UserRole;
+import app.user.service.UserService;
+import app.wallet.service.WalletService;
+import app.web.dto.EditProfileRequest;
+import app.web.dto.RegisterRequest;
+import app.web.dto.TransferRequest;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Renders the real templates against a real database, once per kind of visitor. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Transactional
+public class PagesTests {
+
+    /** Anything the browser would fetch from another site while showing a page. */
+    private static final Pattern EXTERNAL =
+            Pattern.compile("(?:src|href)=\"(https?://[^\"]+)\"|url\\((https?://[^)]+)\\)");
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserService userService;
+
+    @Autowired
+    private WalletService walletService;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    private User anna;
+
+    private User boris;
+
+    @BeforeEach
+    void setUp() {
+        boris = register("boris99");
+        anna = register("anna2026");
+        walletService.transfer(anna, TransferRequest.builder()
+                .walletId(anna.getWallets().get(0).getId())
+                .recipientUsername(boris.getUsername())
+                .amount(new BigDecimal("7.50"))
+                .build());
+        forget();
+    }
+
+    /** Every request loads what it needs, so nothing may be left over from the setup. */
+    private void forget() {
+        entityManager.flush();
+        entityManager.clear();
+    }
+
+    private User register(String username) {
+        return userService.register(RegisterRequest.builder()
+                .username(username).password("123123").country(Country.BULGARIA).build());
+    }
+
+    private static UserData as(User account, UserRole role) {
+        return new UserData(account.getId(), account.getUsername(), "", role, true);
+    }
+
+    private String page(String path, UserRole role) throws Exception {
+        return mockMvc.perform(get(path).with(user(as(anna, role))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private static int count(String html, String needle) {
+        Matcher matcher = Pattern.compile(Pattern.quote(needle)).matcher(html);
+        int found = 0;
+        while (matcher.find()) {
+            found++;
+        }
+        return found;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/home", "/wallets", "/transfers", "/transactions", "/analytics", "/analytics?period=all",
+            "/subscriptions", "/subscriptions?period=YEARLY", "/subscriptions/history", "/notifications"})
+    @DisplayName("Every page renders in the shared frame, without admin links and without other sites")
+    void whenAUserOpensAPage_thenItRendersInTheFrame(String path) throws Exception {
+        String html = page(path, UserRole.USER);
+
+        assertThat(count(html, "<h1")).isEqualTo(1);
+        assertThat(count(html, "<main")).isEqualTo(1);
+        assertThat(count(html, "aria-current=\"page\"")).as("marked links in the navigation").isBetween(0, 2);
+        assertThat(html).contains("anna2026", "class=\"skip\"").doesNotContain("href=\"/users\"", "href=\"/reports\"");
+        assertThat(EXTERNAL.matcher(html).results().map(found -> found.group()).toList()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/users", "/reports"})
+    void whenAnAdminOpensAnAdminPage_thenItRenders_andAUserIsRefused(String path) throws Exception {
+        assertThat(page(path, UserRole.ADMIN)).contains("href=\"/users\"", "href=\"/reports\"");
+
+        mockMvc.perform(get(path).with(user(as(anna, UserRole.USER)))).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/login", "/register", "/css/tokens.css", "/js/theme.js", "/js/app.js",
+            "/images/icons.svg", "/fonts/onest-latin.woff2", "/favicon.svg"})
+    @DisplayName("Everything the sign-in pages need loads without signing in")
+    void whenNobodyIsSignedIn_thenPublicPagesAndAssetsLoad(String path) throws Exception {
+        mockMvc.perform(get(path)).andExpect(status().isOk());
+    }
+
+    @Test
+    void whenNobodyIsSignedIn_thenPrivatePagesAskForTheLogin() throws Exception {
+        mockMvc.perform(get("/home").accept("text/html"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("http://localhost/login"));
+    }
+
+    @Test
+    @DisplayName("The home page shows the real balance and the person the money went to")
+    void whenHome_thenBalanceAndLatestMovementsAreTheUsersOwn() throws Exception {
+        String html = page("/home", UserRole.USER);
+
+        assertThat(html).contains("€12", ".50", "boris99", "Vault Zero");
+    }
+
+    @Test
+    void whenProfile_thenTheFormIsPrefilledAndTheAccountDataIsListed() throws Exception {
+        String html = page("/users/" + anna.getId() + "/profile", UserRole.USER);
+
+        assertThat(html).contains("name=\"firstName\"", "name=\"email\"", anna.getId().toString(), "Bulgaria");
+    }
+
+    @Test
+    @DisplayName("Empty optional profile fields are left out, not rejected as too short")
+    void whenProfileIsSavedWithOnlyAnEmail_thenItIsAccepted() throws Exception {
+        mockMvc.perform(put("/users/" + anna.getId() + "/profile")
+                        .param("firstName", "").param("lastName", " ").param("profilePicture", "")
+                        .param("email", "anna@example.com")
+                        .with(csrf()).with(user(as(anna, UserRole.USER))))
+                .andExpect(redirectedUrl("/home"));
+
+        forget();
+        User saved = userService.getById(anna.getId());
+        assertThat(saved.getEmail()).isEqualTo("anna@example.com");
+        assertThat(saved.getFirstName()).isNull();
+    }
+
+    @Test
+    @DisplayName("An e-mail address that belongs to someone else is a message at the field, not a server error")
+    void whenProfileIsSavedWithATakenEmail_thenTheFormSaysSo() throws Exception {
+        userService.updateProfile(EditProfileRequest.builder().email("shared@example.com").build(), boris.getId());
+        forget();
+
+        mockMvc.perform(put("/users/" + anna.getId() + "/profile").param("email", "shared@example.com")
+                        .with(csrf()).with(user(as(anna, UserRole.USER))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("already used by another account")));
+    }
+
+    @Test
+    @DisplayName("A taken username is a message at the field")
+    void whenRegister_andTheUsernameIsTaken_thenTheFormSaysSo() throws Exception {
+        mockMvc.perform(post("/register").with(csrf())
+                        .param("username", "boris99").param("password", "123123").param("country", "BULGARIA"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("already taken")))
+                .andExpect(content().string(containsString("value=\"boris99\"")));
+    }
+
+    @Test
+    void whenRegister_andTheUsernameIsFree_thenTheLoginPageFollows() throws Exception {
+        mockMvc.perform(post("/register").with(csrf())
+                        .param("username", "carla77").param("password", "123123").param("country", "GERMANY"))
+                .andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    void whenLoginFailed_thenThePageSaysWhy() throws Exception {
+        mockMvc.perform(get("/login").param("error", ""))
+                .andExpect(content().string(containsString("Wrong username or password")));
+    }
+
+    @Test
+    @DisplayName("The plans page shows the limits and prices the code applies")
+    void whenPlans_thenLimitsAndPricesComeFromTheSamePlace() throws Exception {
+        String monthly = page("/subscriptions", UserRole.USER);
+        String yearly = page("/subscriptions?period=YEARLY", UserRole.USER);
+
+        for (SubscriptionType plan : SubscriptionType.values()) {
+            assertThat(monthly).contains(plan.getDisplayName());
+        }
+        assertThat(monthly).contains("Up to 5 wallets", "€49.99").doesNotContain("€499.99");
+        assertThat(yearly).contains("€499.99");
+    }
+
+    @Test
+    @DisplayName("The result of a transfer names both sides, and a failed one gives its reason")
+    void whenTransactionResult_thenOutcomeIsExplained() throws Exception {
+        TransferRequest tooMuch = TransferRequest.builder()
+                .walletId(anna.getWallets().get(0).getId())
+                .recipientUsername("boris99").amount(new BigDecimal("9000")).build();
+        String id = walletService.transfer(anna, tooMuch).getId().toString();
+
+        assertThat(page("/transactions/" + id, UserRole.USER))
+                .contains("Not enough funds", "boris99", id)
+                .doesNotContain("transaction.failureReason");
+    }
+
+    @Test
+    void whenTheTransferFormIsIncomplete_thenEveryProblemIsNamedAtItsField() throws Exception {
+        mockMvc.perform(post("/transfers").with(csrf()).with(user(as(anna, UserRole.USER)))
+                        .param("walletId", "").param("recipientUsername", "").param("amount", "abc"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Choose a wallet")))
+                .andExpect(content().string(containsString("Enter the username")))
+                .andExpect(content().string(containsString("Enter an amount like 12.50")))
+                .andExpect(content().string(not(containsString("Failed to convert"))));
+    }
+
+    @Test
+    @DisplayName("No template still asks another site for fonts, icons or pictures")
+    void whenTheSignInPagesRender_thenNothingIsLoadedFromOtherSites() throws Exception {
+        for (String path : List.of("/", "/login", "/register")) {
+            String html = mockMvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+            assertThat(EXTERNAL.matcher(html).results().map(found -> found.group()).toList()).as(path).isEmpty();
+        }
+    }
+}

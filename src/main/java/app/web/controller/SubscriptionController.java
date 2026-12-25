@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.security.UserData;
+import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
 import app.subscription.service.SubscriptionService;
 import app.transaction.model.Transaction;
@@ -32,14 +33,23 @@ public class SubscriptionController {
     }
 
     @GetMapping
-    public ModelAndView getUpgradePage(@AuthenticationPrincipal UserData userData) {
+    public ModelAndView getUpgradePage(@AuthenticationPrincipal UserData userData,
+                                       @RequestParam(defaultValue = "MONTHLY") SubscriptionPeriod period) {
 
         User user = userService.getById(userData.getUserId());
+
+        return plansPage(user, UpgradeRequest.builder().period(period).build());
+    }
+
+    private ModelAndView plansPage(User user, UpgradeRequest upgradeRequest) {
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("upgrade");
         modelAndView.addObject("user", user);
-        modelAndView.addObject("upgradeRequest", new UpgradeRequest());
+        modelAndView.addObject("plans", SubscriptionType.values());
+        modelAndView.addObject("period", upgradeRequest.getPeriod() == null
+                ? SubscriptionPeriod.MONTHLY : upgradeRequest.getPeriod());
+        modelAndView.addObject("upgradeRequest", upgradeRequest);
 
         return modelAndView;
     }
@@ -66,11 +76,7 @@ public class SubscriptionController {
         User user = userService.getById(userData.getUserId());
 
         if (bindingResult.hasErrors()) {
-            ModelAndView modelAndView = new ModelAndView();
-            modelAndView.setViewName("upgrade");
-            modelAndView.addObject("user", user);
-
-            return modelAndView;
+            return plansPage(user, upgradeRequest);
         }
 
         Transaction transaction = subscriptionService.upgrade(user, upgradeRequest, subscriptionType);

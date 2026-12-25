@@ -1,0 +1,134 @@
+package app.web.view;
+
+import app.analytics.service.AnalyticsService;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Currency;
+import java.util.Locale;
+
+/**
+ * How pages write money, names and dates. Templates reach it as {@code @format},
+ * so an amount reads the same wherever it appears.
+ */
+@Component("format")
+public class ViewFormat {
+
+    /** The avatar tints in tokens.css. */
+    private static final int TONES = 6;
+
+    private static final Currency EURO = Currency.getInstance("EUR");
+
+    private static final DateTimeFormatter TIME = pattern("HH:mm");
+    private static final DateTimeFormatter DATE = pattern("d MMM yyyy");
+    private static final DateTimeFormatter DAY_THIS_YEAR = pattern("EEEE, d MMMM");
+    private static final DateTimeFormatter DAY = pattern("d MMMM yyyy");
+
+    private static DateTimeFormatter pattern(String pattern) {
+        return DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
+    }
+
+    public String money(BigDecimal amount, Currency currency) {
+        BigDecimal rounded = amount.setScale(2, RoundingMode.HALF_UP);
+        String symbol = currency.getSymbol(Locale.ENGLISH);
+        // "€12.00", but "CHF 12.00": a code would run into the number.
+        String space = Character.isLetter(symbol.charAt(symbol.length() - 1)) ? "\u00a0" : "";
+        String number = String.format(Locale.ENGLISH, "%,.2f", rounded.abs());
+
+        return (rounded.signum() < 0 ? "-" : "") + symbol + space + number;
+    }
+
+    public String euro(BigDecimal amount) {
+        return money(amount, EURO);
+    }
+
+    /** Templates may not call java.util.Currency themselves. */
+    public String code(Currency currency) {
+        return currency.getCurrencyCode();
+    }
+
+    /** The amount up to the decimal point, for a balance set in two sizes. */
+    public String major(BigDecimal amount, Currency currency) {
+        String full = money(amount, currency);
+        return full.substring(0, full.lastIndexOf('.'));
+    }
+
+    /** The decimal point and what follows it. */
+    public String minor(BigDecimal amount, Currency currency) {
+        String full = money(amount, currency);
+        return full.substring(full.lastIndexOf('.'));
+    }
+
+    /** First and last name give one letter each, a single name its first two. */
+    public String initials(String name) {
+        if (name == null || name.isBlank()) {
+            return "?";
+        }
+        String[] words = name.trim().split("\\s+");
+        String letters = words.length > 1
+                ? firstLetters(words[0], 1) + firstLetters(words[words.length - 1], 1)
+                : firstLetters(words[0], 2);
+        return letters.toUpperCase(Locale.ROOT);
+    }
+
+    private String firstLetters(String word, int count) {
+        return word.substring(0, word.offsetByCodePoints(0, Math.min(count, word.codePointCount(0, word.length()))));
+    }
+
+    /** One of the avatar tints, 1 to 6. The same name always gets the same one. */
+    public int tone(String name) {
+        // Without the mixing, hashCode() modulo 6 only adds up the characters.
+        int mixed = (name == null ? 0 : name.hashCode()) * 1855 >>> 8;
+
+        return mixed % TONES + 1;
+    }
+
+    /** BULGARIA reads as Bulgaria. */
+    public String label(Enum<?> value) {
+        if (value == null) {
+            return "";
+        }
+        String words = value.name().replace('_', ' ');
+        return words.charAt(0) + words.substring(1).toLowerCase(Locale.ROOT);
+    }
+
+    public String day(LocalDateTime moment) {
+        return day(moment.toLocalDate(), LocalDate.now());
+    }
+
+    public String day(LocalDate day, LocalDate today) {
+        if (day.equals(today)) {
+            return "Today";
+        }
+        if (day.equals(today.minusDays(1))) {
+            return "Yesterday";
+        }
+        return day.format(day.getYear() == today.getYear() ? DAY_THIS_YEAR : DAY);
+    }
+
+    public String date(LocalDateTime moment) {
+        return moment.format(DATE);
+    }
+
+    public String time(LocalDateTime moment) {
+        return moment.format(TIME);
+    }
+
+    public String dateTime(LocalDateTime moment) {
+        return date(moment) + ", " + time(moment);
+    }
+
+    /** The symbol in images/icons.svg that stands for a category in analytics. */
+    public String categoryIcon(String category) {
+        return switch (category) {
+            case AnalyticsService.CATEGORY_TRANSFERS -> "send";
+            case AnalyticsService.CATEGORY_SUBSCRIPTIONS -> "crown";
+            case AnalyticsService.CATEGORY_TOP_UPS -> "plus";
+            default -> "receipt-text";
+        };
+    }
+}

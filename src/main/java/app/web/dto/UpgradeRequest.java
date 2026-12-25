@@ -15,9 +15,9 @@ import java.util.UUID;
 @AllArgsConstructor
 public class UpgradeRequest {
 
-    @NotNull
+    @NotNull(message = "Choose a billing period")
     private SubscriptionPeriod period;
 
-    @NotNull
+    @NotNull(message = "Choose a wallet to pay from")
     private UUID walletId;
 }

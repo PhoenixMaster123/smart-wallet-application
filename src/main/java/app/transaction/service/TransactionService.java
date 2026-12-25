@@ -1,11 +1,13 @@
 package app.transaction.service;
 
+import app.exception.NotFoundException;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.repository.TransactionRepository;
 import app.user.model.User;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -55,7 +57,19 @@ public class TransactionService {
                 .orElseThrow(() -> new RuntimeException("Transaction by id " + id + " not found"));
     }
 
+    /** Fails the same way for a transaction of somebody else as for none at all. */
+    public Transaction getOwnById(UUID id, UUID ownerId) {
+        return transactionRepository.findById(id)
+                .filter(transaction -> transaction.getOwner().getId().equals(ownerId))
+                .orElseThrow(() -> new NotFoundException("Transaction by id " + id + " not found"));
+    }
+
     public List<Transaction> getAllByUserId(UUID userId) {
         return transactionRepository.findAllByOwnerId(userId);
+    }
+
+    /** The newest first, no more than {@code count} of them. */
+    public List<Transaction> getLatestByUserId(UUID userId, int count) {
+        return transactionRepository.findByOwnerIdOrderByCreatedOnDesc(userId, Limit.of(count));
     }
 }

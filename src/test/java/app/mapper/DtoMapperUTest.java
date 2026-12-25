@@ -1,16 +1,44 @@
 package app.mapper;
 
+import app.subscription.model.Subscription;
+import app.subscription.model.SubscriptionType;
+import app.transaction.model.Transaction;
+import app.transaction.model.TransactionStatus;
+import app.transaction.model.TransactionType;
 import app.user.model.User;
 import app.web.dto.EditProfileRequest;
 import app.web.mapper.DtoMapper;
+import app.web.view.CurrentUser;
+import app.web.view.Movement;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Currency;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ExtendWith(MockitoExtension.class)
 public class DtoMapperUTest {
+
+    private static Transaction transaction(TransactionType type, TransactionStatus status, String description) {
+        return Transaction.builder()
+                .id(UUID.randomUUID())
+                .type(type)
+                .status(status)
+                .description(description)
+                .amount(new BigDecimal("12.75"))
+                .balanceLeft(new BigDecimal("7.25"))
+                .currency(Currency.getInstance("EUR"))
+                .createdOn(LocalDateTime.of(2026, 12, 24, 18, 30))
+                .build();
+    }
 
     @Test
     void fromUserToEditProfileRequest_whenPassUser_thenReturnEditProfileRequestWithSameData() {
@@ -31,5 +59,84 @@ public class DtoMapperUTest {
         assertEquals("Doe", request.getLastName());
         assertEquals("johndoe@example.com", request.getEmail());
         assertEquals("www.example.com", request.getProfilePicture());
+    }
+
+    /* ------------------------------------------------------------ toMovement */
+
+    @Test
+    @DisplayName("A sent transfer is titled with the person it went to")
+    void whenToMovement_andTheUserSentIt_thenTheRecipientIsTheTitle() {
+        Movement row = DtoMapper.toMovement(transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
+                "Transfer Vik1234 <> ivan123 (12.75 EUR)"), "Vik1234");
+
+        assertThat(row.getTitle()).isEqualTo("ivan123");
+        assertThat(row.getAction()).isEqualTo("Sent");
+        assertThat(row.isPerson()).isTrue();
+        assertThat(row.isIncoming()).isFalse();
+        assertThat(row.isFailed()).isFalse();
+    }
+
+    @Test
+    void whenToMovement_andTheUserReceivedIt_thenTheSenderIsTheTitle() {
+        Movement row = DtoMapper.toMovement(transaction(TransactionType.DEPOSIT, TransactionStatus.SUCCEEDED,
+                "Transfer Vik1234 <> ivan123 (12.75 EUR)"), "ivan123");
+
+        assertThat(row.getTitle()).isEqualTo("Vik1234");
+        assertThat(row.getAction()).isEqualTo("Received");
+        assertThat(row.isIncoming()).isTrue();
+    }
+
+    @Test
+    @DisplayName("A plan charge names the plan the way the plans page does")
+    void whenToMovement_andItIsAPlanCharge_thenThePlanIsTheTitle() {
+        Movement row = DtoMapper.toMovement(transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
+                "Upgrade request for YEARLY ULTIMATE"), "Vik1234");
+
+        assertThat(row.getTitle()).isEqualTo("Ultimate plan");
+        assertThat(row.getAction()).isEqualTo("Plan payment");
+        assertThat(row.getIcon()).isEqualTo("crown");
+        assertThat(row.isPerson()).isFalse();
+    }
+
+    @Test
+    void whenToMovement_andItIsATopUp_thenItSaysMoneyWasAdded() {
+        Movement row = DtoMapper.toMovement(transaction(TransactionType.DEPOSIT, TransactionStatus.SUCCEEDED,
+                "Top-up 12.75 EUR"), "Vik1234");
+
+        assertThat(row.getTitle()).isEqualTo("Money added");
+        assertThat(row.getIcon()).isEqualTo("plus");
+    }
+
+    @Test
+    @DisplayName("A failed movement carries its reason, and an unknown one its own description")
+    void whenToMovement_andItFailedOrIsUnknown_thenNothingIsLost() {
+        Transaction failed = transaction(TransactionType.WITHDRAWAL, TransactionStatus.FAILED, "Yearly check");
+        failed.setFailureReason("Not enough funds");
+
+        Movement row = DtoMapper.toMovement(failed, "Vik1234");
+
+        assertThat(row.isFailed()).isTrue();
+        assertThat(row.getFailureReason()).isEqualTo("Not enough funds");
+        assertThat(row.getTitle()).isEqualTo("Yearly check");
+    }
+
+    /* --------------------------------------------------------- toCurrentUser */
+
+    @Test
+    void whenToCurrentUser_thenTheFullNameIsUsedAndTheUsernameStandsInForIt() {
+        User user = User.builder()
+                .id(UUID.randomUUID())
+                .username("Vik1234")
+                .subscriptions(List.of(Subscription.builder().type(SubscriptionType.PREMIUM).build()))
+                .build();
+
+        assertThat(DtoMapper.toCurrentUser(user).getDisplayName()).isEqualTo("Vik1234");
+
+        user.setFirstName("Viktor");
+        user.setLastName("Todorov");
+        CurrentUser named = DtoMapper.toCurrentUser(user);
+
+        assertThat(named.getDisplayName()).isEqualTo("Viktor Todorov");
+        assertThat(named.getPlan()).isEqualTo("Premium");
     }
 }
