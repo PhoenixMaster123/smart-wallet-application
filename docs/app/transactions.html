@@ -5,29 +5,88 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Activity - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
-  <link rel="stylesheet" href="css/base.css?v=2.1.0">
-  <link rel="stylesheet" href="css/components.css?v=2.1.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
+  <script src="js/theme.js?v=2.2.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
+  <link rel="stylesheet" href="css/base.css?v=2.2.0">
+  <link rel="stylesheet" href="css/components.css?v=2.2.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
 </head>
 <body>
 <script type="module">
-  import { transactionsOf } from './js/store.js?v=2.1.0';
-  import { page, html, movement, movementOf, empty } from './js/ui.js?v=2.1.0';
-  import { dateTime } from './js/format.js?v=2.1.0';
+  import { walletsOf } from './js/store.js?v=2.2.0';
+  import { page, html, icon, movement, empty } from './js/ui.js?v=2.2.0';
+  import { day, time } from './js/format.js?v=2.2.0';
+  import { filterFrom, linkWith, search, byDay, statement, TYPES, STATUSES, PERIOD_LABELS } from './js/activity.js?v=2.2.0';
 
-  page('Activity', 'transactions', (user) => {
-    const rows = transactionsOf(user.id).map((transaction) => movementOf(transaction, user.username));
+  const PAGE_SIZE = 25;
+
+  const filter = filterFrom(window.location.search);
+  const active = Object.values(filter).some(Boolean);
+  const current = (part, value) => filter[part] === value && html`aria-current="true"`;
+
+  function menu(part, any, options) {
+    return html`
+      <details class="menu">
+        <summary class="chip${filter[part] && ' chip-on'}"><span>${options[filter[part]] ?? any}</span>${icon('chevron-down')}</summary>
+        <div class="menu-panel">
+          ${[[null, any], ...Object.entries(options)].map(([value, label]) => html`
+            <a href="${linkWith(filter, part, value)}" ${current(part, value)}>${icon('check')}<span>${label}</span></a>`)}
+        </div>
+      </details>`;
+  }
+
+  function feed(user, rows) {
+    const pages = Math.ceil(rows.length / PAGE_SIZE);
+    const wanted = new URLSearchParams(window.location.search).get('page') ?? '';
+    const number = /^[1-9]\d{0,6}$/.test(wanted) ? Math.min(Number(wanted), pages) : 1;
+    const file = URL.createObjectURL(new Blob([statement(user, rows)], { type: 'text/csv' }));
 
     return html`
       <section class="panel">
-        ${rows.length > 0
-          ? html`<div class="rows">${rows.map((row) => movement(row, dateTime(row.createdOn)))}</div>`
-          : empty('history', 'No transactions yet', 'Money you send and receive shows up here.', html`<a class="button" href="transfers.html">Send money</a>`)}
+        <div class="panel-head">
+          <p class="muted">${rows.length === 1 ? '1 transaction' : `${rows.length} transactions`}</p>
+          <a href="${file}" download="smart-wallet-statement.csv">Download CSV</a>
+        </div>
+        ${byDay(rows.slice((number - 1) * PAGE_SIZE, number * PAGE_SIZE)).map((group) => html`
+          <section>
+            <h2 class="day">${day(group[0].createdOn)}</h2>
+            <div class="rows">${group.map((row) => movement(row, time(row.createdOn)))}</div>
+          </section>`)}
+        ${pages > 1 && html`
+          <nav class="pages" aria-label="Pages">
+            ${number > 1 && html`<a class="button button-soft button-small" href="${linkWith(filter, 'page', number - 1)}">Newer</a>`}
+            <span class="muted">Page ${number} of ${pages}</span>
+            ${number < pages && html`<a class="button button-soft button-small" href="${linkWith(filter, 'page', number + 1)}">Older</a>`}
+          </nav>`}
       </section>`;
+  }
+
+  page('Activity', 'transactions', (user) => {
+    const rows = search(user, filter);
+    const wallets = Object.fromEntries(walletsOf(user.id).map((wallet) => [wallet.id, wallet.nickname]));
+
+    return html`
+      <div class="finder">
+        <form class="search" role="search" method="get" action="transactions.html">
+          ${icon('search')}
+          <input class="input" type="search" name="q" autocomplete="off" aria-label="Search your activity" placeholder="Name, note or amount" value="${filter.q}">
+          ${Object.entries(filter).filter(([part, value]) => part !== 'q' && value).map(([part, value]) => html`<input type="hidden" name="${part}" value="${value}">`)}
+        </form>
+        <div class="filters">
+          <nav class="segments" aria-label="Direction">
+            ${[[null, 'All'], ...Object.entries(TYPES)].map(([type, label]) => html`<a href="${linkWith(filter, 'type', type)}" ${current('type', type)}>${label}</a>`)}
+          </nav>
+          ${Object.keys(wallets).length > 1 && menu('wallet', 'All wallets', wallets)}
+          ${menu('period', 'Any time', PERIOD_LABELS)}
+          ${menu('status', 'Any status', STATUSES)}
+          ${active && html`<a class="clear" href="transactions.html">Clear</a>`}
+        </div>
+      </div>
+      ${rows.length > 0 ? feed(user, rows) : html`<section class="panel">${active
+        ? empty('search', 'Nothing matches', 'Try another name or amount, or look at everything.', html`<a class="button button-soft" href="transactions.html">Show everything</a>`)
+        : empty('history', 'No transactions yet', 'Money you send and receive shows up here.', html`<a class="button" href="transfers.html">Send money</a>`)}</section>`}`;
   });
 </script>
-<script src="js/app.js?v=2.1.0" defer></script>
+<script src="js/app.js?v=2.2.0" defer></script>
 </body>
 </html>

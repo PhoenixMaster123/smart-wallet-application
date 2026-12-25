@@ -2,12 +2,11 @@
 // and parts.html in JavaScript, with the same markup and the same class names.
 
 import {
-  requireUser, planOf, categoryOf, counterpartyOf, refresh, takeNotice, PLANS,
-  CATEGORY_TRANSFERS, CATEGORY_SUBSCRIPTIONS, CATEGORY_TOP_UPS,
-} from './store.js?v=2.1.0';
-import { initials, money, tone } from './format.js?v=2.1.0';
+  requireUser, planOf, refresh, takeNotice, PLANS, CATEGORIES,
+} from './store.js?v=2.2.0';
+import { initials, money, tone } from './format.js?v=2.2.0';
 
-const ICONS = 'images/icons.svg?v=2.1.0';
+const ICONS = 'images/icons.svg?v=2.2.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -68,26 +67,30 @@ export function iconAvatar(name) {
 }
 
 /** DtoMapper.toMovement: a transaction as one row of a feed. */
-export function movementOf(transaction, username) {
+export function movementOf(transaction) {
   const incoming = transaction.type === 'DEPOSIT';
+  const category = CATEGORIES[transaction.category];
   const row = {
     ...transaction,
+    // The user's own wallet that the money left or arrived in.
+    walletId: incoming ? transaction.receiver : transaction.sender,
     incoming,
     failed: transaction.status === 'FAILED',
     person: false,
+    icon: category.icon,
   };
 
-  switch (categoryOf(transaction)) {
-    case CATEGORY_TRANSFERS:
-      return { ...row, title: counterpartyOf(transaction, username), action: incoming ? 'Received' : 'Sent', person: true };
-    case CATEGORY_SUBSCRIPTIONS: {
+  switch (category) {
+    case CATEGORIES.TRANSFER:
+      return { ...row, title: transaction.counterparty, action: incoming ? 'Received' : 'Sent', person: true };
+    case CATEGORIES.SUBSCRIPTION: {
       const plan = PLANS.find(({ type }) => transaction.description.endsWith(` ${type}`));
-      return { ...row, title: plan ? `${plan.name} plan` : 'Plan', action: 'Plan payment', icon: 'crown' };
+      return { ...row, title: `${plan.name} plan`, action: category.wording };
     }
-    case CATEGORY_TOP_UPS:
-      return { ...row, title: 'Money added', action: 'Top-up', icon: 'plus' };
+    case CATEGORIES.TOP_UP:
+      return { ...row, title: category.wording, action: 'Top-up' };
     default:
-      return { ...row, title: transaction.description, action: incoming ? 'Received' : 'Paid', icon: 'receipt-text' };
+      return { ...row, title: transaction.description, action: incoming ? 'Received' : 'Paid' };
   }
 }
 
@@ -96,7 +99,7 @@ export function movement(row, when) {
   return html`
     <a class="row${row.failed && ' row-failed'}" href="transaction.html?id=${encodeURIComponent(row.id)}">
       ${row.person ? avatar(row.title) : iconAvatar(row.icon)}
-      <span class="row-text"><strong>${row.title}</strong><span>${row.failed ? row.failureReason : row.action}, ${when}</span></span>
+      <span class="row-text"><strong>${row.title}</strong><span>${row.failed ? row.failureReason : row.action}, ${when}${row.note && ` “${row.note}”`}</span></span>
       <span class="row-end">
         <strong class="num${row.incoming && !row.failed && ' gain'}">${row.incoming ? '+' : '-'}${money(row.amount, row.currency)}</strong>
         ${row.failed && html`<span>Failed</span>`}
@@ -122,8 +125,8 @@ export function capsules(summary, detailed) {
 
 export const key = html`<p class="key"><span><i></i>Money in</span><span><i></i>Money out</span></p>`;
 
-function categoryIcon(category) {
-  return { [CATEGORY_TRANSFERS]: 'send', [CATEGORY_SUBSCRIPTIONS]: 'crown', [CATEGORY_TOP_UPS]: 'plus' }[category] ?? 'receipt-text';
+function categoryIcon(label) {
+  return (Object.values(CATEGORIES).find((category) => category.label === label) ?? CATEGORIES.OTHER).icon;
 }
 
 /** Amounts by name, largest first. */
@@ -187,6 +190,11 @@ function frame(title, active, user, content) {
     </div>
     <header class="top">
       <h1>${title}</h1>
+      ${title !== 'Activity' && html`
+        <form class="search" role="search" method="get" action="transactions.html">
+          ${icon('search')}
+          <input class="input" type="search" name="q" autocomplete="off" aria-label="Search your activity" placeholder="Search your activity">
+        </form>`}
       <a class="icon-button" href="notifications.html" aria-label="Notifications" ${active === 'notifications' && html`aria-current="page"`}>${icon('bell')}</a>
       <details class="menu">
         <summary aria-label="Your account">${avatar(name, user.profilePicture)}</summary>
