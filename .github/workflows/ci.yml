@@ -97,3 +97,33 @@ jobs:
           name: smart-wallet-application-jar
           path: target/smart-wallet-application-*.jar
           if-no-files-found: error
+
+  # Builds the image and starts it with its database, so a broken Dockerfile
+  # fails the pull request rather than the next person who runs it.
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # Git on Windows checks these out with CRLF, and the image has to build
+      # from such a working copy as well
+      - name: Use Windows line endings for the Maven wrapper
+        run: sed -i 's/$/\r/' mvnw .mvn/wrapper/maven-wrapper.properties
+
+      - name: Build the image
+        run: docker build -f src/docker/Dockerfile -t smart-wallet .
+
+      # --wait returns once both health checks pass
+      - name: Smoke test - the container starts and answers
+        run: |
+          docker compose -f src/docker/compose.yaml up --no-build --wait --wait-timeout 180
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/login
+          test "$(docker compose -f src/docker/compose.yaml exec app id -un)" = wallet
+
+      - name: Show the container logs
+        if: failure()
+        run: docker compose -f src/docker/compose.yaml logs

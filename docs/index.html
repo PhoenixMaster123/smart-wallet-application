@@ -318,6 +318,12 @@ cd smart-wallet-application
   </p>
 </div>
 
+<h3>In Docker</h3>
+
+<p>Needs only Docker. This starts the app together with its own MySQL:</p>
+
+<pre><code>docker compose -f src/docker/compose.yaml up --build</code></pre>
+
 <h3>Without a database</h3>
 
 <p>To boot against an in-memory H2 instead — this is exactly what CI does:</p>
