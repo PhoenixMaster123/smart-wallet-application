@@ -100,3 +100,5 @@ window.addEventListener('pageshow', () => {
 
 document.querySelectorAll('[data-theme-toggle]').forEach(label);
 document.querySelectorAll('dialog[data-open-now]').forEach((dialog) => dialog.showModal());
+// A form that came back with errors starts at the first field that has one.
+document.querySelector('[aria-invalid="true"]')?.focus();

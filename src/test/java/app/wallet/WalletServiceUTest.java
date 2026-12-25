@@ -5,7 +5,9 @@ import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
+import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.service.TransactionService;
@@ -291,7 +293,7 @@ public class WalletServiceUTest {
         verify(walletRepository).save(wallet);
         verify(transactionService).createNewTransaction(eq(owner), eq("SMART WALLET PLATFORM"),
                 eq(walletId.toString()), eq(new BigDecimal("5.00")), eq(new BigDecimal("25.00")), eq(EUR),
-                eq(TransactionType.DEPOSIT), eq(TransactionStatus.SUCCEEDED), eq("Top-up"), eq(null));
+                eq(TransactionType.DEPOSIT), eq(TransactionStatus.SUCCEEDED), eq(Purpose.of("Top-up")), eq(null));
     }
 
     @Test
@@ -601,7 +603,8 @@ public class WalletServiceUTest {
         verify(entityManager, atLeastOnce()).refresh(wallet, LockModeType.PESSIMISTIC_WRITE);
         assertThat(wallet.getBalance()).isEqualByComparingTo("70.00");
         verify(transactionService).createNewTransaction(eq(owner), any(), any(), any(), any(), any(),
-                eq(TransactionType.DEPOSIT), eq(TransactionStatus.SUCCEEDED), eq("Top-up 50.00 EUR"), eq(null));
+                eq(TransactionType.DEPOSIT), eq(TransactionStatus.SUCCEEDED),
+                eq(new Purpose("Top-up 50.00 EUR", TransactionCategory.TOP_UP, null, null)), eq(null));
     }
 
     @Test

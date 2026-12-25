@@ -44,6 +44,7 @@
                 <div class="rows" th:unless="${rows.isEmpty()}">
                     <th:block th:each="row : ${rows}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.date(row.createdOn)})}"></a></th:block>
                 </div>
+                <a class="more-link" th:unless="${rows.isEmpty()}" th:href="@{/transactions(wallet=${wallet.id})}">See all activity</a>
                 <p class="muted" th:if="${rows.isEmpty()}">Nothing has moved in this wallet yet.</p>
             </div>
 

@@ -3,11 +3,59 @@
       th:replace="~{fragments/layout :: page('Activity', 'transactions', ~{::main})}">
 <body>
 <main class="main" id="main">
-    <section class="panel">
-        <div class="rows" th:unless="${movements.isEmpty()}">
-            <th:block th:each="row : ${movements}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.dateTime(row.createdOn)})}"></a></th:block>
+    <div class="finder">
+        <form class="search" role="search" method="get" th:action="@{/transactions}">
+            <svg th:replace="~{fragments/parts :: icon('search')}"></svg>
+            <input class="input" type="search" name="q" autocomplete="off" aria-label="Search your activity" placeholder="Name, note or amount" th:value="${filter.q}">
+            <input type="hidden" th:each="choice : ${filter.choices}" th:name="${choice.key}" th:value="${choice.value}">
+        </form>
+
+        <div class="filters">
+            <nav class="segments" aria-label="Direction">
+                <a th:href="@{/transactions} + ${filter.with('type', null)}" th:aria-current="${filter.type == null} ? 'true'">All</a>
+                <a th:each="type : ${T(app.transaction.model.TransactionType).values()}" th:href="@{/transactions} + ${filter.with('type', type)}"
+                   th:aria-current="${filter.type == type} ? 'true'" th:text="${type.label}">Money in</a>
+            </nav>
+            <details class="menu" th:each="menu : ${menus}">
+                <summary class="chip" th:classappend="${menu.current != null} ? 'chip-on'"><span th:text="${menu.label}">Any time</span><svg th:replace="~{fragments/parts :: icon('chevron-down')}"></svg></summary>
+                <div class="menu-panel">
+                    <a th:href="@{/transactions} + ${filter.with(menu.part, null)}" th:aria-current="${menu.current == null} ? 'true'"><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${menu.any}">Any time</span></a>
+                    <a th:each="option : ${menu.options}" th:href="@{/transactions} + ${filter.with(menu.part, option.key)}"
+                       th:aria-current="${menu.current == option.key} ? 'true'"><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${option.value}">Last 30 days</span></a>
+                </div>
+            </details>
+            <a class="clear" th:href="@{/transactions}" th:if="${filter.active}">Clear</a>
         </div>
-        <div class="empty" th:if="${movements.isEmpty()}">
+    </div>
+
+    <section class="panel" th:unless="${days.isEmpty()}">
+        <div class="panel-head">
+            <p class="muted" th:text="${total == 1} ? '1 transaction' : |${total} transactions|">23 transactions</p>
+            <a th:href="@{/transactions/statement} + ${filter.toQuery()}">Download CSV</a>
+        </div>
+
+        <section th:each="day : ${days}">
+            <h2 class="day" th:text="${@format.day(day.value[0].createdOn)}">Today</h2>
+            <div class="rows">
+                <th:block th:each="row : ${day.value}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.time(row.createdOn)})}"></a></th:block>
+            </div>
+        </section>
+
+        <nav class="pages" aria-label="Pages" th:if="${pages > 1}">
+            <a class="button button-soft button-small" th:if="${page > 1}" th:href="@{/transactions} + ${filter.with('page', page - 1)}">Newer</a>
+            <span class="muted" th:text="|Page ${page} of ${pages}|">Page 1 of 2</span>
+            <a class="button button-soft button-small" th:if="${page < pages}" th:href="@{/transactions} + ${filter.with('page', page + 1)}">Older</a>
+        </nav>
+    </section>
+
+    <section class="panel" th:if="${days.isEmpty()}">
+        <div class="empty" th:if="${filter.active}">
+            <svg th:replace="~{fragments/parts :: icon('search')}"></svg>
+            <h2>Nothing matches</h2>
+            <p>Try another name or amount, or look at everything.</p>
+            <a class="button button-soft" th:href="@{/transactions}">Show everything</a>
+        </div>
+        <div class="empty" th:unless="${filter.active}">
             <svg th:replace="~{fragments/parts :: icon('history')}"></svg>
             <h2>No transactions yet</h2>
             <p>Money you send and receive shows up here.</p>

@@ -3,7 +3,9 @@ package app.wallet.service;
 import app.event.SuccessfulChargeEvent;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
+import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.service.TransactionService;
@@ -60,6 +62,10 @@ public class WalletService {
 
     @Transactional
     public Transaction withdrawal(User user, UUID walletId, BigDecimal amount, String description) {
+        return charge(user, walletId, amount, Purpose.of(description));
+    }
+
+    private Transaction charge(User user, UUID walletId, BigDecimal amount, Purpose purpose) {
 
         Wallet wallet = lock(getById(walletId));
 
@@ -70,7 +76,10 @@ public class WalletService {
                 .amount(amount)
                 .currency(wallet.getCurrency())
                 .type(TransactionType.WITHDRAWAL)
-                .description(description)
+                .description(purpose.description())
+                .category(purpose.category())
+                .counterparty(purpose.counterparty())
+                .note(purpose.note())
                 .createdOn(LocalDateTime.now())
                 .build();
 
@@ -120,6 +129,10 @@ public class WalletService {
 
     @Transactional
     public Transaction deposit(UUID walletId, BigDecimal topUpAmount, String description) {
+        return credit(walletId, topUpAmount, Purpose.of(description));
+    }
+
+    private Transaction credit(UUID walletId, BigDecimal amount, Purpose purpose) {
 
         Wallet wallet = lock(getById(walletId));
 
@@ -129,17 +142,17 @@ public class WalletService {
                     wallet.getOwner(),
                     SMART_WALLET_IDENTIFIER,
                     wallet.getId().toString(),
-                    topUpAmount,
+                    amount,
                     wallet.getBalance(),
                     wallet.getCurrency(),
                     TransactionType.DEPOSIT,
                     TransactionStatus.FAILED,
-                    description,
+                    purpose,
                     INACTIVE_WALLET_FAILURE_REASON
                     );
         }
 
-        wallet.setBalance(wallet.getBalance().add(topUpAmount));
+        wallet.setBalance(wallet.getBalance().add(amount));
         wallet.setUpdatedOn(LocalDateTime.now());
         walletRepository.save(wallet);
 
@@ -147,12 +160,12 @@ public class WalletService {
                 wallet.getOwner(),
                 SMART_WALLET_IDENTIFIER,
                 wallet.getId().toString(),
-                topUpAmount,
+                amount,
                 wallet.getBalance(),
                 wallet.getCurrency(),
                 TransactionType.DEPOSIT,
                 TransactionStatus.SUCCEEDED,
-                description,
+                purpose,
                 null
         );
     }
@@ -211,7 +224,10 @@ public class WalletService {
                     .formatted(wallet.getNickname()));
         }
 
-        deposit(wallet.getId(), amount, TOP_UP_DESCRIPTION_FORMAT.formatted(amount.setScale(2)));
+        credit(wallet.getId(), amount, Purpose.builder()
+                .description(TOP_UP_DESCRIPTION_FORMAT.formatted(amount.setScale(2)))
+                .category(TransactionCategory.TOP_UP)
+                .build());
 
         return wallet;
     }
@@ -260,7 +276,7 @@ public class WalletService {
 
     private Wallet getById(UUID walletId) {
         return walletRepository.findById(walletId)
-                .orElseThrow(() -> new RuntimeException("Wallet by id " + walletId + " not found"));
+                .orElseThrow(() -> notFound(walletId));
     }
 
     private Wallet getOwn(User user, UUID walletId) {
@@ -290,7 +306,11 @@ public class WalletService {
     public Transaction transfer(User sender, TransferRequest transferRequest) {
 
         Wallet senderWallet = getById(transferRequest.getWalletId());
-        Wallet receiverWallet = getReceivingWallet(transferRequest.getRecipientUsername());
+        Wallet receiverWallet = getReceivingWallet(transferRequest.getRecipientUsername().strip());
+
+        if (isWalletOwnedByUser(sender, receiverWallet)) {
+            throw new RejectedException("recipientUsername", "This is your own username. Enter somebody else's.");
+        }
 
         // Always in the same order, so two people paying each other at the same
         // moment do not wait for one another
@@ -298,17 +318,23 @@ public class WalletService {
                 .sorted(Comparator.comparing(Wallet::getId))
                 .forEach(this::lock);
 
-        String transferDescription = TRANSFER_DESCRIPTION_FORMAT.formatted(
-                senderWallet.getOwner().getUsername(), receiverWallet.getOwner().getUsername(),
-                transferRequest.getAmount());
+        String receiver = receiverWallet.getOwner().getUsername();
+        String note = transferRequest.getNote() == null || transferRequest.getNote().isBlank()
+                ? null : transferRequest.getNote().strip();
+        Purpose.PurposeBuilder purpose = Purpose.builder()
+                .description(TRANSFER_DESCRIPTION_FORMAT.formatted(
+                        senderWallet.getOwner().getUsername(), receiver, transferRequest.getAmount()))
+                .category(TransactionCategory.TRANSFER)
+                .note(note);
 
         // The authenticated user is passed through rather than the wallet's own
-        // owner, so withdrawal() can actually reject a wallet id that is not theirs.
-        Transaction withdrawalTransaction =
-                withdrawal(sender, senderWallet.getId(), transferRequest.getAmount(), transferDescription);
+        // owner, so charge() can actually reject a wallet id that is not theirs.
+        Transaction withdrawalTransaction = charge(sender, senderWallet.getId(), transferRequest.getAmount(),
+                purpose.counterparty(receiver).build());
 
         if (withdrawalTransaction.getStatus() == TransactionStatus.SUCCEEDED) {
-            deposit(receiverWallet.getId(), transferRequest.getAmount(), transferDescription);
+            credit(receiverWallet.getId(), transferRequest.getAmount(),
+                    purpose.counterparty(sender.getUsername()).build());
         }
 
         return withdrawalTransaction;
@@ -318,9 +344,13 @@ public class WalletService {
     /** The main wallet, or the oldest one that is not frozen. */
     private Wallet getReceivingWallet(String recipientUsername) {
 
-        return walletRepository.findByOwnerUsername(recipientUsername).stream()
+        List<Wallet> wallets = walletRepository.findByOwnerUsername(recipientUsername);
+
+        return wallets.stream()
                 .filter(this::isActiveWallet)
                 .min(Comparator.comparing(Wallet::isMain).reversed().thenComparing(Wallet::getCreatedOn))
-                .orElseThrow(() -> new RuntimeException("Wallet not found for username " + recipientUsername));
+                .orElseThrow(() -> new RejectedException("recipientUsername", wallets.isEmpty()
+                        ? "Nobody here is called %s. Check the spelling.".formatted(recipientUsername)
+                        : "%s cannot receive money at the moment.".formatted(recipientUsername)));
     }
 }

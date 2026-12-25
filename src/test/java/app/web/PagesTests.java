@@ -153,10 +153,21 @@ public class PagesTests extends SignedInPages {
                 .andExpect(content().string(containsString("value=\"boris99\"")));
     }
 
-    @Test
-    void whenRegister_andTheUsernameIsFree_thenTheLoginPageFollows() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"anna boris", "<b>anna</b>", "anna99,boris", "anna\u202E2026"})
+    @DisplayName("Others read a username as a name, so it cannot look like two of them or like part of a page")
+    void whenRegister_andTheUsernameHasOtherSigns_thenTheFormSaysSo(String username) throws Exception {
         mockMvc.perform(post("/register").with(csrf())
-                        .param("username", "carla77").param("password", "123123").param("country", "GERMANY"))
+                        .param("username", username).param("password", "123123").param("country", "BULGARIA"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Use only letters, digits, dots, dashes and underscores")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"carla77", "\u0418\u0432\u0430\u043D77", "j\u00FCrgen.k_1-2"})
+    void whenRegister_andTheUsernameIsFree_thenTheLoginPageFollows(String username) throws Exception {
+        mockMvc.perform(post("/register").with(csrf())
+                        .param("username", username).param("password", "123123").param("country", "GERMANY"))
                 .andExpect(redirectedUrl("/login"));
     }
 

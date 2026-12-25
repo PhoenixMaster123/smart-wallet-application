@@ -373,7 +373,7 @@ a.row:hover {
 }
 
 .day {
-  padding: 16px 12px 4px;
+  padding: 16px 0 4px;
   color: var(--ink-2);
   font-size: var(--text-s);
   font-weight: 600;
@@ -413,6 +413,113 @@ a.row:hover {
     grid-column: 2;
     min-width: 0;
   }
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.more-link {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 0;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.more-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------- search and filters */
+
+.finder {
+  display: grid;
+  gap: 14px;
+}
+
+.filters {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filters .menu-panel {
+  right: auto;
+  left: 0;
+}
+
+.filters summary {
+  max-width: 220px;
+}
+
+/* Only the choice that applies has its tick, but all of them line up. */
+.filters .menu-panel a:not([aria-current]) .icon {
+  visibility: hidden;
+}
+
+.filters .menu-panel .icon {
+  color: var(--iris);
+}
+
+.clear {
+  padding: 6px 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.clear:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 800px) {
+  /* Under the whole group, because a menu under its own button would leave the screen. */
+  .filters .menu {
+    position: static;
+    order: 2;
+  }
+
+  /* Beside the first group, where there is still room. */
+  .clear {
+    order: 1;
+  }
+}
+
+/* ------------------------------ people: somebody to put into a field */
+
+.people {
+  display: flex;
+  gap: 6px;
+}
+
+.person {
+  display: grid;
+  flex: 0 1 88px;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  font-size: var(--text-s);
+}
+
+.person:hover {
+  background: var(--inset);
+}
+
+.person > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------- avatars */
@@ -520,6 +627,32 @@ a.row:hover {
 
 .chip:hover {
   border-color: var(--iris);
+  color: var(--iris);
+}
+
+/* As the button of a menu it says what is chosen. */
+summary.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-size: var(--text-s);
+}
+
+summary.chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+summary.chip .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.chip-on {
+  border-color: transparent;
+  background: var(--iris-soft);
   color: var(--iris);
 }
 

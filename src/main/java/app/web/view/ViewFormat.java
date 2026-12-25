@@ -1,6 +1,6 @@
 package app.web.view;
 
-import app.analytics.service.AnalyticsService;
+import app.transaction.model.TransactionCategory;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -128,12 +128,12 @@ public class ViewFormat {
     }
 
     /** The symbol in images/icons.svg that stands for a category in analytics. */
-    public String categoryIcon(String category) {
-        return switch (category) {
-            case AnalyticsService.CATEGORY_TRANSFERS -> "send";
-            case AnalyticsService.CATEGORY_SUBSCRIPTIONS -> "crown";
-            case AnalyticsService.CATEGORY_TOP_UPS -> "plus";
-            default -> "receipt-text";
-        };
+    public String categoryIcon(String label) {
+        for (TransactionCategory category : TransactionCategory.values()) {
+            if (category.getLabel().equals(label)) {
+                return category.getIcon();
+            }
+        }
+        return TransactionCategory.OTHER.getIcon();
     }
 }
