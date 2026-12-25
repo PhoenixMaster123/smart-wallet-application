@@ -53,6 +53,7 @@ public class TransactionService {
                 .category(purpose.category())
                 .counterparty(purpose.counterparty())
                 .note(purpose.note())
+                .conversion(purpose.conversion())
                 .failureReason(failureReason)
                 .createdOn(LocalDateTime.now())
                 .build();

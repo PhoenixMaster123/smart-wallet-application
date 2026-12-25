@@ -4,6 +4,8 @@ import app.analytics.model.AmountShare;
 import app.analytics.model.SpendingSummary;
 import app.analytics.model.WeeklyTotal;
 import app.analytics.service.AnalyticsService;
+import app.exchange.ExchangeRatesUTest;
+import app.exchange.service.ExchangeRates;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -33,6 +36,9 @@ public class AnalyticsServiceUTest {
     @Mock
     private TransactionService transactionService;
 
+    @Spy
+    private ExchangeRates exchangeRates = ExchangeRatesUTest.rates();
+
     @InjectMocks
     private AnalyticsService analyticsService;
 
@@ -45,6 +51,7 @@ public class AnalyticsServiceUTest {
         return Transaction.builder()
                 .id(UUID.randomUUID())
                 .amount(new BigDecimal(amount))
+                .currency(ExchangeRates.EURO)
                 .type(type)
                 .status(status)
                 .description(description)

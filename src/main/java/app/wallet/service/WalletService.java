@@ -3,6 +3,8 @@ package app.wallet.service;
 import app.event.SuccessfulChargeEvent;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
+import app.exchange.service.ExchangeRates;
+import app.transaction.model.Conversion;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -20,6 +22,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -28,7 +31,6 @@ import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 @Service
 public class WalletService {
@@ -36,12 +38,11 @@ public class WalletService {
     private static final String SMART_WALLET_IDENTIFIER = "SMART WALLET PLATFORM";
     private static final String INACTIVE_WALLET_FAILURE_REASON = "Inactive wallet";
     private static final String INSUFFICIENT_FUNDS_FAILURE_REASON = "Not enough funds";
-    private static final String TRANSFER_DESCRIPTION_FORMAT = "Transfer %s <> %s (%.2f EUR)";
-    private static final String TOP_UP_DESCRIPTION_FORMAT = "Top-up %s EUR";
+    private static final String TRANSFER_DESCRIPTION_FORMAT = "Transfer %s <> %s (%s %s)";
+    private static final String TOP_UP_DESCRIPTION_FORMAT = "Top-up %s %s";
     private static final String WALLET_NOT_OWNED_BY_USER_FAILURE_REASON = "Wallet not owned by user";
 
     private static final BigDecimal INITIAL_WALLET_BALANCE = new BigDecimal("20.00");
-    private static final Currency DEFAULT_WALLET_CURRENCY = Currency.getInstance("EUR");
 
     private static final String FIRST_WALLET_NICKNAME = "Vault Zero";
 
@@ -50,42 +51,65 @@ public class WalletService {
     private final TransactionService transactionService;
     private final ApplicationEventPublisher eventPublisher;
     private final EntityManager entityManager;
+    private final ExchangeRates exchangeRates;
 
     @Autowired
     public WalletService(WalletRepository walletRepository, TransactionService transactionService,
-                         ApplicationEventPublisher eventPublisher, EntityManager entityManager) {
+                         ApplicationEventPublisher eventPublisher, EntityManager entityManager,
+                         ExchangeRates exchangeRates) {
         this.walletRepository = walletRepository;
         this.transactionService = transactionService;
         this.eventPublisher = eventPublisher;
         this.entityManager = entityManager;
+        this.exchangeRates = exchangeRates;
     }
 
+    /** Charges a wallet for something that has a price in euros. */
     @Transactional
-    public Transaction withdrawal(User user, UUID walletId, BigDecimal amount, String description) {
-        return charge(user, walletId, amount, Purpose.of(description));
+    public Transaction withdrawal(User user, UUID walletId, BigDecimal price, String description) {
+
+        Wallet wallet = getById(walletId);
+        Currency currency = wallet.getCurrency();
+
+        if (currency.equals(ExchangeRates.EURO) || price.signum() == 0 || !isWalletOwnedByUser(user, wallet)) {
+            return charge(user, walletId, price, Purpose.of(description));
+        }
+
+        return charge(user, walletId, exchangeRates.price(price, currency), Purpose.builder()
+                .description(description)
+                .conversion(new Conversion(price, ExchangeRates.EURO,
+                        exchangeRates.rate(currency, ExchangeRates.EURO), null))
+                .build());
     }
 
-    private Transaction charge(User user, UUID walletId, BigDecimal amount, Purpose purpose) {
+    /**
+     * Takes money out of a wallet, or records why that was not possible. The entry
+     * belongs to the one who asked, so it tells nothing about somebody else's wallet.
+     */
+    @Transactional
+    public Transaction charge(User user, UUID walletId, BigDecimal amount, Purpose purpose) {
 
         Wallet wallet = lock(getById(walletId));
+        boolean own = isWalletOwnedByUser(user, wallet);
 
         Transaction transaction = Transaction.builder()
                 .owner(user)
                 .sender(wallet.getId().toString())
                 .receiver(SMART_WALLET_IDENTIFIER)
                 .amount(amount)
-                .currency(wallet.getCurrency())
+                .currency(own ? wallet.getCurrency() : ExchangeRates.EURO)
                 .type(TransactionType.WITHDRAWAL)
                 .description(purpose.description())
                 .category(purpose.category())
                 .counterparty(purpose.counterparty())
                 .note(purpose.note())
+                .conversion(purpose.conversion())
                 .createdOn(LocalDateTime.now())
                 .build();
 
         // Ownership is checked first: who the wallet belongs to decides whether the
         // caller may see anything about it at all, before its balance leaks a reason.
-        if (!isWalletOwnedByUser(user, wallet)) {
+        if (!own) {
             transaction.setFailureReason(WALLET_NOT_OWNED_BY_USER_FAILURE_REASON);
             transaction.setStatus(TransactionStatus.FAILED);
         } else if (!isActiveWallet(wallet)) {
@@ -100,17 +124,19 @@ public class WalletService {
             wallet.setUpdatedOn(LocalDateTime.now());
             walletRepository.save(wallet);
 
-            SuccessfulChargeEvent event = SuccessfulChargeEvent.builder()
-                    .userId(user.getId())
-                    .walletId(walletId)
-                    .amount(amount)
-                    .email(user.getEmail())
-                    .createdOn(LocalDateTime.now())
-                    .build();
-            eventPublisher.publishEvent(event);
+            if (purpose.category() == null || !purpose.category().isInternal()) {
+                SuccessfulChargeEvent event = SuccessfulChargeEvent.builder()
+                        .userId(user.getId())
+                        .walletId(walletId)
+                        .amount(amount)
+                        .email(user.getEmail())
+                        .createdOn(LocalDateTime.now())
+                        .build();
+                eventPublisher.publishEvent(event);
+            }
         }
 
-        transaction.setBalanceLeft(wallet.getBalance());
+        transaction.setBalanceLeft(own ? wallet.getBalance() : BigDecimal.ZERO);
 
         return transactionService.upsert(transaction);
     }
@@ -132,7 +158,8 @@ public class WalletService {
         return credit(walletId, topUpAmount, Purpose.of(description));
     }
 
-    private Transaction credit(UUID walletId, BigDecimal amount, Purpose purpose) {
+    @Transactional
+    public Transaction credit(UUID walletId, BigDecimal amount, Purpose purpose) {
 
         Wallet wallet = lock(getById(walletId));
 
@@ -177,7 +204,7 @@ public class WalletService {
                 .status(WalletStatus.ACTIVE)
                 .nickname(FIRST_WALLET_NICKNAME)
                 .balance(INITIAL_WALLET_BALANCE)
-                .currency(DEFAULT_WALLET_CURRENCY)
+                .currency(ExchangeRates.EURO)
                 .createdOn(LocalDateTime.now())
                 .updatedOn(LocalDateTime.now())
                 .main(true)
@@ -188,7 +215,7 @@ public class WalletService {
 
     /** Opens another, empty wallet if the plan still allows one. */
     @Transactional
-    public Wallet open(User user, String nickname) {
+    public Wallet open(User user, String nickname, Currency currency) {
 
         // Counted after the lock, so two requests at the same moment cannot both take the last free place
         walletRepository.lockAllByOwnerId(user.getId());
@@ -199,12 +226,16 @@ public class WalletService {
                     .formatted(user.getPlan().getDisplayName(), user.getPlan().getWalletLimitLabel()));
         }
 
+        if (!exchangeRates.getCurrencies().contains(currency)) {
+            throw new RejectedException("currency", "Choose one from the list");
+        }
+
         Wallet wallet = Wallet.builder()
                 .owner(user)
                 .status(WalletStatus.ACTIVE)
                 .nickname(nickname)
                 .balance(BigDecimal.ZERO.setScale(2))
-                .currency(DEFAULT_WALLET_CURRENCY)
+                .currency(currency)
                 .createdOn(LocalDateTime.now())
                 .updatedOn(LocalDateTime.now())
                 .main(false)
@@ -225,7 +256,7 @@ public class WalletService {
         }
 
         credit(wallet.getId(), amount, Purpose.builder()
-                .description(TOP_UP_DESCRIPTION_FORMAT.formatted(amount.setScale(2)))
+                .description(TOP_UP_DESCRIPTION_FORMAT.formatted(amount.setScale(2), wallet.getCurrency()))
                 .category(TransactionCategory.TOP_UP)
                 .build());
 
@@ -279,6 +310,16 @@ public class WalletService {
                 .orElseThrow(() -> notFound(walletId));
     }
 
+    /** Two wallets of the user that nobody else can change until the transaction ends, in the given order. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Wallet> lockOwn(User user, UUID firstId, UUID secondId) {
+
+        List<Wallet> wallets = List.of(getOwn(user, firstId), getOwn(user, secondId));
+        lockAll(wallets);
+
+        return wallets;
+    }
+
     private Wallet getOwn(User user, UUID walletId) {
         return walletRepository.findById(walletId)
                 .filter(wallet -> isWalletOwnedByUser(user, wallet))
@@ -302,55 +343,89 @@ public class WalletService {
         return wallet;
     }
 
+    /** Always in the same order, so payments in opposite directions do not wait for one another. */
+    private void lockAll(List<Wallet> wallets) {
+        wallets.stream().sorted(Comparator.comparing(Wallet::getId)).forEach(this::lock);
+    }
+
     @Transactional
     public Transaction transfer(User sender, TransferRequest transferRequest) {
 
+        BigDecimal amount = transferRequest.getAmount();
         Wallet senderWallet = getById(transferRequest.getWalletId());
-        Wallet receiverWallet = getReceivingWallet(transferRequest.getRecipientUsername().strip());
+        Currency paidIn = senderWallet.getCurrency();
+        Wallet receiverWallet = getReceivingWallet(transferRequest.getRecipientUsername().strip(), paidIn);
+        String receiver = receiverWallet.getOwner().getUsername();
 
         if (isWalletOwnedByUser(sender, receiverWallet)) {
             throw new RejectedException("recipientUsername", "This is your own username. Enter somebody else's.");
         }
 
-        // Always in the same order, so two people paying each other at the same
-        // moment do not wait for one another
-        Stream.of(senderWallet, receiverWallet)
-                .sorted(Comparator.comparing(Wallet::getId))
-                .forEach(this::lock);
-
-        String receiver = receiverWallet.getOwner().getUsername();
-        String note = transferRequest.getNote() == null || transferRequest.getNote().isBlank()
-                ? null : transferRequest.getNote().strip();
         Purpose.PurposeBuilder purpose = Purpose.builder()
-                .description(TRANSFER_DESCRIPTION_FORMAT.formatted(
-                        senderWallet.getOwner().getUsername(), receiver, transferRequest.getAmount()))
                 .category(TransactionCategory.TRANSFER)
-                .note(note);
+                .note(transferRequest.getNote() == null || transferRequest.getNote().isBlank()
+                        ? null : transferRequest.getNote().strip());
 
-        // The authenticated user is passed through rather than the wallet's own
-        // owner, so charge() can actually reject a wallet id that is not theirs.
-        Transaction withdrawalTransaction = charge(sender, senderWallet.getId(), transferRequest.getAmount(),
-                purpose.counterparty(receiver).build());
+        if (!isWalletOwnedByUser(sender, senderWallet)) {
+            // Only leaves a failed entry behind
+            return charge(sender, senderWallet.getId(), amount, purpose
+                    .description(TRANSFER_DESCRIPTION_FORMAT.formatted(
+                            sender.getUsername(), receiver, amount, ExchangeRates.EURO))
+                    .counterparty(receiver)
+                    .build());
+        }
+
+        lockAll(List.of(senderWallet, receiverWallet));
+
+        if (!isActiveWallet(receiverWallet)) {
+            // Frozen while this was waiting for the lock
+            throw cannotReceive(receiver);
+        }
+
+        Currency arrivesIn = receiverWallet.getCurrency();
+        BigDecimal arriving = exchangeRates.convert(amount, paidIn, arrivesIn);
+        boolean converted = !arrivesIn.equals(paidIn);
+
+        if (arriving.signum() == 0) {
+            throw new RejectedException("amount", "This is too little to convert it for %s".formatted(receiver));
+        }
+
+        BigDecimal rate = exchangeRates.rate(paidIn, arrivesIn);
+        purpose.description(TRANSFER_DESCRIPTION_FORMAT.formatted(sender.getUsername(), receiver, amount, paidIn));
+
+        Transaction withdrawalTransaction = charge(sender, senderWallet.getId(), amount, purpose
+                .counterparty(receiver)
+                .conversion(converted ? new Conversion(arriving, arrivesIn, rate, null) : null)
+                .build());
 
         if (withdrawalTransaction.getStatus() == TransactionStatus.SUCCEEDED) {
-            credit(receiverWallet.getId(), transferRequest.getAmount(),
-                    purpose.counterparty(sender.getUsername()).build());
+            credit(receiverWallet.getId(), arriving, purpose
+                    .counterparty(sender.getUsername())
+                    .conversion(converted ? new Conversion(amount, paidIn, rate, null) : null)
+                    .build());
         }
 
         return withdrawalTransaction;
     }
 
-
-    /** The main wallet, or the oldest one that is not frozen. */
-    private Wallet getReceivingWallet(String recipientUsername) {
+    /** One in the same currency if there is any, and of those the main wallet or the oldest one. */
+    private Wallet getReceivingWallet(String recipientUsername, Currency currency) {
 
         List<Wallet> wallets = walletRepository.findByOwnerUsername(recipientUsername);
 
         return wallets.stream()
                 .filter(this::isActiveWallet)
-                .min(Comparator.comparing(Wallet::isMain).reversed().thenComparing(Wallet::getCreatedOn))
-                .orElseThrow(() -> new RejectedException("recipientUsername", wallets.isEmpty()
-                        ? "Nobody here is called %s. Check the spelling.".formatted(recipientUsername)
-                        : "%s cannot receive money at the moment.".formatted(recipientUsername)));
+                .min(Comparator.comparing((Wallet wallet) -> !wallet.getCurrency().equals(currency))
+                        .thenComparing(wallet -> !wallet.isMain())
+                        .thenComparing(Wallet::getCreatedOn))
+                .orElseThrow(() -> wallets.isEmpty()
+                        ? new RejectedException("recipientUsername",
+                                "Nobody here is called %s. Check the spelling.".formatted(recipientUsername))
+                        : cannotReceive(recipientUsername));
+    }
+
+    private static RejectedException cannotReceive(String username) {
+        return new RejectedException("recipientUsername",
+                "%s cannot receive money at the moment.".formatted(username));
     }
 }

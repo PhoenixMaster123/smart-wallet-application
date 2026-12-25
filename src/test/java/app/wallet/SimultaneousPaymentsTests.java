@@ -1,5 +1,6 @@
 package app.wallet;
 
+import app.exchange.service.ExchangeService;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
 import app.subscription.service.SubscriptionService;
@@ -11,6 +12,7 @@ import app.user.service.UserService;
 import app.wallet.model.Wallet;
 import app.wallet.repository.WalletRepository;
 import app.wallet.service.WalletService;
+import app.web.dto.ExchangeRequest;
 import app.web.dto.RegisterRequest;
 import app.web.dto.TransferRequest;
 import app.web.dto.UpgradeRequest;
@@ -25,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
+import java.util.Currency;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -48,6 +51,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Timeout(60)
 public class SimultaneousPaymentsTests {
 
+    private static final Currency EUR = Currency.getInstance("EUR");
+
     @Autowired
     private UserService userService;
 
@@ -56,6 +61,9 @@ public class SimultaneousPaymentsTests {
 
     @Autowired
     private SubscriptionService subscriptionService;
+
+    @Autowired
+    private ExchangeService exchangeService;
 
     @Autowired
     private WalletRepository walletRepository;
@@ -194,10 +202,56 @@ public class SimultaneousPaymentsTests {
         switchToPremium(dora);
         User onPremium = userService.getById(dora.getId());
 
-        List<Wallet> opened = atOnce(Collections.nCopies(4, orNull(() -> walletService.open(onPremium, "Holiday"))));
+        List<Wallet> opened = atOnce(Collections.nCopies(4, orNull(() -> walletService.open(onPremium, "Holiday", EUR))));
 
         assertThat(opened).filteredOn(Objects::nonNull).hasSize(1);
         assertThat(walletRepository.findByOwnerUsername("dora2026")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Four exchanges of everything there is: one goes through")
+    void whenExchangesArriveTogether_thenTheMoneyIsExchangedOnce() throws Exception {
+        Wallet dollars = openDollars();
+
+        List<Transaction> results = atOnce(Collections.nCopies(4, orNull(
+                () -> exchange(walletOf(dora), dollars.getId(), "20.00", "21.28"))));
+
+        assertThat(results).filteredOn(Objects::nonNull).hasSize(1);
+        assertThat(balanceOf(walletOf(dora))).isEqualByComparingTo("0.00");
+        assertThat(balanceOf(dollars.getId())).isEqualByComparingTo("21.28");
+    }
+
+    @Test
+    @DisplayName("Exchanges in both directions at the same moment do not block each other")
+    void whenExchangesCross_thenAllGoThrough() throws Exception {
+        Wallet dollars = openDollars();
+        walletService.topUp(dora, dollars.getId(), new BigDecimal("20.00"));
+
+        List<Callable<Transaction>> exchanges = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            // One cent of fee each
+            exchanges.add(() -> exchange(walletOf(dora), dollars.getId(), "2.00", "2.12"));
+            exchanges.add(() -> exchange(dollars.getId(), walletOf(dora), "2.00", "1.86"));
+        }
+
+        assertThat(atOnce(exchanges)).hasSize(8);
+        assertThat(balanceOf(walletOf(dora))).isEqualByComparingTo("19.44");
+        assertThat(balanceOf(dollars.getId())).isEqualByComparingTo("20.48");
+    }
+
+    private Wallet openDollars() {
+        switchToPremium(dora);
+        walletService.topUp(dora, walletOf(dora), new BigDecimal("19.99"));
+        return walletService.open(userService.getById(dora.getId()), "Dollars", Currency.getInstance("USD"));
+    }
+
+    private Transaction exchange(UUID from, UUID to, String amount, String quoted) {
+        return exchangeService.exchange(userService.getById(dora.getId()), ExchangeRequest.builder()
+                .from(from).to(to).amount(new BigDecimal(amount)).quoted(new BigDecimal(quoted)).build());
+    }
+
+    private BigDecimal balanceOf(UUID walletId) {
+        return walletRepository.findById(walletId).orElseThrow().getBalance();
     }
 
     private Transaction switchToPremium(User user) {

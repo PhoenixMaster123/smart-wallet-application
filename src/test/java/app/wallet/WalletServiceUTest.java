@@ -3,6 +3,8 @@ package app.wallet;
 import app.event.SuccessfulChargeEvent;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
+import app.exchange.ExchangeRatesUTest;
+import app.exchange.service.ExchangeRates;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
 import app.transaction.model.Purpose;
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -36,11 +39,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -59,6 +64,9 @@ public class WalletServiceUTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private EntityManager entityManager;
+
+    @Spy
+    private ExchangeRates exchangeRates = ExchangeRatesUTest.rates();
 
     @InjectMocks
     private WalletService walletService;
@@ -185,6 +193,27 @@ public class WalletServiceUTest {
     }
 
     @Test
+    @DisplayName("The intruder can open the failed entry, so nothing about the wallet may be in it")
+    void whenWithdrawal_andWalletBelongsToAnotherUser_thenTheEntryKeepsItsSecrets() {
+
+        // Given
+        UUID walletId = UUID.randomUUID();
+        Wallet wallet = wallet(walletId, user(UUID.randomUUID()), WalletStatus.ACTIVE, "1234.56");
+        wallet.setCurrency(Currency.getInstance("USD"));
+        when(walletRepository.findById(walletId)).thenReturn(Optional.of(wallet));
+        returnTransactionAsSaved();
+
+        // When
+        Transaction result = walletService.withdrawal(user(UUID.randomUUID()), walletId, new BigDecimal("5.00"), "Coffee");
+
+        // Then
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.getBalanceLeft()));
+        assertEquals(EUR, result.getCurrency());
+        assertEquals(0, new BigDecimal("5.00").compareTo(result.getAmount()));
+        assertThat(result.getConversion()).isNull();
+    }
+
+    @Test
     @DisplayName("An inactive wallet cannot be withdrawn from")
     void whenWithdrawal_andWalletIsInactive_thenTransactionFailsWithInactiveWallet() {
 
@@ -259,6 +288,26 @@ public class WalletServiceUTest {
 
         // Then
         verify(eventPublisher, never()).publishEvent(any(SuccessfulChargeEvent.class));
+    }
+
+    @Test
+    @DisplayName("Money that stays with the same person was not spent, so no gift or email follows either")
+    void whenCharge_andTheMoneyStaysWithTheUser_thenNoEventIsPublished() {
+
+        // Given
+        UUID walletId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID());
+        when(walletRepository.findById(walletId))
+                .thenReturn(Optional.of(wallet(walletId, owner, WalletStatus.ACTIVE, "20.00")));
+        returnTransactionAsSaved();
+
+        // When
+        Transaction result = walletService.charge(owner, walletId, new BigDecimal("5.00"), Purpose.builder()
+                .description("Exchange 5.00 EUR to 5.31 USD").category(TransactionCategory.EXCHANGE).build());
+
+        // Then
+        assertEquals(TransactionStatus.SUCCEEDED, result.getStatus());
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -519,6 +568,31 @@ public class WalletServiceUTest {
     }
 
     @Test
+    @DisplayName("If the receiving wallet is frozen while the transfer waits for it, the sender keeps the money")
+    void whenTransfer_andTheReceivingWalletIsFrozenMeanwhile_thenNothingIsTaken() {
+
+        // Given
+        User sender = user(UUID.randomUUID());
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        Wallet from = wallet(UUID.randomUUID(), sender, WalletStatus.ACTIVE, "50.00");
+        Wallet to = wallet(UUID.randomUUID(), recipient, WalletStatus.ACTIVE, "10.00");
+        when(walletRepository.findById(from.getId())).thenReturn(Optional.of(from));
+        when(walletRepository.findByOwnerUsername("ivan123")).thenReturn(List.of(to));
+        lenient().doAnswer(invocation -> {
+            to.setStatus(WalletStatus.INACTIVE);
+            return null;
+        }).when(entityManager).refresh(to, LockModeType.PESSIMISTIC_WRITE);
+
+        // When & Then
+        assertThatThrownBy(() -> walletService.transfer(sender, TransferRequest.builder()
+                .walletId(from.getId()).recipientUsername("ivan123").amount(new BigDecimal("5.00")).build()))
+                .isInstanceOf(RejectedException.class)
+                .hasMessage("ivan123 cannot receive money at the moment.");
+        assertThat(from.getBalance()).isEqualByComparingTo("50.00");
+        verifyNoInteractions(transactionService);
+    }
+
+    @Test
     @DisplayName("Money arrives in the wallet the recipient has made their main one")
     void whenTransfer_andRecipientHasSeveralWallets_thenTheMainOneIsCredited() {
 
@@ -561,7 +635,7 @@ public class WalletServiceUTest {
         when(walletRepository.save(any(Wallet.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        Wallet opened = walletService.open(owner, "Holiday");
+        Wallet opened = walletService.open(owner, "Holiday", EUR);
 
         // Then
         assertEquals("Holiday", opened.getNickname());
@@ -580,7 +654,7 @@ public class WalletServiceUTest {
 
         // When
         RejectedException rejected = assertThrows(RejectedException.class,
-                () -> walletService.open(owner, "Holiday"));
+                () -> walletService.open(owner, "Holiday", EUR));
 
         // Then
         assertThat(rejected.getMessage()).contains("Standard plan", "1 wallet");
@@ -604,7 +678,7 @@ public class WalletServiceUTest {
         assertThat(wallet.getBalance()).isEqualByComparingTo("70.00");
         verify(transactionService).createNewTransaction(eq(owner), any(), any(), any(), any(), any(),
                 eq(TransactionType.DEPOSIT), eq(TransactionStatus.SUCCEEDED),
-                eq(new Purpose("Top-up 50.00 EUR", TransactionCategory.TOP_UP, null, null)), eq(null));
+                eq(Purpose.builder().description("Top-up 50.00 EUR").category(TransactionCategory.TOP_UP).build()), eq(null));
     }
 
     @Test

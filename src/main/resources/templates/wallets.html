@@ -34,6 +34,7 @@
             <div class="button-row" th:unless="${frozen}">
                 <button class="button button-small" type="button" th:data-open="${add}">Add money</button>
                 <a class="button button-soft button-small" th:href="@{/transfers(wallet=${wallet.id})}">Send</a>
+                <a class="button button-soft button-small" th:if="${canExchange}" th:href="@{/exchange(from=${wallet.id})}">Exchange</a>
             </div>
             <form class="button-row" th:if="${frozen}" th:action="@{/wallets/{id}/frozen(id=${wallet.id})}" th:method="patch">
                 <input type="hidden" name="frozen" value="false">
@@ -80,6 +81,15 @@
                 <div th:replace="~{fragments/forms :: dialog-head('open-wallet', 'Open another wallet')}"></div>
                 <form class="form" method="post" th:action="@{/wallets}" novalidate>
                     <div th:replace="~{fragments/forms :: text('open-wallet', 'nickname', 'Name', '', 'Rent, holiday, savings', 30)}"></div>
+                    <div class="field">
+                        <label for="open-wallet-currency">Currency</label>
+                        <select class="input" id="open-wallet-currency" name="currency" aria-describedby="open-wallet-currency-error"
+                                th:aria-invalid="${rejected.has('open-wallet', 'currency')} ? 'true'">
+                            <option th:each="currency : ${currencies}" th:value="${@format.code(currency)}" th:text="${@format.name(currency)}"
+                                    th:selected="${@format.code(currency) == rejected.value('open-wallet', 'currency', 'EUR')}">Euro (EUR)</option>
+                        </select>
+                        <p class="error" id="open-wallet-currency-error" th:if="${rejected.has('open-wallet', 'currency')}" th:text="${rejected.error('open-wallet', 'currency')}">Choose one from the list</p>
+                    </div>
                     <button class="button button-wide" type="submit">Open wallet</button>
                 </form>
             </dialog>

@@ -46,6 +46,7 @@ public class DtoMapper {
     /** @param username whose list the row is in, since a transfer has two sides */
     public static Movement toMovement(Transaction transaction, String username) {
         boolean incoming = transaction.getType() == TransactionType.DEPOSIT;
+        boolean failed = transaction.getStatus() == TransactionStatus.FAILED;
         TransactionCategory category = TransactionCategory.of(transaction);
 
         Movement.MovementBuilder row = Movement.builder()
@@ -55,7 +56,7 @@ public class DtoMapper {
                 .balanceLeft(transaction.getBalanceLeft())
                 .currency(transaction.getCurrency())
                 .incoming(incoming)
-                .failed(transaction.getStatus() == TransactionStatus.FAILED)
+                .failed(failed)
                 .failureReason(transaction.getFailureReason())
                 .note(transaction.getNote())
                 .icon(category.getIcon())
@@ -65,13 +66,23 @@ public class DtoMapper {
             case TRANSFER -> row
                     .title(AnalyticsService.counterpartyOf(transaction, username))
                     .action(incoming ? "Received" : "Sent")
-                    .person(true);
+                    .person(true)
+                    // Nothing arrives anywhere if the payment failed
+                    .conversion(failed ? null : transaction.getConversion())
+                    .otherSide(transaction.getCounterparty() + (incoming ? " sent" : " got"));
             case SUBSCRIPTION -> row
                     .title(planIn(transaction.getDescription()))
-                    .action(category.getWording());
+                    .action(category.getWording())
+                    .conversion(transaction.getConversion())
+                    .otherSide("Plan price");
             case TOP_UP -> row
                     .title(category.getWording())
                     .action("Top-up");
+            case EXCHANGE, OWN_WALLETS -> row
+                    .title((incoming ? "From " : "To ") + transaction.getCounterparty())
+                    .action(category.getWording())
+                    .conversion(transaction.getConversion())
+                    .otherSide(incoming ? "You exchanged" : "You got");
             default -> row
                     .title(transaction.getDescription())
                     .action(incoming ? "Received" : "Paid");

@@ -6,12 +6,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
+import java.io.StringReader;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,6 +66,28 @@ class DemoUTest {
 
             assertThat(versions).hasSize(1);
         }
+    }
+
+    @Test
+    @DisplayName("converts money with the rates of the application")
+    void usesTheSameExchangeRates() throws IOException {
+        Properties configured = new Properties();
+        configured.load(new StringReader(read(Path.of("src/main/resources/application.properties"))));
+        String prefix = "exchange.rates.";
+        Map<String, String> expected = configured.stringPropertyNames().stream()
+                .filter(name -> name.startsWith(prefix))
+                .collect(Collectors.toMap(name -> name.substring(prefix.length()),
+                        // The demo counts in whole numbers: what 100,000 euros buy
+                        name -> new BigDecimal(configured.getProperty(name)).movePointRight(5)
+                                .toBigIntegerExact().toString()));
+        expected.put("EUR", "100000");
+
+        String demo = read(DEMO.resolve("js/rates.js"));
+        Map<String, String> used = Pattern.compile("\\b([A-Z]{3}): (\\d+)n").matcher(demo).results()
+                .collect(Collectors.toMap(rate -> rate.group(1), rate -> rate.group(2)));
+
+        assertThat(used).as("The rates in docs/app/js/rates.js").isEqualTo(expected);
+        assertThat(demo).contains("RATES_DATE = '" + configured.getProperty("exchange.date"));
     }
 
     private static String read(Path file) {

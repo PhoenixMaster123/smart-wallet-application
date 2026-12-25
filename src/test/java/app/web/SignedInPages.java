@@ -64,6 +64,11 @@ abstract class SignedInPages {
         return userService.getById(user.getId());
     }
 
+    protected User reload(User account) {
+        forget();
+        return userService.getById(account.getId());
+    }
+
     protected static Wallet walletOf(User account) {
         return account.getWallets().get(0);
     }
@@ -103,8 +108,11 @@ abstract class SignedInPages {
     /** Sends a form and returns the page the browser is redirected to. */
     protected String sendAndFollow(MockHttpServletRequestBuilder form, User account) throws Exception {
         MvcResult sent = send(form, account);
-        return mockMvc.perform(get(sent.getResponse().getRedirectedUrl())
-                        .flashAttrs(sent.getFlashMap()).with(user(as(account, UserRole.USER))))
+        MockHttpServletRequestBuilder next = get(sent.getResponse().getRedirectedUrl());
+        if (!sent.getFlashMap().isEmpty()) {
+            next.flashAttrs(sent.getFlashMap());
+        }
+        return mockMvc.perform(next.with(user(as(account, UserRole.USER))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
     }

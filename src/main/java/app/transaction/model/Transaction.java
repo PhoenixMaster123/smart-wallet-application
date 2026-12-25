@@ -2,6 +2,7 @@ package app.transaction.model;
 
 import app.user.model.User;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -76,6 +77,10 @@ public class Transaction {
 
     @Column(length = 140)
     private String note;
+
+    /** Null if the money has the same currency on both sides. */
+    @Embedded
+    private Conversion conversion;
 
     @Column(nullable = false)
     private LocalDateTime createdOn;
