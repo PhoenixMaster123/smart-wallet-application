@@ -2,10 +2,12 @@ package app.budget.service;
 
 import app.analytics.service.AnalyticsService;
 import app.budget.model.Budget;
+import app.budget.model.BudgetChange;
 import app.budget.model.BudgetProgress;
 import app.budget.repository.BudgetRepository;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
+import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.user.model.User;
 import app.wallet.service.WalletService;
@@ -49,14 +51,42 @@ public class BudgetService {
         LocalDate today = LocalDate.now();
         Map<TransactionCategory, BigDecimal> spent =
                 analyticsService.spentSince(ownerId, today.withDayOfMonth(1).atStartOfDay());
-        BigDecimal everything = spent.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return budgets.stream()
-                .map(budget -> BudgetProgress.of(budget, budget.getCategory() == null
-                        ? everything : spent.getOrDefault(budget.getCategory(), BigDecimal.ZERO), today))
+                .map(budget -> BudgetProgress.of(budget, countFor(budget, spent), today))
                 .sorted(Comparator.comparing((BudgetProgress budget) -> budget.category() != null)
                         .thenComparing(BudgetProgress::getPercent, Comparator.reverseOrder())
                         .thenComparing(BudgetProgress::getName))
+                .toList();
+    }
+
+    /** What of it counts for this budget. */
+    private static BigDecimal countFor(Budget budget, Map<TransactionCategory, BigDecimal> spent) {
+        return budget.getCategory() == null
+                ? spent.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                : spent.getOrDefault(budget.getCategory(), BigDecimal.ZERO);
+    }
+
+    /** What a payment has done to the budgets that it counts for. */
+    public List<BudgetChange> getChanges(Transaction payment) {
+
+        TransactionCategory category = TransactionCategory.of(payment);
+        List<Budget> budgets = budgetRepository.findAllByOwnerId(payment.getOwner().getId()).stream()
+                .filter(budget -> budget.getCategory() == null || budget.getCategory() == category)
+                .toList();
+        if (budgets.isEmpty() || !category.isSpending()) {
+            return List.of();
+        }
+
+        LocalDate day = payment.getCreatedOn().toLocalDate();
+        Map<TransactionCategory, BigDecimal> spent =
+                analyticsService.spentUpTo(payment, day.withDayOfMonth(1).atStartOfDay());
+        BigDecimal price = analyticsService.inEuro(payment);
+
+        return budgets.stream()
+                .map(budget -> new BudgetChange(
+                        BudgetProgress.of(budget, countFor(budget, spent).subtract(price), day),
+                        BudgetProgress.of(budget, countFor(budget, spent), day)))
                 .toList();
     }
 

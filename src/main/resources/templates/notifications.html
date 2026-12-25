@@ -3,16 +3,45 @@
       th:replace="~{fragments/layout :: page('Notifications', 'notifications', ~{::main})}">
 <body>
 <main class="main" id="main">
-    <section class="panel narrow" th:with="email=${user.email}, on=${!#strings.isEmpty(user.email)}">
-        <div class="panel-head">
-            <h2>E-mail</h2>
-            <span class="badge badge-gain" th:if="${on}">On</span>
-            <span class="badge" th:unless="${on}">Off</span>
-        </div>
-        <p th:if="${on}">You get an e-mail for every payment, sent to <strong th:text="${email}">name@example.com</strong>.</p>
-        <p th:unless="${on}">Add an e-mail address to your profile to get a message for every payment.</p>
-        <p class="after"><a class="button button-soft" th:href="@{/users/{id}/profile(id=${user.id})}" th:text="${on} ? 'Change address' : 'Add an address'">Change address</a></p>
-    </section>
+    <div class="columns">
+        <section class="panel" aria-label="What happened">
+            <div class="panel-head" th:unless="${days.isEmpty()}">
+                <p class="muted" th:text="${unread == 0} ? 'Everything is read' : |${unread} unread|">2 unread</p>
+                <form th:if="${unread > 0}" th:action="@{/notifications/read}" th:method="patch"><button class="button button-soft button-small" type="submit">Mark all as read</button></form>
+            </div>
+
+            <section th:each="day : ${days}">
+                <h2 class="day" th:text="${@format.day(day.value[0].createdOn)}">Today</h2>
+                <div class="rows">
+                    <div class="row row-news" th:each="entry : ${day.value}" th:classappend="${entry.unread} ? 'row-unread'">
+                        <span class="avatar" aria-hidden="true" th:classappend="${entry.kind.warning} ? 'tone-4'"><svg th:replace="~{fragments/parts :: icon(${entry.kind.icon})}"></svg></span>
+                        <span class="row-text">
+                            <a th:href="@{/notifications/{id}(id=${entry.id})}"><span class="sr-only" th:if="${entry.unread}">Unread: </span><th:block th:text="${entry.title}">maria_k sent you €12.50</th:block></a>
+                            <span th:text="|${@format.time(entry.createdOn)}${entry.detail == null ? '' : ', ' + entry.detail}|">12:40, “Pizza night”</span>
+                        </span>
+                        <form th:if="${entry.unread}" th:action="@{/notifications/{id}/read(id=${entry.id})}" th:method="patch"><button class="icon-button" type="submit" th:aria-label="|Mark as read: ${entry.title}|" title="Mark as read"><svg th:replace="~{fragments/parts :: icon('check')}"></svg></button></form>
+                    </div>
+                </div>
+            </section>
+
+            <div class="empty" th:if="${days.isEmpty()}">
+                <svg th:replace="~{fragments/parts :: icon('bell')}"></svg>
+                <h2>Nothing here yet</h2>
+                <p>Money you receive, requests, declined card payments and budgets that run out show up here.</p>
+            </div>
+        </section>
+
+        <section class="panel" th:with="email=${user.email}, on=${!#strings.isEmpty(user.email)}">
+            <div class="panel-head">
+                <h2>E-mail</h2>
+                <span class="badge badge-gain" th:if="${on}">On</span>
+                <span class="badge" th:unless="${on}">Off</span>
+            </div>
+            <p th:if="${on}">You get an e-mail for every payment you make, sent to <strong th:text="${email}">maria@example.org</strong>.</p>
+            <p th:unless="${on}">Add an e-mail address to your profile to get a message for every payment you make.</p>
+            <p class="after"><a class="button button-soft" th:href="@{/users/{id}/profile(id=${user.id})}" th:text="${on} ? 'Change address' : 'Add an address'">Change address</a></p>
+        </section>
+    </div>
 </main>
 </body>
 </html>
