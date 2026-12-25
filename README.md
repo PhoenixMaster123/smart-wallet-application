@@ -154,6 +154,18 @@ A bill that is split becomes one request for each person. The shares are whole c
 and add up to the total. Cents that are left over go to the first ones, beginning
 with the person who splits the bill.
 
+## Scheduled transfers
+
+A transfer can be made later: once, every week or every month. `ScheduledTransferJob`
+looks for those that are due every hour and when the application starts. A transfer
+moves on to its next date in the same database transaction as the money, so each date
+is paid once, however often the job runs, and dates that passed while the application
+was down are made up for. Months are counted from the first date: the 31st becomes the
+last day of a shorter month and the 31st again after it.
+
+A payment that is not possible stays in the activity with the reason. It is not tried
+again, and the next date follows as planned. Dates that come during a pause are skipped.
+
 ## Budgets
 
 A budget is the most somebody wants to spend in a calendar month, on everything or
@@ -172,6 +184,7 @@ Packages are organised by feature rather than by layer.
 | `app.card` | Virtual cards that pay from a wallet |
 | `app.pocket` | Money put aside from a wallet, with an optional target |
 | `app.request` | Asking other users for money, alone or as shares of a bill |
+| `app.schedule` | Transfers that are made later, once or again and again |
 | `app.exchange` | Exchange rates, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
 | `app.budget` | The most to spend in a month, compared with that summary |
@@ -179,3 +192,4 @@ Packages are organised by feature rather than by layer.
 | `app.security` | `UserDetails` implementation |
 | `app.notification`, `app.init` | OpenFeign clients for other services |
 | `app.event`, `app.email`, `app.gift` | Application events and their listeners |
+| `app.job` | What runs by the clock |
