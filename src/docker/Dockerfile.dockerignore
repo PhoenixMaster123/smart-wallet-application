@@ -1,0 +1,7 @@
+# Picked up by BuildKit because it carries the Dockerfile's name. Everything is
+# left out except what the build stage copies.
+*
+!pom.xml
+!mvnw
+!.mvn/
+!src/main/
