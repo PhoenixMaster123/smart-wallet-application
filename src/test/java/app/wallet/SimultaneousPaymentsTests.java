@@ -7,6 +7,9 @@ import app.card.service.CardService;
 import app.exchange.service.ExchangeService;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
+import app.request.model.PaymentRequestStatus;
+import app.request.model.RequestEntry;
+import app.request.service.PaymentRequestService;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
 import app.subscription.service.SubscriptionService;
@@ -18,6 +21,7 @@ import app.user.service.UserService;
 import app.wallet.model.Wallet;
 import app.wallet.repository.WalletRepository;
 import app.wallet.service.WalletService;
+import app.web.dto.AskRequest;
 import app.web.dto.CardRequest;
 import app.web.dto.ExchangeRequest;
 import app.web.dto.PocketRequest;
@@ -81,6 +85,9 @@ public class SimultaneousPaymentsTests {
     private PocketService pocketService;
 
     @Autowired
+    private PaymentRequestService requestService;
+
+    @Autowired
     private WalletRepository walletRepository;
 
     @Autowired
@@ -100,6 +107,10 @@ public class SimultaneousPaymentsTests {
 
     @AfterEach
     void cleanUp() {
+        for (User user : users) {
+            jdbcTemplate.update("delete from payment_request where requester_id in"
+                    + " (select id from users where username = ?)", user.getUsername());
+        }
         for (User user : users) {
             for (String table : List.of("transaction", "card", "pocket", "subscription", "wallet")) {
                 jdbcTemplate.update("delete from " + table
@@ -339,6 +350,57 @@ public class SimultaneousPaymentsTests {
         assertThat(results).filteredOn(Objects::nonNull).hasSize(1);
         assertThat(balanceOf(dora)).isEqualByComparingTo("20.00");
         assertThat(pocketService.getAll(dora.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A request that is paid four times at once is paid once")
+    void whenARequestIsPaidTogether_thenItIsPaidOnce() throws Exception {
+        UUID request = ask(dora, emil, "4.00");
+
+        List<Transaction> results = atOnce(Collections.nCopies(4,
+                orNull(() -> requestService.pay(emil, request, walletOf(emil)))));
+
+        assertThat(results).filteredOn(Objects::nonNull).hasSize(1);
+        assertThat(balanceOf(emil)).isEqualByComparingTo("16.00");
+        assertThat(balanceOf(dora)).isEqualByComparingTo("24.00");
+    }
+
+    @Test
+    @DisplayName("A request that is paid and cancelled at the same moment is either paid or cancelled")
+    void whenARequestIsPaidAndCancelledTogether_thenOnlyOneOfThemHappens() throws Exception {
+        UUID request = ask(dora, emil, "4.00");
+
+        List<Object> results = atOnce(List.of(
+                orNull(() -> requestService.pay(emil, request, walletOf(emil))),
+                orNull(() -> requestService.cancel(dora, request))));
+
+        boolean paid = results.get(0) != null;
+        assertThat(results).filteredOn(Objects::nonNull).hasSize(1);
+        assertThat(balanceOf(emil)).isEqualByComparingTo(paid ? "16.00" : "20.00");
+        assertThat(requestService.getAnswered(dora.getId())).extracting(RequestEntry::status)
+                .containsExactly(paid ? PaymentRequestStatus.PAID : PaymentRequestStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("Two people answering each other's requests at the same moment do not block each other")
+    void whenRequestsCross_thenAllOfThemArePaid() throws Exception {
+        List<Callable<Transaction>> payments = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            UUID toEmil = ask(dora, emil, "1.00");
+            UUID toDora = ask(emil, dora, "2.00");
+            payments.add(() -> requestService.pay(emil, toEmil, walletOf(emil)));
+            payments.add(() -> requestService.pay(dora, toDora, walletOf(dora)));
+        }
+
+        atOnce(payments);
+
+        assertThat(balanceOf(dora)).isEqualByComparingTo("17.00");
+        assertThat(balanceOf(emil)).isEqualByComparingTo("23.00");
+    }
+
+    private UUID ask(User requester, User payer, String amount) {
+        return requestService.ask(requester, AskRequest.builder().username(payer.getUsername())
+                .amount(new BigDecimal(amount)).wallet(walletOf(requester)).build()).getId();
     }
 
     private Pocket createPocket() {

@@ -42,6 +42,18 @@
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter a date</p>
 </div>
 
+<!--/* Somebody by their username, with a few people to choose from. */-->
+<div th:fragment="person(dialog, field, label, suggestions)" class="field">
+    <label th:for="|${dialog}-${field}|" th:text="${label}">From</label>
+    <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username"
+           th:id="|${dialog}-${field}|" th:name="${field}" th:value="${rejected.value(dialog, field, '')}"
+           th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-error|">
+    <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter a username</p>
+    <div class="people" role="group" aria-label="People you exchanged money with lately" th:unless="${suggestions.empty}">
+        <button class="person" type="button" th:each="name : ${suggestions}" th:data-fill="|${dialog}-${field}|" th:value="${name}"><span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span><span th:text="${name}">ivan123</span></button>
+    </div>
+</div>
+
 <!--/* One of the person's wallets. A frozen one is listed but cannot be chosen. */-->
 <div th:fragment="wallet(dialog, field, label, wallets)" class="field">
     <label th:for="|${dialog}-${field}|" th:text="${label}">Pays from</label>

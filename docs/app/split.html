@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Split a bill - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.6.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+  <link rel="stylesheet" href="css/base.css?v=2.6.0">
+  <link rel="stylesheet" href="css/components.css?v=2.6.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.6.0">
+</head>
+<body>
+<script type="module">
+  import { currentUser, leaveNotice, otherUsers, transactionById, walletsOf } from './js/store.js?v=2.6.0';
+  import {
+    page, html, movementOf, people, amountProblem, toAmount, walletOptions, paymentTabs, accountsHint, onSubmit, open,
+  } from './js/ui.js?v=2.6.0';
+  import { money } from './js/format.js?v=2.6.0';
+  import { peopleAround } from './js/activity.js?v=2.6.0';
+  import { countToPay, divide, namesIn, split } from './js/requests.js?v=2.6.0';
+
+  /** A payment to divide, if there is one in the address. */
+  function start(user) {
+    const bill = transactionById(new URLSearchParams(window.location.search).get('bill'));
+    if (bill?.ownerId !== user.id) {
+      return {};
+    }
+    const row = movementOf(bill);
+    return { amount: row.amount.toFixed(2), wallet: row.walletId, note: row.title };
+  }
+
+  /** Who pays what, for what is typed so far. */
+  function sharesPart(currency, { amount, people: typed, sharing }) {
+    const names = namesIn(typed);
+    if (amountProblem(amount) || names.length === 0) {
+      return html`
+        <p class="muted">Enter the total and who pays a share to see what that comes to.</p>
+        <button class="button button-wide" type="submit">Request money</button>`;
+    }
+    const { own, shares, requested } = divide(toAmount(amount), names, sharing);
+    return html`
+      <dl class="facts">
+        ${own !== null && html`<div><dt>You</dt><dd class="num">${money(own, currency)}</dd></div>`}
+        ${shares.map((share) => html`<div><dt>${share.person}</dt><dd class="num">${money(share.amount, currency)}</dd></div>`)}
+      </dl>
+      <button class="button button-wide" type="submit">Request ${money(requested, currency)}</button>`;
+  }
+
+  page('Split a bill', 'transfers', (user) => {
+    const { amount = '', wallet, note } = start(user);
+
+    return html`
+      ${paymentTabs('requests', countToPay(user))}
+      <section class="panel narrow">
+        <form class="form" data-do="split" novalidate>
+          <div class="field">
+            <label for="amount">Total</label>
+            <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
+          </div>
+          <div class="field">
+            <label for="people">With</label>
+            <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas" id="people" name="people">
+            ${people(peopleAround(user), html`aria-pressed="false" data-add="people"`)}
+            ${accountsHint(otherUsers(user.id))}
+          </div>
+          <div class="field">
+            <label class="switch">I pay a share, too<input type="checkbox" name="sharing" checked></label>
+          </div>
+          <div class="field">
+            <label for="wallet">Into</label>
+            <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), wallet)}</select>
+          </div>
+          <div class="field">
+            <label for="note">Note (optional)</label>
+            <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for" id="note" name="note" value="${note}">
+          </div>
+          <div class="quote" id="shares" aria-live="polite">${sharesPart(null, { amount, people: '', sharing: true })}</div>
+        </form>
+      </section>`;
+  });
+
+  document.querySelector('[data-do="split"]')?.addEventListener('input', (event) => {
+    const { amount, people: typed, sharing, wallet } = event.currentTarget.elements;
+    const into = walletsOf(currentUser().id).find(({ id }) => id === wallet.value);
+    document.getElementById('shares').innerHTML = sharesPart(into?.currency,
+      { amount: amount.value.trim(), people: typed.value, sharing: sharing.checked });
+  });
+
+  onSubmit({
+    // The checks of SplitRequest, then PaymentRequestService.split.
+    split({ amount, people: typed, sharing, wallet, note }) {
+      const errors = {};
+      if (amountProblem(amount)) {
+        errors.amount = amountProblem(amount);
+      }
+      if (typed === '') {
+        errors.people = 'Enter who pays a share';
+      }
+      if (note.length > 140) {
+        errors.note = 'Use at most 140 characters';
+      }
+      if (Object.keys(errors).length > 0) {
+        return errors;
+      }
+      const { requests, field, error } = split(currentUser(),
+        { amount: toAmount(amount), people: typed, sharing: Boolean(sharing), wallet, note });
+      if (error) {
+        return { [field]: error };
+      }
+      const sum = requests.reduce((total, request) => total + Math.round(request.amount * 100), 0) / 100;
+      leaveNotice(`You requested ${money(sum, requests[0].currency)} from ${
+        requests.length === 1 ? requests[0].person : `${requests.length} people`}.`);
+      return open('requests.html');
+    },
+  });
+</script>
+<script src="js/app.js?v=2.6.0" defer></script>
+</body>
+</html>

@@ -9,7 +9,7 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { convert, quote, rateOf } from './rates.js?v=2.5.0';
+import { convert, quote, rateOf } from './rates.js?v=2.6.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -395,6 +395,28 @@ export const SEED_WALLETS = registry.wallets;
 export const SEED_TRANSACTIONS = registry.transactions;
 
 export const SEED_POCKETS = registry.pockets;
+
+// In the order they were made. The paid ones are transfers in the ledger, too.
+const SEED_ASKED = [
+  { from: 'admin', to: 'example', amount: 35.00, note: 'Ski pass', asked: at(6, 9, 5), status: 'DECLINED', answered: at(6, 9, 48) },
+  { from: 'example', to: 'Vik1234', amount: 15.00, note: 'Taxi', asked: at(4, 8, 20), status: 'PAID', answered: at(3, 11, 39) },
+  { from: 'example', to: 'ivan123', amount: 8.40, note: 'Coffee and cake', asked: at(2, 17, 12), status: 'OPEN' },
+  { from: 'Vik1234', to: 'example', amount: 18.00, note: 'Cinema and popcorn', asked: at(1, 19, 45), status: 'OPEN' },
+  { from: 'ivan123', to: 'example', amount: 9.90, note: 'Pizza night', asked: at(1, 20, 31), status: 'PAID', answered: at(1, 20, 58) },
+];
+
+export const SEED_REQUESTS = SEED_ASKED.map(({ from, to, asked, answered, ...request }, index) => {
+  const [requester, payer] = [from, to].map((name) => SEED_USERS.find(({ username }) => username === name));
+  return {
+    ...request,
+    id: `5eed0000-0000-4000-9000-${String(index + 1).padStart(12, '0')}`,
+    requesterId: requester.id,
+    payerId: payer.id,
+    walletId: SEED_WALLETS.find((wallet) => wallet.ownerId === requester.id && wallet.main).id,
+    createdOn: localIso(asked),
+    answeredOn: answered ? localIso(answered) : null,
+  };
+});
 
 // Dated off today so the dashboard never opens on a subscription that ran out
 // months ago. The completed rows are the tiers the ledger's charges paid for.

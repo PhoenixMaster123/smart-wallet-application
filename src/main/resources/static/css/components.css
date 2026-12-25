@@ -357,6 +357,12 @@ a.row:hover {
   font-size: var(--text-s);
 }
 
+/* A row that leads nowhere is the only place for what it says. */
+.row:not(a) .row-text span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .row-end {
   text-align: right;
 }
@@ -392,10 +398,6 @@ a.row:hover {
   color: inherit;
 }
 
-.row-wrap .row-text span {
-  white-space: normal;
-}
-
 .row-badges,
 .row-actions {
   display: flex;
@@ -417,6 +419,43 @@ a.row:hover {
     grid-column: 2;
     min-width: 0;
   }
+}
+
+/* A row about money that waits for an answer: on a phone its buttons go under it. */
+.row-ask {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.row-ask .row-actions {
+  justify-content: flex-end;
+  min-width: 170px;
+}
+
+@media (max-width: 800px) {
+  .row-ask {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .row-ask .row-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+}
+
+/* The same as a sentence of its own on the home page */
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ask .row-text {
+  flex: 1;
+}
+
+.ask .row-text > * {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .pages {
@@ -524,6 +563,12 @@ a.row:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Several of them can be chosen for a list. */
+.person[aria-pressed="true"] {
+  background: var(--iris-soft);
+  color: var(--iris);
 }
 
 /* ---------------------------------------------------------------- avatars */
@@ -880,12 +925,17 @@ summary.chip .icon {
   justify-items: center;
   gap: 6px;
   padding: 14px 0 22px;
+  overflow-wrap: anywhere;
   text-align: center;
 }
 
 .outcome-amount {
   font: 500 clamp(1.875rem, 1.4rem + 2vw, 2.5rem) / 1.2 var(--font-display);
   letter-spacing: -.04em;
+}
+
+.dialog .outcome {
+  padding: 0;
 }
 
 .outcome .avatar {
