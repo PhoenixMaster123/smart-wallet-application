@@ -21,7 +21,8 @@ public class WebConfiguration implements WebMvcConfigurer {
                 .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
                 // An error raised for somebody who is not signed in has to reach its page too
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers("/", "/register", "/fonts/**").permitAll()
+                // The common locations know neither fonts nor an icon with its version in the name
+                .requestMatchers("/", "/register", "/fonts/**", "/favicon-*.svg").permitAll()
 //              .requestMatchers("admin-panel").hasRole("ADMIN")
 //              This is for the admin panel, but we will do it on methods
                 .anyRequest().authenticated()
