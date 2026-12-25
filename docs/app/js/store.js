@@ -10,13 +10,14 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=2.0.0';
+} from './seed.js?v=2.1.0';
 
 const KEY = 'smart-wallet-demo-v3';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
 const SELF_RELOAD_KEY = 'smart-wallet-demo-self-reload';
+const NOTICE_KEY = 'smart-wallet-demo-notice';
 
 // WalletService failure reasons, verbatim.
 const INACTIVE_WALLET_FAILURE_REASON = 'Inactive wallet';
@@ -88,14 +89,28 @@ function persist() {
  * switch - and those reloads have to survive the guard below, so they leave a
  * marker behind on the way out.
  */
-export function refresh() {
+export function refresh(notice) {
   try {
     sessionStorage.setItem(SELF_RELOAD_KEY, '1');
+    if (notice) {
+      sessionStorage.setItem(NOTICE_KEY, notice);
+    }
   } catch {
     // Without the marker the reload starts over, which is no worse than the
     // storage being unavailable in the first place.
   }
   window.location.reload();
+}
+
+/** What the last form did, once: the page shows it after it has reloaded. */
+export function takeNotice() {
+  try {
+    const notice = sessionStorage.getItem(NOTICE_KEY);
+    sessionStorage.removeItem(NOTICE_KEY);
+    return notice;
+  } catch {
+    return null;
+  }
 }
 
 function wasSelfReload() {
@@ -285,8 +300,14 @@ function newestFirst(rows, userId) {
     .map(({ row }) => row);
 }
 
+/** The main wallet first, then in the order they were opened. */
 export function walletsOf(userId) {
-  return state.wallets.filter((w) => w.ownerId === userId);
+  const wallets = state.wallets.filter((w) => w.ownerId === userId);
+  return [...wallets.filter((w) => w.main), ...wallets.filter((w) => !w.main)];
+}
+
+function ownWallet(user, walletId) {
+  return state.wallets.find((w) => w.id === walletId && w.ownerId === user.id) ?? null;
 }
 
 export function mainWalletOf(userId) {
@@ -305,6 +326,13 @@ export function transactionsOf(userId) {
   return newestFirst(state.transactions, userId);
 }
 
+/** The latest movements of one wallet, on either side of them. */
+export function latestOfWallet(wallet, count) {
+  return transactionsOf(wallet.ownerId)
+    .filter((t) => t.sender === wallet.id || t.receiver === wallet.id)
+    .slice(0, count);
+}
+
 export function transactionById(id) {
   return state.transactions.find((t) => t.id === id) ?? null;
 }
@@ -315,6 +343,14 @@ export const PLANS = [
   { type: 'PREMIUM', name: 'Premium', walletLimit: 2, price: SUBSCRIPTION_PRICES.PREMIUM },
   { type: 'ULTIMATE', name: 'Ultimate', walletLimit: 5, price: SUBSCRIPTION_PRICES.ULTIMATE },
 ];
+
+export function planOf(userId) {
+  return PLANS.find(({ type }) => type === (activeSubscriptionOf(userId)?.type ?? 'DEFAULT'));
+}
+
+export function walletLimitLabel(plan) {
+  return plan.walletLimit === 1 ? '1 wallet' : `${plan.walletLimit} wallets`;
+}
 
 /* --------------------------------------------------------------- analytics */
 
@@ -582,7 +618,7 @@ function round(n) {
 
 /**
  * WalletService.transfer: a withdrawal from the sender paired with a deposit to
- * the recipient's first active wallet. The deposit only runs if the withdrawal
+ * the recipient's main wallet, or the oldest one that is not frozen. The deposit only runs if the withdrawal
  * succeeded. Returns the withdrawal, which is what the controller redirects to.
  */
 export function transfer(sender, walletId, recipientUsername, amount) {
@@ -618,6 +654,11 @@ export function upgrade(user, type, period, walletId) {
   const price = SUBSCRIPTION_PRICES[type]?.[period];
   if (price === undefined) {
     return { error: `Price for subscription type ${type} and period ${period} not found` };
+  }
+
+  const active = activeSubscriptionOf(user.id);
+  if (price > 0 && active?.type === type && active.period === period) {
+    return { error: `You already have the ${planOf(user.id).name} plan. Nothing was charged.` };
   }
 
   const description = `Upgrade request for ${period} ${type}`;
@@ -658,63 +699,67 @@ export function upgrade(user, type, period, walletId) {
   return { transaction: chargeTx };
 }
 
-/**
- * A top-up, i.e. WalletService.deposit called on your own wallet.
- *
- * The real /wallets page has buttons for this, but WalletController maps no
- * such endpoint yet, so in the running application they 404. The demo wires
- * them to the deposit the service already implements.
- */
+/** WalletService.topUp */
 export function topUp(user, walletId, amount) {
-  const wallet = state.wallets.find((w) => w.id === walletId);
-  if (!wallet || wallet.ownerId !== user.id) {
-    return null;
+  const wallet = ownWallet(user, walletId);
+  if (wallet.status !== 'ACTIVE') {
+    return { error: `${wallet.nickname} is frozen. Unfreeze it before you add money.` };
   }
-  return deposit(walletId, amount, `Top-up ${amount.toFixed(2)} EUR`);
-}
-
-/** Marks a wallet active or inactive, behind the page's Switch button. */
-export function switchWalletStatus(user, walletId) {
-  const wallet = state.wallets.find((w) => w.id === walletId);
-  if (!wallet || wallet.ownerId !== user.id) {
-    return;
-  }
-  wallet.status = wallet.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-  wallet.updatedOn = nowIso();
-  persist();
+  deposit(walletId, amount, `Top-up ${amount.toFixed(2)} EUR`);
+  return { wallet };
 }
 
 /** WalletUtils.isEligibleToUnlockNewWallet */
-export function isEligibleToUnlockNewWallet(userId) {
-  const sub = activeSubscriptionOf(userId);
-  if (!sub) {
-    return false;
-  }
-  const count = walletsOf(userId).length;
-  return (sub.type === 'PREMIUM' && count < 2) || (sub.type === 'ULTIMATE' && count < 5);
+export function canOpenWallet(userId) {
+  const plan = planOf(userId);
+  return plan.type !== 'DEFAULT' && walletsOf(userId).length < plan.walletLimit;
 }
 
-/** Unlocks and creates a new wallet for eligible tiers. */
-export function unlockNewWallet(user) {
-  if (!isEligibleToUnlockNewWallet(user.id)) {
-    return null;
+/** WalletService.open: another, empty wallet if the plan still allows one. */
+export function openWallet(user, nickname) {
+  if (!canOpenWallet(user.id)) {
+    const plan = planOf(user.id);
+    return { error: `Your ${plan.name} plan includes ${walletLimitLabel(plan)}. Switch to a larger plan to open more.` };
   }
-  const count = walletsOf(user.id).length;
   const now = nowIso();
-  const newWallet = {
+  const wallet = {
     id: uuid(),
     ownerId: user.id,
-    nickname: `Vault ${count}`,
+    nickname,
     status: 'ACTIVE',
-    balance: 20.00,
+    balance: 0.00,
     currency: 'EUR',
     main: false,
     createdOn: now,
     updatedOn: now,
   };
-  state.wallets.push(newWallet);
+  state.wallets.push(wallet);
   persist();
-  return newWallet;
+  return { wallet };
+}
+
+function changeWallet(user, walletId, fields) {
+  const wallet = ownWallet(user, walletId);
+  Object.assign(wallet, fields, { updatedOn: nowIso() });
+  persist();
+  return wallet;
+}
+
+/** WalletService.rename */
+export function renameWallet(user, walletId, nickname) {
+  return changeWallet(user, walletId, { nickname });
+}
+
+/** WalletService.setFrozen */
+export function setWalletFrozen(user, walletId, frozen) {
+  return changeWallet(user, walletId, { status: frozen ? 'INACTIVE' : 'ACTIVE' });
+}
+
+/** WalletService.makeMain */
+export function makeMainWallet(user, walletId) {
+  walletsOf(user.id).forEach((wallet) => { wallet.main = wallet.id === walletId; });
+  persist();
+  return ownWallet(user, walletId);
 }
 
 /** UserService.updateProfile. */

@@ -2,12 +2,12 @@
 // and parts.html in JavaScript, with the same markup and the same class names.
 
 import {
-  requireUser, activeSubscriptionOf, categoryOf, counterpartyOf, refresh, PLANS,
+  requireUser, planOf, categoryOf, counterpartyOf, refresh, takeNotice, PLANS,
   CATEGORY_TRANSFERS, CATEGORY_SUBSCRIPTIONS, CATEGORY_TOP_UPS,
-} from './store.js?v=2.0.0';
-import { initials, money, tone } from './format.js?v=2.0.0';
+} from './store.js?v=2.1.0';
+import { initials, money, tone } from './format.js?v=2.1.0';
 
-const ICONS = 'images/icons.svg?v=2.0.0';
+const ICONS = 'images/icons.svg?v=2.1.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -146,8 +146,9 @@ export function empty(name, title, text, action) {
 }
 
 /** The options of a wallet field. A frozen wallet is listed but cannot be chosen. */
-export function walletOptions(wallets) {
-  const chosen = wallets.find((wallet) => wallet.status === 'ACTIVE');
+export function walletOptions(wallets, wanted) {
+  const usable = wallets.filter((wallet) => wallet.status === 'ACTIVE');
+  const chosen = usable.find((wallet) => wallet.id === wanted) ?? usable[0];
   return wallets.map((wallet) => html`
     <option value="${wallet.id}" ${wallet.status !== 'ACTIVE' && 'disabled'} ${wallet === chosen && 'selected'}>${
       wallet.nickname}, ${money(wallet.balance, wallet.currency)}${wallet.status !== 'ACTIVE' && ' (frozen)'}</option>`);
@@ -174,8 +175,8 @@ function links(pages, active) {
 
 function frame(title, active, user, content) {
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
-  const plan = PLANS.find(({ type }) => type === (activeSubscriptionOf(user.id)?.type ?? 'DEFAULT'));
   const admin = user.role === 'ADMIN';
+  const notice = takeNotice();
 
   return html`
     <a class="skip" href="#main">Skip to content</a>
@@ -190,7 +191,7 @@ function frame(title, active, user, content) {
       <details class="menu">
         <summary aria-label="Your account">${avatar(name, user.profilePicture)}</summary>
         <div class="menu-panel">
-          <p class="menu-who"><strong>${name}</strong><span class="muted small">${user.username}, ${plan.name} plan</span></p>
+          <p class="menu-who"><strong>${name}</strong><span class="muted small">${user.username}, ${planOf(user.id).name} plan</span></p>
           <hr>
           <a href="profile.html">${icon('user')}Profile</a>
           <a href="subscriptions.html">${icon('crown')}Plans</a>
@@ -201,7 +202,7 @@ function frame(title, active, user, content) {
         </div>
       </details>
     </header>
-    <main class="main" id="main">${content}</main>
+    <main class="main" id="main">${notice && html`<p class="notice" role="status">${icon('circle-check')}<span>${notice}</span></p>`}${content}</main>
     <footer class="foot">© 2026 Smart Wallet</footer>
     <nav class="tabs" aria-label="Main">${links(PAGES.filter(([page]) => page !== 'transfers'), active)}</nav>`;
 }
@@ -233,6 +234,60 @@ window.addEventListener('pageshow', (event) => {
 });
 
 /* ------------------------------------------------------------------- forms */
+
+/** fragments/forms.html: a dialog, and the fields that go into one. */
+export function dialog(id, title, content) {
+  return html`
+    <dialog class="dialog" id="${id}" aria-labelledby="${id}-title">
+      <div class="dialog-head">
+        <h2 id="${id}-title">${title}</h2>
+        <button class="icon-button" type="button" data-close aria-label="Close">${icon('x')}</button>
+      </div>
+      ${content}
+    </dialog>`;
+}
+
+export function amountField(id, name, label) {
+  return html`
+    <div class="field">
+      <label for="${id}-${name}">${label}</label>
+      <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" autofocus id="${id}-${name}" name="${name}">
+    </div>`;
+}
+
+export function textField(id, name, label, initial, placeholder, limit) {
+  return html`
+    <div class="field">
+      <label for="${id}-${name}">${label}</label>
+      <input class="input" type="text" autocomplete="off" autofocus placeholder="${placeholder}" maxlength="${limit}" id="${id}-${name}" name="${name}" value="${initial}">
+    </div>`;
+}
+
+/** AmountEditor and @Amount: what is wrong with an amount, or null. */
+export function amountProblem(text) {
+  if (text === '') {
+    return 'Enter an amount';
+  }
+  if (!/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(text)) {
+    return 'Enter an amount like 12.50';
+  }
+  if (toAmount(text) <= 0) {
+    return 'Enter an amount above zero';
+  }
+  return /^\d{0,9}([.,]\d{0,2})?$/.test(text) ? null : 'Enter an amount like 12.50, with at most two decimals';
+}
+
+export function toAmount(text) {
+  return Number(text.replace(',', '.'));
+}
+
+/** WalletRequest: what is wrong with the name of a wallet, or null. */
+export function nameProblem(text, missing, limit = 30) {
+  if (text === '') {
+    return missing;
+  }
+  return text.length > limit ? `Use at most ${limit} characters` : null;
+}
 
 /** Puts a message under a field, as the templates do with #fields.errors. */
 export function showErrors(form, errors) {
