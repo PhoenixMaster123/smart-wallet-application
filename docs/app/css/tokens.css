@@ -85,6 +85,8 @@
      against the surface each pair sits on. */
   --chart-in: #0f9d78;
   --chart-out: #5a4fcf;
+  /* A bar that is nearly full. The tone for words would look brown on it. */
+  --chart-warn: #c77700;
 
   /* The indigo field behind the balance is the same in both themes. */
   --hero: #1c1850;
@@ -152,6 +154,7 @@
 
   --chart-in: #2fb38c;
   --chart-out: #8379f2;
+  --chart-warn: #f0b94f;
 
   --hero: #241f68;
 
