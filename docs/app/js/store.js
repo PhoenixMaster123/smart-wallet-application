@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.9.0';
-import { localIso } from './dates.js?v=2.9.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.9.0';
+} from './seed.js?v=2.10.0';
+import { localIso } from './dates.js?v=2.10.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.10.0';
 
 export { localIso };
 
@@ -439,7 +439,8 @@ function startOfWeek(date) {
   return start;
 }
 
-function shareOut(totals, total) {
+/** Amounts by name as parts of a total, the largest first. */
+export function shareOut(totals, total) {
   return [...totals.entries()]
     .map(([name, amount]) => ({
       name,
@@ -449,7 +450,8 @@ function shareOut(totals, total) {
     .sort((a, b) => b.amount - a.amount);
 }
 
-function sumBy(rows, pick) {
+/** Adds up in euros what has the same key. */
+export function sumBy(rows, pick) {
   const totals = new Map();
   for (const row of rows) {
     const key = pick(row);
@@ -470,6 +472,43 @@ export function spentSince(userId, from, last = null) {
     .filter((t) => t.type === 'WITHDRAWAL' && new Date(t.createdOn) >= from), (t) => t.category);
 }
 
+/** From the one moment on and before the other. Null leaves that side open. */
+function within({ createdOn }, start, end) {
+  const moment = new Date(createdOn);
+  return (start === null || moment >= start) && (end === null || moment < end);
+}
+
+function totalOf(rows, type) {
+  return round(rows
+    .filter((t) => t.type === type)
+    .reduce((sum, t) => sum + inEuro(t.amount, t.currency), 0));
+}
+
+/** WeeklyChart: money in and out of the last weeks, the oldest first. */
+export function weeklyChart(transactions) {
+  const weeks = [];
+  const thisWeek = startOfWeek(new Date());
+  for (let back = WEEKS_CHARTED - 1; back >= 0; back -= 1) {
+    const start = new Date(thisWeek);
+    start.setDate(start.getDate() - back * 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+
+    const rows = transactions.filter((t) => within(t, start, end));
+    weeks.push({
+      label: `${start.getDate()} ${MONTHS[start.getMonth()]}`,
+      moneyIn: totalOf(rows, 'DEPOSIT'),
+      moneyOut: totalOf(rows, 'WITHDRAWAL'),
+    });
+  }
+
+  // One scale for both sides of the chart: the best week in plus the heaviest
+  // week out fill its height, and the axis sits where they meet.
+  const peakIn = Math.max(...weeks.map((week) => week.moneyIn));
+  const range = peakIn + Math.max(...weeks.map((week) => week.moneyOut));
+  return { weeks, range: range || 1, axis: range ? peakIn / range : 0.5 };
+}
+
 /**
  * Everything the analytics page draws, for one user over one window.
  *
@@ -483,17 +522,8 @@ export function analyticsOf(userId, days) {
   const from = days === null ? null : new Date(now.getTime() - days * 86400000);
   const previousFrom = from === null ? null : new Date(from.getTime() - days * 86400000);
 
-  const within = (transaction, start, end) => {
-    const moment = new Date(transaction.createdOn);
-    return (start === null || moment >= start) && (end === null || moment < end);
-  };
-
   const current = settled.filter((t) => within(t, from, null));
   const previous = from === null ? [] : settled.filter((t) => within(t, previousFrom, from));
-
-  const totalOf = (rows, type) => round(rows
-    .filter((t) => t.type === type)
-    .reduce((sum, t) => sum + inEuro(t.amount, t.currency), 0));
 
   const moneyIn = totalOf(current, 'DEPOSIT');
   const moneyOut = totalOf(current, 'WITHDRAWAL');
@@ -514,28 +544,6 @@ export function analyticsOf(userId, days) {
     });
   }
 
-  const weeks = [];
-  const thisWeek = startOfWeek(now);
-  for (let back = WEEKS_CHARTED - 1; back >= 0; back -= 1) {
-    const start = new Date(thisWeek);
-    start.setDate(start.getDate() - back * 7);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 7);
-
-    const rows = settled.filter((t) => within(t, start, end));
-    weeks.push({
-      start,
-      label: `${start.getDate()} ${MONTHS[start.getMonth()]}`,
-      moneyIn: totalOf(rows, 'DEPOSIT'),
-      moneyOut: totalOf(rows, 'WITHDRAWAL'),
-    });
-  }
-
-  // One scale for both sides of the chart: the best week in plus the heaviest
-  // week out fill its height, and the axis sits where they meet.
-  const peakIn = Math.max(...weeks.map((week) => week.moneyIn));
-  const range = peakIn + Math.max(...weeks.map((week) => week.moneyOut));
-
   return {
     from,
     moneyIn,
@@ -546,9 +554,7 @@ export function analyticsOf(userId, days) {
     outChange: previousOut > 0 ? (moneyOut - previousOut) / previousOut : null,
     categories,
     counterparties,
-    weeks,
-    range: range || 1,
-    axis: range ? peakIn / range : 0.5,
+    ...weeklyChart(settled),
     movements: current.length,
   };
 }

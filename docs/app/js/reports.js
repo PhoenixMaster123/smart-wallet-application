@@ -1,0 +1,82 @@
+// ReportService of the application: what happens on the whole platform, in euros.
+
+import {
+  CATEGORIES, PLANS, rows, shareOut, sumBy, weeklyChart,
+} from './store.js?v=2.10.0';
+import { SPENDING } from './budgets.js?v=2.10.0';
+import { inEuro } from './rates.js?v=2.10.0';
+
+// With today
+const DAYS = 30;
+const REASONS_SHOWN = 5;
+
+const round = (amount) => Math.round(amount * 100) / 100;
+const sum = (amounts) => round(amounts.reduce((total, amount) => total + amount, 0));
+const partOf = (count, all) => (all === 0 ? 0 : count / all);
+
+/** What wallets and pockets hold together, the currency that is worth the most first. */
+function currenciesHeld() {
+  const held = new Map();
+  const add = (currency, amount) => held.set(currency, round((held.get(currency) ?? 0) + amount));
+  const wallets = rows('wallets');
+  wallets.forEach(({ currency, balance }) => add(currency, balance));
+  rows('pockets').forEach(({ walletId, balance }) => add(wallets.find(({ id }) => id === walletId).currency, balance));
+
+  const everything = sum([...held].map(([currency, amount]) => inEuro(amount, currency)));
+  return [...held]
+    .map(([currency, amount]) => ({ currency, amount, share: partOf(inEuro(amount, currency), everything) }))
+    .sort((a, b) => b.share - a.share);
+}
+
+/** What people send each other stays on the platform, and so does what they move between their own wallets. */
+const crosses = ({ status, category }) => status === 'SUCCEEDED' && category !== 'TRANSFER' && !CATEGORIES[category].internal;
+
+function reasonsOf(failed) {
+  const reasons = new Map();
+  failed.forEach(({ failureReason }) => reasons.set(failureReason, (reasons.get(failureReason) ?? 0) + 1));
+  return [...reasons]
+    .map(([name, count]) => ({ name, count, share: partOf(count, failed.length) }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, REASONS_SHOWN);
+}
+
+/** Everything the page shows. What it says about payments, new people and paid plans is about the last days. */
+export function platformReport() {
+  const today = new Date();
+  const firstDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() - DAYS + 1);
+  const recent = ({ createdOn }) => new Date(createdOn) >= firstDay;
+
+  const users = rows('users');
+  const subscriptions = rows('subscriptions');
+  const active = subscriptions.filter(({ status }) => status === 'ACTIVE');
+  const currencies = currenciesHeld();
+  const payments = rows('transactions').filter((t) => t.type === 'WITHDRAWAL' && SPENDING.includes(t.category) && recent(t));
+  const settled = payments.filter(({ status }) => status === 'SUCCEEDED');
+  const failed = payments.filter(({ status }) => status !== 'SUCCEEDED');
+  const paid = sum(settled.map(({ amount, currency }) => inEuro(amount, currency)));
+
+  return {
+    people: {
+      registered: users.length,
+      active: users.filter((user) => user.active).length,
+      recent: users.filter(recent).length,
+      admins: users.filter(({ role }) => role === 'ADMIN').length,
+    },
+    held: sum(currencies.map(({ currency, amount }) => inEuro(amount, currency))),
+    wallets: rows('wallets').length,
+    pockets: rows('pockets').length,
+    currencies,
+    chart: weeklyChart(rows('transactions').filter(crosses)),
+    payments: payments.length,
+    paid,
+    categories: shareOut(sumBy(settled, ({ category }) => CATEGORIES[category].label), paid),
+    failed: failed.length,
+    failedShare: partOf(failed.length, payments.length),
+    reasons: reasonsOf(failed),
+    plans: PLANS.map(({ type, name }) => {
+      const count = active.filter((subscription) => subscription.type === type).length;
+      return { name, count, share: partOf(count, active.length) };
+    }),
+    paidForPlans: sum(subscriptions.filter(recent).map(({ price }) => price)),
+  };
+}
