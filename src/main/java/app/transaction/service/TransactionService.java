@@ -1,5 +1,6 @@
 package app.transaction.service;
 
+import app.event.TransactionRecorded;
 import app.exception.NotFoundException;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
@@ -11,6 +12,7 @@ import app.transaction.repository.TransactionSearch;
 import app.user.model.User;
 import app.web.dto.TransactionFilter;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -32,10 +34,12 @@ public class TransactionService {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdOn", "id");
 
     private final TransactionRepository transactionRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
-    public TransactionService(TransactionRepository transactionRepository) {
+    public TransactionService(TransactionRepository transactionRepository, ApplicationEventPublisher eventPublisher) {
         this.transactionRepository = transactionRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public Transaction createNewTransaction(User owner, String sender, String receiver, BigDecimal amount,
@@ -61,11 +65,15 @@ public class TransactionService {
                 .createdOn(LocalDateTime.now())
                 .build();
 
-        return transactionRepository.save(transaction);
+        return upsert(transaction);
     }
 
     public Transaction upsert(Transaction transaction) {
-        return this.transactionRepository.save(transaction);
+
+        Transaction stored = transactionRepository.save(transaction);
+        eventPublisher.publishEvent(new TransactionRecorded(stored.getId()));
+
+        return stored;
     }
 
     public Transaction getById(UUID id) {

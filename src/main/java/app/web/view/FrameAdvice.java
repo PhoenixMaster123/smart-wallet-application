@@ -1,5 +1,6 @@
 package app.web.view;
 
+import app.notification.service.NotificationCentre;
 import app.security.UserData;
 import app.user.service.UserService;
 import app.web.AmountEditor;
@@ -25,10 +26,12 @@ import java.math.BigDecimal;
 public class FrameAdvice {
 
     private final UserService userService;
+    private final NotificationCentre notificationCentre;
 
     @Autowired
-    public FrameAdvice(UserService userService) {
+    public FrameAdvice(UserService userService, NotificationCentre notificationCentre) {
         this.userService = userService;
+        this.notificationCentre = notificationCentre;
     }
 
     @ModelAttribute("me")
@@ -37,6 +40,12 @@ public class FrameAdvice {
             return null;
         }
         return DtoMapper.toCurrentUser(userService.getById(userData.getUserId()));
+    }
+
+    /** How many notifications wait for whoever is signed in. */
+    @ModelAttribute("unread")
+    public int unread(@AuthenticationPrincipal UserData userData) {
+        return userData == null ? 0 : notificationCentre.countUnread(userData.getUserId());
     }
 
     /** Every amount somebody types is read the same way. */

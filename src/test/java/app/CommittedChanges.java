@@ -12,9 +12,11 @@ import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -23,9 +25,11 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * For tests of what happens between transactions. Not transactional like the
@@ -39,7 +43,7 @@ public abstract class CommittedChanges {
 
     /** What points to the things of somebody else has to go first. */
     private static final List<List<String>> TABLES = List.of(
-            List.of("payment_request.requester_id", "scheduled_transfer.owner_id"),
+            List.of("payment_request.requester_id", "scheduled_transfer.owner_id", "notification.owner_id"),
             List.of("transaction.owner_id", "budget.owner_id", "card.owner_id", "pocket.owner_id",
                     "subscription.owner_id", "wallet.owner_id"));
 
@@ -55,10 +59,22 @@ public abstract class CommittedChanges {
     @Autowired
     protected JdbcTemplate jdbcTemplate;
 
+    /** What runs the listeners that are asynchronous. */
+    @Autowired
+    protected ThreadPoolTaskExecutor taskExecutor;
+
     private final List<User> users = new ArrayList<>();
+
+    /** Notifications are written after the payment, by threads that nobody waits for. */
+    protected void waitForNotifications() {
+        ThreadPoolExecutor threads = taskExecutor.getThreadPoolExecutor();
+        await().pollInterval(Duration.ofMillis(5)).during(Duration.ofMillis(30))
+                .until(() -> threads.getQueue().isEmpty() && threads.getActiveCount() == 0);
+    }
 
     @AfterEach
     void cleanUp() {
+        waitForNotifications();
         for (List<String> tables : TABLES) {
             for (User user : users) {
                 tables.forEach(column -> deleteRowsOf(user, column));
