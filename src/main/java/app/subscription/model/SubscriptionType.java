@@ -21,6 +21,10 @@ public enum SubscriptionType {
 
     private final BigDecimal yearlyPrice;
 
+    public String getWalletLimitLabel() {
+        return walletLimit == 1 ? "1 wallet" : walletLimit + " wallets";
+    }
+
     public BigDecimal priceFor(SubscriptionPeriod period) {
         return period == SubscriptionPeriod.YEARLY ? yearlyPrice : monthlyPrice;
     }

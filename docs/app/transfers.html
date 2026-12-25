@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Send money - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.0.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
-  <link rel="stylesheet" href="css/base.css?v=2.0.0">
-  <link rel="stylesheet" href="css/components.css?v=2.0.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
+  <script src="js/theme.js?v=2.1.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
+  <link rel="stylesheet" href="css/base.css?v=2.1.0">
+  <link rel="stylesheet" href="css/components.css?v=2.1.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, transfer, otherUsers, currentUser } from './js/store.js?v=2.0.0';
-  import { page, html, walletOptions, onSubmit, open } from './js/ui.js?v=2.0.0';
+  import { walletsOf, transfer, otherUsers, currentUser } from './js/store.js?v=2.1.0';
+  import { page, html, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.1.0';
 
   page('Send money', 'transfers', (user) => html`
     <section class="panel narrow">
@@ -30,7 +30,7 @@
         </div>
         <div class="field">
           <label for="wallet">From</label>
-          <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id))}</select>
+          <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), new URLSearchParams(window.location.search).get('wallet'))}</select>
         </div>
         <button class="button button-wide" type="submit">Send money</button>
       </form>
@@ -40,12 +40,8 @@
     // The checks of TransferRequest, then WalletService.transfer.
     send({ amount, recipient, wallet }) {
       const errors = {};
-      if (amount === '') {
-        errors.amount = 'Enter an amount';
-      } else if (Number.isNaN(Number(amount))) {
-        errors.amount = 'Enter an amount like 12.50';
-      } else if (Number(amount) <= 0) {
-        errors.amount = 'Enter an amount above zero';
+      if (amountProblem(amount)) {
+        errors.amount = amountProblem(amount);
       }
       if (recipient === '') {
         errors.recipient = 'Enter the username of the person you are sending to';
@@ -57,7 +53,7 @@
         return errors;
       }
 
-      const result = transfer(currentUser(), wallet, recipient, Number(amount));
+      const result = transfer(currentUser(), wallet, recipient, toAmount(amount));
       if (result.error) {
         return { recipient: result.error };
       }
@@ -65,6 +61,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.0.0" defer></script>
+<script src="js/app.js?v=2.1.0" defer></script>
 </body>
 </html>

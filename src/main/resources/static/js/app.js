@@ -3,6 +3,7 @@
 //
 //   data-open="id"     opens the <dialog> with that id
 //   data-close         closes the dialog it is in
+//   data-fill="id"     puts the button's value into the field with that id
 //   data-theme-toggle  switches between the light and the dark theme
 //   data-copy="text"   copies the text and says so
 //   data-open-now      on a dialog: open it as soon as the page loads, which is
@@ -16,7 +17,21 @@ function label(button) {
 document.addEventListener('click', async (event) => {
   const opener = event.target.closest('[data-open]');
   if (opener) {
+    const menu = opener.closest('details.menu');
+    if (menu) {
+      // Closing the dialog returns the focus, and the entry will be hidden by then.
+      menu.querySelector('summary').focus();
+      menu.open = false;
+    }
     document.getElementById(opener.dataset.open)?.showModal();
+    return;
+  }
+
+  const filler = event.target.closest('[data-fill]');
+  if (filler) {
+    const field = document.getElementById(filler.dataset.fill);
+    field.value = filler.value;
+    field.focus();
     return;
   }
 

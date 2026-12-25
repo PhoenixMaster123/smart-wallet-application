@@ -501,6 +501,28 @@ a.row:hover {
   color: var(--ink);
 }
 
+/* ------------------------------------- chips: a value to put into a field */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--pill);
+  background: none;
+  font-weight: 500;
+}
+
+.chip:hover {
+  border-color: var(--iris);
+  color: var(--iris);
+}
+
 /* ---------------------------------------------------------------- figures */
 
 .figures {
@@ -789,8 +811,8 @@ a.row:hover {
   background: var(--inset);
 }
 
-.dialog p + form,
-.dialog form + form {
+.dialog > p + form,
+.dialog > form + form {
   margin-top: 18px;
 }
 
@@ -839,6 +861,47 @@ a.row:hover {
 
 .wallet-frozen .minor {
   opacity: 1;
+}
+
+.wallet-head h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-head .menu {
+  margin: 0 -10px 0 auto;
+}
+
+.wallet-latest {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* What the plan still allows, beside the wallets that are open. */
+.wallet-more {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 220px;
+  padding: 24px;
+  border: 1.5px dashed var(--field-line);
+  border-radius: var(--round-m);
+  text-align: center;
+}
+
+.wallet-more > .icon {
+  width: 30px;
+  height: 30px;
+  color: var(--iris);
+}
+
+.wallet-more > p {
+  max-width: 30ch;
+  color: var(--ink-2);
+  text-wrap: balance;
 }
 
 /* ------------------------------------------------------------------ plans */

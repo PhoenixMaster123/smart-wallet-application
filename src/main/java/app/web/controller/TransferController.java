@@ -14,7 +14,10 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
+
+import java.util.UUID;
 
 @Controller
 @RequestMapping("/transfers")
@@ -30,13 +33,14 @@ public class TransferController {
     }
 
     @GetMapping
-    public ModelAndView getTransferPage(@AuthenticationPrincipal UserData userData) {
+    public ModelAndView getTransferPage(@AuthenticationPrincipal UserData userData,
+                                        @RequestParam(required = false) UUID wallet) {
 
         User user = userService.getById(userData.getUserId());
 
        ModelAndView modelAndView = new ModelAndView();
        modelAndView.setViewName("transfer");
-       modelAndView.addObject("transferRequest", new TransferRequest());
+       modelAndView.addObject("transferRequest", TransferRequest.builder().walletId(wallet).build());
        modelAndView.addObject("user", user);
 
        return modelAndView;

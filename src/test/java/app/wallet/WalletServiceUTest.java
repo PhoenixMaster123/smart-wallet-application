@@ -1,6 +1,10 @@
 package app.wallet;
 
 import app.event.SuccessfulChargeEvent;
+import app.exception.NotFoundException;
+import app.exception.RejectedException;
+import app.subscription.model.Subscription;
+import app.subscription.model.SubscriptionType;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
@@ -11,6 +15,8 @@ import app.wallet.model.WalletStatus;
 import app.wallet.repository.WalletRepository;
 import app.wallet.service.WalletService;
 import app.web.dto.TransferRequest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,8 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,6 +55,8 @@ public class WalletServiceUTest {
     private TransactionService transactionService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private EntityManager entityManager;
 
     @InjectMocks
     private WalletService walletService;
@@ -504,5 +514,181 @@ public class WalletServiceUTest {
         assertThat(walletService.hasSufficientFunds(wallet, new BigDecimal("19.99"))).isTrue();
         assertThat(walletService.hasSufficientFunds(wallet, new BigDecimal("20.00"))).isTrue();
         assertThat(walletService.hasSufficientFunds(wallet, new BigDecimal("20.01"))).isFalse();
+    }
+
+    @Test
+    @DisplayName("Money arrives in the wallet the recipient has made their main one")
+    void whenTransfer_andRecipientHasSeveralWallets_thenTheMainOneIsCredited() {
+
+        // Given
+        User sender = user(UUID.randomUUID());
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        Wallet senderWallet = wallet(UUID.randomUUID(), sender, WalletStatus.ACTIVE, "20.00");
+        Wallet older = wallet(UUID.randomUUID(), recipient, WalletStatus.ACTIVE, "0.00");
+        older.setMain(false);
+        Wallet main = wallet(UUID.randomUUID(), recipient, WalletStatus.ACTIVE, "0.00");
+        when(walletRepository.findById(senderWallet.getId())).thenReturn(Optional.of(senderWallet));
+        when(walletRepository.findById(main.getId())).thenReturn(Optional.of(main));
+        when(walletRepository.findByOwnerUsername("ivan123")).thenReturn(List.of(older, main));
+        returnTransactionAsSaved();
+
+        // When
+        walletService.transfer(sender, TransferRequest.builder().walletId(senderWallet.getId())
+                .recipientUsername("ivan123").amount(new BigDecimal("5.00")).build());
+
+        // Then
+        assertThat(main.getBalance()).isEqualByComparingTo("5.00");
+        assertThat(older.getBalance()).isEqualByComparingTo("0.00");
+    }
+
+    /* ----------------------------------------------------------------- own wallets */
+
+    private static User userOn(SubscriptionType plan) {
+        User user = user(UUID.randomUUID());
+        user.setSubscriptions(List.of(Subscription.builder().type(plan).build()));
+        return user;
+    }
+
+    @Test
+    @DisplayName("A new wallet starts empty, active and not as the main one")
+    void whenOpen_andThePlanAllowsIt_thenAnEmptyWalletIsOpened() {
+
+        // Given
+        User owner = userOn(SubscriptionType.PREMIUM);
+        when(walletRepository.countByOwnerId(owner.getId())).thenReturn(1);
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // When
+        Wallet opened = walletService.open(owner, "Holiday");
+
+        // Then
+        assertEquals("Holiday", opened.getNickname());
+        assertThat(opened.getBalance()).isEqualByComparingTo("0.00");
+        assertEquals(WalletStatus.ACTIVE, opened.getStatus());
+        assertThat(opened.isMain()).isFalse();
+        assertEquals(owner, opened.getOwner());
+    }
+
+    @Test
+    void whenOpen_andThePlanIsFull_thenItIsRejectedWithTheLimit() {
+
+        // Given
+        User owner = userOn(SubscriptionType.DEFAULT);
+        when(walletRepository.countByOwnerId(owner.getId())).thenReturn(1);
+
+        // When
+        RejectedException rejected = assertThrows(RejectedException.class,
+                () -> walletService.open(owner, "Holiday"));
+
+        // Then
+        assertThat(rejected.getMessage()).contains("Standard plan", "1 wallet");
+        verify(walletRepository, never()).save(any(Wallet.class));
+    }
+
+    @Test
+    @DisplayName("Adding money locks the wallet before its balance is read")
+    void whenTopUp_thenTheWalletIsLockedAndCredited() {
+
+        // Given
+        User owner = user(UUID.randomUUID());
+        Wallet wallet = wallet(UUID.randomUUID(), owner, WalletStatus.ACTIVE, "20.00");
+        when(walletRepository.findById(wallet.getId())).thenReturn(Optional.of(wallet));
+
+        // When
+        walletService.topUp(owner, wallet.getId(), new BigDecimal("50"));
+
+        // Then
+        verify(entityManager, atLeastOnce()).refresh(wallet, LockModeType.PESSIMISTIC_WRITE);
+        assertThat(wallet.getBalance()).isEqualByComparingTo("70.00");
+        verify(transactionService).createNewTransaction(eq(owner), any(), any(), any(), any(), any(),
+                eq(TransactionType.DEPOSIT), eq(TransactionStatus.SUCCEEDED), eq("Top-up 50.00 EUR"), eq(null));
+    }
+
+    @Test
+    void whenTopUp_andTheWalletIsFrozen_thenItIsRejectedAndNothingIsRecorded() {
+
+        // Given
+        User owner = user(UUID.randomUUID());
+        Wallet frozen = wallet(UUID.randomUUID(), owner, WalletStatus.INACTIVE, "20.00");
+        when(walletRepository.findById(frozen.getId())).thenReturn(Optional.of(frozen));
+
+        // When & Then
+        assertThrows(RejectedException.class, () -> walletService.topUp(owner, frozen.getId(), BigDecimal.TEN));
+        assertThat(frozen.getBalance()).isEqualByComparingTo("20.00");
+        verifyNoInteractions(transactionService);
+    }
+
+    @Test
+    @DisplayName("Nothing about a wallet of somebody else can be changed, or even seen")
+    void whenTheWalletBelongsToSomebodyElse_thenItIsNotFound() {
+
+        // Given
+        User intruder = user(UUID.randomUUID());
+        Wallet wallet = wallet(UUID.randomUUID(), user(UUID.randomUUID()), WalletStatus.ACTIVE, "20.00");
+        UUID walletId = wallet.getId();
+        when(walletRepository.findById(walletId)).thenReturn(Optional.of(wallet));
+        when(walletRepository.lockAllByOwnerId(intruder.getId())).thenReturn(List.of());
+
+        // When & Then
+        assertThrows(NotFoundException.class, () -> walletService.topUp(intruder, walletId, BigDecimal.TEN));
+        assertThrows(NotFoundException.class, () -> walletService.rename(intruder, walletId, "Mine"));
+        assertThrows(NotFoundException.class, () -> walletService.setFrozen(intruder, walletId, true));
+        assertThrows(NotFoundException.class, () -> walletService.makeMain(intruder, walletId));
+        assertEquals("Vault Zero", wallet.getNickname());
+        assertEquals(WalletStatus.ACTIVE, wallet.getStatus());
+        assertThat(wallet.getBalance()).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    void whenRenamedAndFrozen_thenBothAreSaved() {
+
+        // Given
+        User owner = user(UUID.randomUUID());
+        Wallet wallet = wallet(UUID.randomUUID(), owner, WalletStatus.ACTIVE, "20.00");
+        when(walletRepository.findById(wallet.getId())).thenReturn(Optional.of(wallet));
+
+        // When
+        walletService.rename(owner, wallet.getId(), "Rent");
+        walletService.setFrozen(owner, wallet.getId(), true);
+
+        // Then
+        assertEquals("Rent", wallet.getNickname());
+        assertEquals(WalletStatus.INACTIVE, wallet.getStatus());
+
+        walletService.setFrozen(owner, wallet.getId(), false);
+        assertEquals(WalletStatus.ACTIVE, wallet.getStatus());
+    }
+
+    @Test
+    @DisplayName("There is exactly one main wallet after another one was chosen")
+    void whenMakeMain_thenTheOldMainWalletStepsBack() {
+
+        // Given
+        User owner = user(UUID.randomUUID());
+        Wallet first = wallet(UUID.randomUUID(), owner, WalletStatus.ACTIVE, "20.00");
+        Wallet second = wallet(UUID.randomUUID(), owner, WalletStatus.ACTIVE, "0.00");
+        second.setMain(false);
+        when(walletRepository.lockAllByOwnerId(owner.getId())).thenReturn(List.of(first, second));
+
+        // When
+        walletService.makeMain(owner, second.getId());
+
+        // Then
+        assertThat(first.isMain()).isFalse();
+        assertThat(second.isMain()).isTrue();
+    }
+
+    @Test
+    void whenMakeMain_andTheWalletIsFrozen_thenItIsRejected() {
+
+        // Given
+        User owner = user(UUID.randomUUID());
+        Wallet frozen = wallet(UUID.randomUUID(), owner, WalletStatus.INACTIVE, "0.00");
+        frozen.setMain(false);
+        when(walletRepository.lockAllByOwnerId(owner.getId())).thenReturn(List.of(frozen));
+
+        // When & Then
+        assertThrows(RejectedException.class, () -> walletService.makeMain(owner, frozen.getId()));
+        assertThat(frozen.isMain()).isFalse();
     }
 }

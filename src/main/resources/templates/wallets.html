@@ -3,17 +3,85 @@
       th:replace="~{fragments/layout :: page('Wallets', 'wallets', ~{::main})}">
 <body>
 <main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
     <div class="wallets">
-        <section class="panel wallet" th:each="wallet : ${wallets}" th:with="frozen=${wallet.status.name() == 'INACTIVE'}"
-                 th:classappend="${frozen} ? 'wallet-frozen'">
+        <section class="panel wallet" th:each="wallet : ${wallets}" th:classappend="${frozen} ? 'wallet-frozen'"
+                 th:with="frozen=${wallet.status.name() == 'INACTIVE'}, add=|add-${wallet.id}|, rename=|rename-${wallet.id}|"
+                 th:aria-labelledby="|name-${wallet.id}|">
             <div class="wallet-head">
                 <span class="avatar" aria-hidden="true" th:classappend="|tone-${@format.tone(@format.code(wallet.currency))}|" th:text="${@format.code(wallet.currency)}">EUR</span>
-                <h2 th:text="${wallet.nickname}">Vault Zero</h2>
+                <h2 th:id="|name-${wallet.id}|" th:text="${wallet.nickname}">Vault Zero</h2>
                 <span class="badge badge-iris" th:if="${wallet.main}">Main</span>
                 <span class="badge" th:if="${frozen}"><svg th:replace="~{fragments/parts :: icon('snowflake')}"></svg>Frozen</span>
+                <details class="menu">
+                    <summary class="icon-button" th:aria-label="|More for ${wallet.nickname}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
+                    <div class="menu-panel">
+                        <button type="button" th:data-open="${rename}"><svg th:replace="~{fragments/parts :: icon('pencil')}"></svg>Rename</button>
+                        <form th:action="@{/wallets/{id}/main(id=${wallet.id})}" th:method="patch" th:unless="${wallet.main or frozen}">
+                            <button type="submit"><svg th:replace="~{fragments/parts :: icon('star')}"></svg>Make it my main wallet</button>
+                        </form>
+                        <form th:action="@{/wallets/{id}/frozen(id=${wallet.id})}" th:method="patch" th:unless="${frozen}">
+                            <input type="hidden" name="frozen" value="true">
+                            <button type="submit"><svg th:replace="~{fragments/parts :: icon('snowflake')}"></svg>Freeze</button>
+                        </form>
+                    </div>
+                </details>
             </div>
+
             <p class="wallet-balance num"><span th:text="${@format.major(wallet.balance, wallet.currency)}">€36</span><span class="minor" th:text="${@format.minor(wallet.balance, wallet.currency)}">.03</span></p>
-            <p class="muted small" th:text="|Last change ${@format.dateTime(wallet.updatedOn)}|">Last change 11 Dec 2026, 21:32</p>
+
+            <div class="button-row" th:unless="${frozen}">
+                <button class="button button-small" type="button" th:data-open="${add}">Add money</button>
+                <a class="button button-soft button-small" th:href="@{/transfers(wallet=${wallet.id})}">Send</a>
+            </div>
+            <form class="button-row" th:if="${frozen}" th:action="@{/wallets/{id}/frozen(id=${wallet.id})}" th:method="patch">
+                <input type="hidden" name="frozen" value="false">
+                <button class="button button-small" type="submit">Unfreeze</button>
+            </form>
+
+            <div class="wallet-latest" th:with="rows=${latest.get(wallet.id)}">
+                <div class="rows" th:unless="${rows.isEmpty()}">
+                    <th:block th:each="row : ${rows}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.date(row.createdOn)})}"></a></th:block>
+                </div>
+                <p class="muted" th:if="${rows.isEmpty()}">Nothing has moved in this wallet yet.</p>
+            </div>
+
+            <dialog class="dialog" th:id="${add}" th:aria-labelledby="|${add}-title|" th:data-open-now="${rejected.isFor(add)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${add}, |Add money to ${wallet.nickname}|)}"></div>
+                <form class="form" method="post" th:action="@{/wallets/{id}/top-ups(id=${wallet.id})}" novalidate>
+                    <div th:replace="~{fragments/forms :: amount(${add}, 'amount', 'Amount')}"></div>
+                    <div class="chips" role="group" aria-label="Common amounts">
+                        <button class="chip num" type="button" th:each="preset : ${ {20, 50, 100, 250} }" th:data-fill="|${add}-amount|" th:value="${preset}"
+                                th:text="${@format.whole(preset, wallet.currency)}">€20</button>
+                    </div>
+                    <p class="hint">No card or bank is charged: the money in this app is made up.</p>
+                    <button class="button button-wide" type="submit">Add money</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:id="${rename}" th:aria-labelledby="|${rename}-title|" th:data-open-now="${rejected.isFor(rename)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${rename}, |Rename ${wallet.nickname}|)}"></div>
+                <form class="form" th:action="@{/wallets/{id}/nickname(id=${wallet.id})}" th:method="put" novalidate>
+                    <div th:replace="~{fragments/forms :: text(${rename}, 'nickname', 'Name', ${wallet.nickname}, 'Rent, holiday, savings', 30)}"></div>
+                    <button class="button button-wide" type="submit">Save name</button>
+                </form>
+            </dialog>
+        </section>
+
+        <section class="wallet-more" th:with="count=${#lists.size(wallets)}">
+            <svg th:replace="~{fragments/parts :: icon('wallet')}"></svg>
+            <p th:text="|${count == 1 ? '1 wallet' : count + ' wallets'} open. Your ${plan.displayName} plan includes ${plan.walletLimitLabel}.|">1 wallet open. Your Premium plan includes 2 wallets.</p>
+            <button class="button button-soft" type="button" data-open="open-wallet" th:if="${canOpen}">Open another wallet</button>
+            <a class="button button-soft" th:href="@{/subscriptions}" th:unless="${canOpen or plan.name() == 'ULTIMATE'}">See larger plans</a>
+
+            <dialog class="dialog" id="open-wallet" aria-labelledby="open-wallet-title" th:if="${canOpen}" th:data-open-now="${rejected.isFor('open-wallet')} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head('open-wallet', 'Open another wallet')}"></div>
+                <form class="form" method="post" th:action="@{/wallets}" novalidate>
+                    <div th:replace="~{fragments/forms :: text('open-wallet', 'nickname', 'Name', '', 'Rent, holiday, savings', 30)}"></div>
+                    <button class="button button-wide" type="submit">Open wallet</button>
+                </form>
+            </dialog>
         </section>
     </div>
 </main>
