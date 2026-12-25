@@ -41,6 +41,11 @@ public enum TransactionCategory {
     /** The money stays with the same person, so it was neither earned nor spent. */
     private final boolean internal;
 
+    /** Whether it can cost money, so that somebody may want to spend less on it. */
+    public boolean isSpending() {
+        return !internal && this != TOP_UP;
+    }
+
     public static TransactionCategory of(Transaction transaction) {
         if (transaction.getCategory() != null) {
             return transaction.getCategory();

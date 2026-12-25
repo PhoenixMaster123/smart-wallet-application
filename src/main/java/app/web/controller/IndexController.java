@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.analytics.service.AnalyticsService;
+import app.budget.service.BudgetService;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
 import app.pocket.service.PocketService;
@@ -34,6 +35,8 @@ public class IndexController {
 
     private static final int LATEST_TRANSACTIONS = 6;
 
+    private static final int BUDGETS_SHOWN = 3;
+
     private final UserService userService;
 
     private final TransactionService transactionService;
@@ -46,16 +49,20 @@ public class IndexController {
 
     private final PaymentRequestService requestService;
 
+    private final BudgetService budgetService;
+
     @Autowired
     public IndexController(UserService userService, TransactionService transactionService,
                            AnalyticsService analyticsService, ExchangeRates exchangeRates,
-                           PocketService pocketService, PaymentRequestService requestService) {
+                           PocketService pocketService, PaymentRequestService requestService,
+                           BudgetService budgetService) {
         this.userService = userService;
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
         this.exchangeRates = exchangeRates;
         this.pocketService = pocketService;
         this.requestService = requestService;
+        this.budgetService = budgetService;
     }
 
     @GetMapping("/")
@@ -143,6 +150,8 @@ public class IndexController {
         modelAndView.addObject("inPockets", pocketService.totalInEuro(pocketService.getAll(user.getId())));
         modelAndView.addObject("toPay", requestService.getOpen(user.getId()).stream()
                 .filter(RequestEntry::toPay).toList());
+        modelAndView.addObject("budgets", budgetService.getProgress(user.getId()).stream()
+                .limit(BUDGETS_SHOWN).toList());
         modelAndView.addObject("summary",
                 analyticsService.summarise(user.getId(), user.getUsername(), SUMMARY_DAYS));
         modelAndView.addObject("latest",

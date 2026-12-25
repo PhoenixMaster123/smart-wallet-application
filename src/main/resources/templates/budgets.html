@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Budgets', 'analytics', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <nav th:replace="~{fragments/parts :: analytics-tabs('budgets')}"></nav>
+
+    <section class="panel" th:if="${budgets.empty}">
+        <div class="empty">
+            <svg th:replace="~{fragments/parts :: icon('gauge')}"></svg>
+            <h2>No budgets yet</h2>
+            <p>Decide how much you want to spend in a month, on everything or on one thing like groceries. You see what is left of it and for how many days.</p>
+            <button class="button" type="button" data-open="new-budget">Set a budget</button>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="month" th:unless="${budgets.empty}" th:with="daysLeft=${budgets[0].daysLeft}">
+        <div class="panel-head">
+            <h2 id="month" th:text="${month}">December</h2>
+            <p class="muted" th:text="${daysLeft == 1} ? 'Last day' : |${daysLeft} days left|">7 days left</p>
+        </div>
+        <ul class="budgets">
+            <li class="budget" th:each="budget : ${budgets}" th:with="state=${budget.state.name()}, left=${@format.euro(budget.left.abs())}">
+                <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon(${budget.icon})}"></svg></span>
+                <div class="budget-text">
+                    <p class="budget-name"><strong th:text="${budget.name}">Groceries</strong>
+                        <span class="badge badge-warn" th:if="${state == 'CLOSE'}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg>Nearly used up</span>
+                        <span class="badge badge-warn" th:if="${state == 'USED_UP'}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg>Used up</span>
+                        <span class="badge badge-loss" th:if="${state == 'EXCEEDED'}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><th:block th:text="|${left} over|">€12.30 over</th:block></span>
+                    </p>
+                    <p class="muted"><span class="num" th:text="${@format.euro(budget.spent)}">€84.20</span> of <span class="num" th:text="${@format.euro(budget.limit)}">€200.00</span></p>
+                </div>
+                <button class="button button-soft button-small" type="button" th:data-open="|edit-${budget.id}|" th:aria-label="|Change the budget for ${budget.name}|">Change</button>
+                <span th:replace="~{fragments/parts :: budget-bar(${budget})}"></span>
+                <p class="hint" th:if="${budget.left.signum() > 0}" th:text="|${left} left${budget.perDay == null ? '' : ', ' + @format.euro(budget.perDay) + ' a day'}|">€115.80 left, €16.54 a day</p>
+            </li>
+        </ul>
+        <button class="button button-soft after" type="button" data-open="new-budget" th:if="${everythingIsFree or !categories.empty}">Set another budget</button>
+    </section>
+
+    <dialog class="dialog" th:each="budget : ${budgets}" th:with="edit=|edit-${budget.id}|"
+            th:id="${edit}" th:aria-labelledby="|${edit}-title|" th:data-open-now="${rejected.isFor(edit)} ? 'true'">
+        <div th:replace="~{fragments/forms :: dialog-head(${edit}, |Budget for ${#strings.toLowerCase(budget.name)}|)}"></div>
+        <form class="form" method="post" th:action="@{/budgets/{id}(id=${budget.id})}" th:method="put" novalidate>
+            <div th:replace="~{fragments/forms :: small-amount(${edit}, 'amount', 'Most to spend in a month', ${budget.limit})}"></div>
+            <button class="button button-wide" type="submit">Save changes</button>
+        </form>
+        <form class="after" method="post" th:action="@{/budgets/{id}(id=${budget.id})}" th:method="delete">
+            <button class="button button-soft button-wide" type="submit">Remove this budget</button>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" id="new-budget" aria-labelledby="new-budget-title" th:if="${everythingIsFree or !categories.empty}"
+            th:data-open-now="${rejected.isFor('new-budget')} ? 'true'">
+        <div th:replace="~{fragments/forms :: dialog-head('new-budget', 'Set a budget')}"></div>
+        <form class="form" method="post" th:action="@{/budgets}" novalidate>
+            <div th:replace="~{fragments/forms :: amount('new-budget', 'amount', 'Most to spend in a month')}"></div>
+            <div class="field" th:with="chosen=${rejected.value('new-budget', 'category', '')}">
+                <label for="new-budget-category">For</label>
+                <select class="input" id="new-budget-category" name="category" aria-describedby="new-budget-category-error" th:aria-invalid="${rejected.has('new-budget', 'category')} ? 'true'">
+                    <option value="" th:if="${everythingIsFree}">Everything I spend</option>
+                    <option th:each="category : ${categories}" th:value="${category.name()}" th:selected="${category.name() == chosen}" th:text="${category.label}">Groceries</option>
+                </select>
+                <p class="error" id="new-budget-category-error" th:if="${rejected.has('new-budget', 'category')}" th:text="${rejected.error('new-budget', 'category')}">Choose what the budget is for</p>
+            </div>
+            <button class="button button-wide" type="submit">Set budget</button>
+        </form>
+    </dialog>
+</main>
+</body>
+</html>

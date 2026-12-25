@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -92,10 +93,7 @@ public class AnalyticsService {
      *             window is asked for.
      */
     public SpendingSummary summarise(UUID userId, String username, Integer days) {
-        List<Transaction> settled = transactionService.getAllByUserId(userId).stream()
-                .filter(transaction -> transaction.getStatus() == TransactionStatus.SUCCEEDED)
-                .filter(transaction -> !TransactionCategory.of(transaction).isInternal())
-                .toList();
+        List<Transaction> settled = settled(transactionService.getAllByUserId(userId));
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime from = days == null ? null : now.minusDays(days);
@@ -131,6 +129,25 @@ public class AnalyticsService {
                 .axis(quiet ? 0.5 : peakIn.doubleValue() / range.doubleValue())
                 .movements(current.size())
                 .build();
+    }
+
+    /** What was spent from that moment on, in euros. */
+    public Map<TransactionCategory, BigDecimal> spentSince(UUID userId, LocalDateTime from) {
+        Map<TransactionCategory, BigDecimal> spent = new EnumMap<>(TransactionCategory.class);
+        for (Transaction transaction : settled(transactionService.getAllSince(userId, from))) {
+            if (transaction.getType() == TransactionType.WITHDRAWAL) {
+                spent.merge(TransactionCategory.of(transaction), inEuro(transaction), BigDecimal::add);
+            }
+        }
+        return spent;
+    }
+
+    /** What really came in or went out. */
+    private static List<Transaction> settled(List<Transaction> transactions) {
+        return transactions.stream()
+                .filter(transaction -> transaction.getStatus() == TransactionStatus.SUCCEEDED)
+                .filter(transaction -> !TransactionCategory.of(transaction).isInternal())
+                .toList();
     }
 
     private List<Transaction> between(List<Transaction> transactions, LocalDateTime from, LocalDateTime to) {

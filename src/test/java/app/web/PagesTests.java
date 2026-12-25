@@ -65,7 +65,7 @@ public class PagesTests extends SignedInPages {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/home", "/wallets", "/pockets", "/cards", "/transfers", "/requests", "/requests/split", "/exchange", "/transactions", "/analytics", "/analytics?period=all",
+    @ValueSource(strings = {"/home", "/wallets", "/pockets", "/cards", "/transfers", "/requests", "/requests/split", "/exchange", "/transactions", "/analytics", "/analytics?period=all", "/budgets",
             "/subscriptions", "/subscriptions?period=YEARLY", "/subscriptions/history", "/notifications"})
     @DisplayName("Every page renders in the shared frame, without admin links and without other sites")
     void whenAUserOpensAPage_thenItRendersInTheFrame(String path) throws Exception {
