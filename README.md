@@ -53,12 +53,17 @@ Needs only Docker. This starts the app together with its own MySQL:
 docker compose -f src/docker/compose.yaml up --build
 ```
 
-Set `APP_PORT` if 8080 is taken. The app is published on `127.0.0.1` only,
-because it creates a demo account (`Vik1234`) with a password anyone can read
-here. Set `DEMO_USER_PASSWORD` before you open it to a network.
+Set `APP_PORT` if 8080 is taken.
 
-To run only the app against a database you
-already have, build the image and pass the connection in:
+The app is published on `127.0.0.1` only, because on its first start it creates a
+demo account (`Vik1234`) with a password anyone can read here. To use another
+password, set `DEMO_USER_PASSWORD` **before that first start**. It has no effect
+on a database that already holds the account; `docker compose -f
+src/docker/compose.yaml down -v` deletes the database and all its data, so the
+next start creates the account again.
+
+To run only the app against a database you already have, build the image and pass
+the connection in:
 
 ```bash
 docker build -f src/docker/Dockerfile -t smart-wallet .
