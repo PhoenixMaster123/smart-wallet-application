@@ -2,7 +2,7 @@ package app.analytics.service;
 
 import app.analytics.model.AmountShare;
 import app.analytics.model.SpendingSummary;
-import app.analytics.model.WeeklyTotal;
+import app.analytics.model.WeeklyChart;
 import app.exchange.service.ExchangeRates;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -14,16 +14,12 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -42,9 +38,7 @@ public class AnalyticsService {
     public static final String PLATFORM_COUNTERPARTY = "Smart Wallet";
 
     private static final Pattern TRANSFER_PARTIES = Pattern.compile("^Transfer (.+?) <> (.+?) \\(");
-    private static final DateTimeFormatter WEEK_LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 
-    private static final int WEEKS_CHARTED = 8;
     private static final int COUNTERPARTIES_CHARTED = 5;
 
     private final TransactionService transactionService;
@@ -110,10 +104,11 @@ public class AnalyticsService {
                 .filter(transaction -> transaction.getType() == TransactionType.WITHDRAWAL)
                 .toList();
 
-        List<WeeklyTotal> charted = weeks(settled, now.toLocalDate());
-        BigDecimal peakIn = peakOf(charted, WeeklyTotal::getMoneyIn);
-        BigDecimal range = peakIn.add(peakOf(charted, WeeklyTotal::getMoneyOut));
-        boolean quiet = range.signum() == 0;
+        WeeklyChart chart = WeeklyChart.upTo(now.toLocalDate(),
+                (monday, next) -> total(between(settled, monday.atStartOfDay(), next.atStartOfDay()),
+                        TransactionType.DEPOSIT),
+                (monday, next) -> total(between(settled, monday.atStartOfDay(), next.atStartOfDay()),
+                        TransactionType.WITHDRAWAL));
 
         return SpendingSummary.builder()
                 .moneyIn(moneyIn)
@@ -123,10 +118,9 @@ public class AnalyticsService {
                 .outChange(change(moneyOut, previousOut))
                 .categories(shares(group(spent, AnalyticsService::categoryOf), moneyOut))
                 .counterparties(topCounterparties(spent, username, moneyOut))
-                .weeks(charted)
-                // The chart divides by the range, so it is never zero.
-                .range(quiet ? BigDecimal.ONE : range)
-                .axis(quiet ? 0.5 : peakIn.doubleValue() / range.doubleValue())
+                .weeks(chart.weeks())
+                .range(chart.range())
+                .axis(chart.axis())
                 .movements(current.size())
                 .build();
     }
@@ -199,7 +193,8 @@ public class AnalyticsService {
         return totals;
     }
 
-    private List<AmountShare> shares(Map<String, BigDecimal> totals, BigDecimal overall) {
+    /** Amounts by name as parts of a total, the largest first. */
+    public static List<AmountShare> shares(Map<String, BigDecimal> totals, BigDecimal overall) {
         List<AmountShare> ranked = totals.entrySet().stream()
                 .map(entry -> AmountShare.builder()
                         .name(entry.getKey())
@@ -212,7 +207,7 @@ public class AnalyticsService {
         return withRunningTotal(ranked);
     }
 
-    private List<AmountShare> withRunningTotal(List<AmountShare> ranked) {
+    private static List<AmountShare> withRunningTotal(List<AmountShare> ranked) {
         double travelled = 0;
         for (AmountShare entry : ranked) {
             entry.setPrecedingShare(travelled);
@@ -221,7 +216,8 @@ public class AnalyticsService {
         return ranked;
     }
 
-    private double shareOf(BigDecimal amount, BigDecimal overall) {
+    /** The part of a total, 0 to 1. */
+    public static double shareOf(BigDecimal amount, BigDecimal overall) {
         if (overall.compareTo(BigDecimal.ZERO) <= 0) {
             return 0;
         }
@@ -249,30 +245,5 @@ public class AnalyticsService {
                 .build());
 
         return withRunningTotal(charted);
-    }
-
-    private BigDecimal peakOf(List<WeeklyTotal> weeks, Function<WeeklyTotal, BigDecimal> side) {
-        return weeks.stream()
-                .map(side)
-                .max(Comparator.naturalOrder())
-                .orElse(BigDecimal.ZERO);
-    }
-
-    private List<WeeklyTotal> weeks(List<Transaction> settled, LocalDate today) {
-        LocalDate thisWeek = today.with(DayOfWeek.MONDAY);
-        List<WeeklyTotal> weeks = new ArrayList<>();
-
-        for (int back = WEEKS_CHARTED - 1; back >= 0; back--) {
-            LocalDate start = thisWeek.minusWeeks(back);
-            List<Transaction> rows = between(settled, start.atStartOfDay(), start.plusWeeks(1).atStartOfDay());
-
-            weeks.add(WeeklyTotal.builder()
-                    .label(start.format(WEEK_LABEL))
-                    .moneyIn(total(rows, TransactionType.DEPOSIT))
-                    .moneyOut(total(rows, TransactionType.WITHDRAWAL))
-                    .build());
-        }
-
-        return weeks;
     }
 }
