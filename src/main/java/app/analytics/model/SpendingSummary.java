@@ -37,10 +37,13 @@ public class SpendingSummary {
     private List<WeeklyTotal> weeks;
 
     /**
-     * The largest single week in the chart, in or out. One scale for both
-     * halves, so a tall in bar and a tall out bar mean the same thing.
+     * What the full height of the chart stands for: the best week in plus the
+     * heaviest week out. One scale for both, so equal lengths are equal amounts.
      */
-    private BigDecimal peak;
+    private BigDecimal range;
+
+    /** How much of that height lies above the axis, 0 to 1. */
+    private double axis;
 
     private int movements;
 }

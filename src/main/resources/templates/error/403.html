@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6">
+<head th:replace="~{fragments/head :: head('This page is not yours')}"></head>
+<body class="front">
+<header class="front-top">
+    <a class="brand" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+</header>
+<main class="front-main">
+    <div>
+        <h1>This page is not yours</h1>
+        <p class="front-lead">Only administrators, or the person it belongs to, can open it.</p>
+        <a class="button" th:href="@{/home}" sec:authorize="isAuthenticated()">Go to your wallet</a>
+        <a class="button" th:href="@{/}" sec:authorize="isAnonymous()">Go to the start page</a>
+    </div>
+</main>
+<footer class="front-foot">Error 403</footer>
+</body>
+</html>

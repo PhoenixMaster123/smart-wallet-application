@@ -27,7 +27,6 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Reads a user's transactions back as a picture of where their money goes.
@@ -129,6 +128,9 @@ public class AnalyticsService {
                 .toList();
 
         List<WeeklyTotal> charted = weeks(settled, now.toLocalDate());
+        BigDecimal peakIn = peakOf(charted, WeeklyTotal::getMoneyIn);
+        BigDecimal range = peakIn.add(peakOf(charted, WeeklyTotal::getMoneyOut));
+        boolean quiet = range.signum() == 0;
 
         return SpendingSummary.builder()
                 .moneyIn(moneyIn)
@@ -139,7 +141,9 @@ public class AnalyticsService {
                 .categories(shares(group(spent, AnalyticsService::categoryOf), moneyOut))
                 .counterparties(topCounterparties(spent, username, moneyOut))
                 .weeks(charted)
-                .peak(peakOf(charted))
+                // The chart divides by the range, so it is never zero.
+                .range(quiet ? BigDecimal.ONE : range)
+                .axis(quiet ? 0.5 : peakIn.doubleValue() / range.doubleValue())
                 .movements(current.size())
                 .build();
     }
@@ -229,13 +233,11 @@ public class AnalyticsService {
         return withRunningTotal(charted);
     }
 
-    /** Never zero: the chart divides by it. */
-    private BigDecimal peakOf(List<WeeklyTotal> weeks) {
+    private BigDecimal peakOf(List<WeeklyTotal> weeks, Function<WeeklyTotal, BigDecimal> side) {
         return weeks.stream()
-                .flatMap(week -> Stream.of(week.getMoneyIn(), week.getMoneyOut()))
+                .map(side)
                 .max(Comparator.naturalOrder())
-                .filter(peak -> peak.compareTo(BigDecimal.ZERO) > 0)
-                .orElse(BigDecimal.ONE);
+                .orElse(BigDecimal.ZERO);
     }
 
     private List<WeeklyTotal> weeks(List<Transaction> settled, LocalDate today) {

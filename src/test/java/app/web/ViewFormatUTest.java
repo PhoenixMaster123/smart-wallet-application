@@ -1,0 +1,83 @@
+package app.web;
+
+import app.user.model.Country;
+import app.web.view.ViewFormat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Currency;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+public class ViewFormatUTest {
+
+    private static final Currency EUR = Currency.getInstance("EUR");
+
+    private final ViewFormat format = new ViewFormat();
+
+    @Test
+    @DisplayName("Money always shows its currency, two decimals and grouped thousands")
+    void whenMoney_thenSymbolGroupingAndTwoDecimals() {
+        assertThat(format.money(new BigDecimal("1234.5"), EUR)).isEqualTo("€1,234.50");
+        assertThat(format.money(BigDecimal.ZERO, EUR)).isEqualTo("€0.00");
+        assertThat(format.money(new BigDecimal("-8.39"), EUR)).isEqualTo("-€8.39");
+        assertThat(format.money(new BigDecimal("12"), Currency.getInstance("CHF"))).isEqualTo("CHF\u00a012.00");
+    }
+
+    @Test
+    @DisplayName("The two parts of a balance add up to the whole, so they can be set in different sizes")
+    void whenMajorAndMinor_thenTogetherTheyAreTheFullAmount() {
+        BigDecimal balance = new BigDecimal("20345.07");
+
+        assertThat(format.major(balance, EUR)).isEqualTo("€20,345");
+        assertThat(format.minor(balance, EUR)).isEqualTo(".07");
+    }
+
+    @Test
+    void whenInitials_thenFirstAndLastNameOrTheStartOfAUsername() {
+        assertThat(format.initials("Viktor Todorov")).isEqualTo("VT");
+        assertThat(format.initials("Anna Maria Petrova")).isEqualTo("AP");
+        assertThat(format.initials("ivan123")).isEqualTo("IV");
+        assertThat(format.initials("Х")).isEqualTo("Х");
+        assertThat(format.initials("  ")).isEqualTo("?");
+        assertThat(format.initials(null)).isEqualTo("?");
+    }
+
+    @Test
+    @DisplayName("A person keeps the same avatar colour everywhere, and it is always one that exists")
+    void whenTone_thenStableAndWithinThePalette() {
+        for (String name : new String[] {"ivan123", "Vik1234", "polygenelubricants", "", "Мария"}) {
+            assertThat(format.tone(name)).isBetween(1, 6).isEqualTo(format.tone(name));
+        }
+        assertThat(format.tone(null)).isBetween(1, 6);
+    }
+
+    @Test
+    void whenLabel_thenAnEnumConstantReadsLikeAWord() {
+        assertThat(format.label(Country.BULGARIA)).isEqualTo("Bulgaria");
+        assertThat(format.label(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Recent days have names, and the year only appears once it is needed")
+    void whenDay_thenTodayYesterdayOrTheDate() {
+        LocalDate today = LocalDate.of(2026, 12, 25);
+
+        assertThat(format.day(today, today)).isEqualTo("Today");
+        assertThat(format.day(today.minusDays(1), today)).isEqualTo("Yesterday");
+        assertThat(format.day(LocalDate.of(2026, 12, 7), today)).isEqualTo("Monday, 7 December");
+        assertThat(format.day(LocalDate.of(2025, 12, 31), today)).isEqualTo("31 December 2025");
+    }
+
+    @Test
+    void whenDateAndTime_thenShortAndUnambiguous() {
+        LocalDateTime moment = LocalDateTime.of(2026, 1, 5, 7, 4);
+
+        assertThat(format.date(moment)).isEqualTo("5 Jan 2026");
+        assertThat(format.time(moment)).isEqualTo("07:04");
+        assertThat(format.dateTime(moment)).isEqualTo("5 Jan 2026, 07:04");
+    }
+}

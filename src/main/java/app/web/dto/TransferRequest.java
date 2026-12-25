@@ -17,13 +17,13 @@ import java.util.UUID;
 @AllArgsConstructor
 public class TransferRequest {
 
-    @NotNull
+    @NotNull(message = "Choose a wallet")
     private UUID walletId;
 
-    @NotBlank
+    @NotBlank(message = "Enter the username of the person you are sending to")
     private String recipientUsername;
 
-    @NotNull
-    @Positive
+    @NotNull(message = "Enter an amount")
+    @Positive(message = "Enter an amount above zero")
     private BigDecimal amount;
 }
