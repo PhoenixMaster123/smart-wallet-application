@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
 import java.util.Map;
@@ -53,21 +54,54 @@ public class StatementUTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"=1+1", "+1", "-1", "@SUM(A1)", "\t=1+1", "\r=1+1", "\n=1+1", "  =1+1", "\uFF1D1+1"})
-    @DisplayName("Text that a spreadsheet would calculate is marked as text")
+    @ValueSource(strings = {"=1+1", "+1", "-1", "@SUM(A1)", "\t=1+1", "\r=1+1", "\n=1+1", "  =1+1", "\uFF1D1+1",
+            "x;=1+1;", "x\t=1+1\t", "x\n=1+1", "x\r\n=1+1", "x\u2028=1+1", "x\u0085=1+1", "x\";=1+1;\"", ";=1+1", "x,=1+1,"})
+    @DisplayName("No cell is calculated, whichever separator the spreadsheet of a country expects")
     void whenTextLooksLikeAFormula_thenItCannotRun(String text) {
         String statement = Statement.of(
                 List.of(row().title(text).note(text).build()), Map.of("w1", text));
 
-        assertThat(statement).contains(",\"'" + text + "\",\"Sent\",\"'" + text + "\",", ",\"'" + text + "\"," + ID);
+        for (char separator : new char[]{',', ';', '\t'}) {
+            assertThat(cells(statement, separator))
+                    .filteredOn(cell -> !cell.matches("-?[0-9.]+"))
+                    .noneMatch(cell -> "=+-@\uFF1D\uFF0B\uFF0D\uFF20".contains(cell.strip().substring(0, 1)));
+        }
     }
 
     @Test
     @DisplayName("Quotes, separators and line breaks stay inside their cell")
     void whenTextHasSeparators_thenItDoesNotStartANewCell() {
         String statement = Statement.of(
-                List.of(row().note("a \"big\" one, really\n=1+1").build()), Map.of());
+                List.of(row().note("a \"big\" one, really; yes\nor no").build()), Map.of("w1", "Vault Zero"));
 
-        assertThat(statement).contains(",\"a \"\"big\"\" one, really\n=1+1\",");
+        assertThat(cells(statement, ',')).hasSize(23).contains("a \"big\" one, really, yes or no");
+    }
+
+    /** Every cell that is not empty, read like a spreadsheet does: quotes count only where a cell begins. */
+    private static List<String> cells(String statement, char separator) {
+        List<String> cells = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean quoted = false;
+        boolean begins = true;
+
+        for (int i = 0; i < statement.length(); i++) {
+            char sign = statement.charAt(i);
+            if (quoted && sign == '"' && i + 1 < statement.length() && statement.charAt(i + 1) == '"') {
+                cell.append(sign);
+                i++;
+            } else if (sign == '"' && (quoted || begins)) {
+                quoted = !quoted;
+                begins = false;
+            } else if (!quoted && (sign == separator || "\r\n\u0085\u2028".indexOf(sign) >= 0)) {
+                cells.add(cell.toString());
+                cell.setLength(0);
+                begins = true;
+            } else {
+                cell.append(sign);
+                begins = false;
+            }
+        }
+
+        return cells.stream().filter(found -> !found.isBlank()).toList();
     }
 }

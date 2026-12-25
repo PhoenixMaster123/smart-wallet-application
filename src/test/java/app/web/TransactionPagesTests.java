@@ -331,6 +331,7 @@ public class TransactionPagesTests extends SignedInPages {
     @Test
     void whenTheNoteIsTooLong_thenTheFormSaysSo() throws Exception {
         assertThat(refused(transfer("boris99", "5").param("note", "x".repeat(141)))).contains("Use at most 140 characters");
+        assertThat(refused(transfer("boris99", "5").param("note", "Lunch\n=1+1"))).contains("Write the note on one line");
     }
 
     @Test

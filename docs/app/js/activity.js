@@ -93,8 +93,8 @@ export function recentRecipients(user, count) {
  * would be calculated on opening the file, so an apostrophe goes before it.
  */
 function text(value) {
-  const cell = value ?? '';
-  const formula = /^\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(cell);
+  const cell = (value ?? '').replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').replaceAll(';', ',').trim();
+  const formula = /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(cell);
   return `"${formula ? "'" : ''}${cell.replaceAll('"', '""')}"`;
 }
 
