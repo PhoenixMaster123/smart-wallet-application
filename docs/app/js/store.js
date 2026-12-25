@@ -8,14 +8,14 @@
 // application would.
 
 import {
-  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS,
+  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=2.5.0';
-import { convert, inEuro, priceIn, rateOf } from './rates.js?v=2.5.0';
+} from './seed.js?v=2.6.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.6.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v7';
+const KEY = 'smart-wallet-demo-v8';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -38,6 +38,7 @@ function freshState() {
     transactions: structuredClone(SEED_TRANSACTIONS),
     cards: structuredClone(SEED_CARDS),
     pockets: structuredClone(SEED_POCKETS),
+    requests: structuredClone(SEED_REQUESTS),
   };
 }
 
@@ -99,16 +100,25 @@ export function rows(kind) {
  * marker behind on the way out.
  */
 export function refresh(notice) {
+  if (notice) {
+    leaveNotice(notice);
+  }
   try {
     sessionStorage.setItem(SELF_RELOAD_KEY, '1');
-    if (notice) {
-      sessionStorage.setItem(NOTICE_KEY, notice);
-    }
   } catch {
     // Without the marker the reload starts over, which is no worse than the
     // storage being unavailable in the first place.
   }
   window.location.reload();
+}
+
+/** Something for the page that comes next to say. */
+export function leaveNotice(notice) {
+  try {
+    sessionStorage.setItem(NOTICE_KEY, notice);
+  } catch {
+    // It is not said then, but it was done all the same.
+  }
 }
 
 /** What the last form did, once: the page shows it after it has reloaded. */
@@ -317,6 +327,10 @@ export function walletsOf(userId) {
 
 function ownWallet(user, walletId) {
   return state.wallets.find((w) => w.id === walletId && w.ownerId === user.id) ?? null;
+}
+
+function ownerOf(wallet) {
+  return state.users.find((user) => user.id === wallet.ownerId);
 }
 
 export function mainWalletOf(userId) {
@@ -669,21 +683,48 @@ export function transfer(sender, walletId, recipientUsername, amount, note = nul
     return { field: 'amount', error: `This is too little to convert it for ${recipient.username}` };
   }
 
-  // Each side keeps what the other one was, if that has another currency.
-  const conversion = (side, otherAmount) => (wallet.currency === recipientWallet.currency ? null : {
-    amount: otherAmount, currency: side.currency, rate: rateOf(wallet.currency, recipientWallet.currency), fee: 0,
-  });
-  const description = `Transfer ${sender.username} <> ${recipient.username} (${amount.toFixed(2)} ${wallet.currency})`;
-  const purpose = { description, category: 'TRANSFER', note };
-  const withdrawalTx = charge(sender, walletId, amount,
-    { ...purpose, counterparty: recipient.username, conversion: conversion(recipientWallet, arriving) });
+  return { transaction: send(sender, wallet, recipientWallet, amount, arriving, note) };
+}
 
-  if (withdrawalTx.status === 'SUCCEEDED') {
-    credit(recipientWallet.id, arriving,
-      { ...purpose, counterparty: sender.username, conversion: conversion(wallet, amount) });
+/**
+ * WalletService.payInto: sends money of which a certain amount has to arrive. If
+ * the wallets have different currencies, the sender pays what that takes.
+ */
+export function payInto(into, arriving, sender, walletId, note) {
+  const from = ownWallet(sender, walletId);
+  if (from.status !== 'ACTIVE') {
+    return { field: 'wallet', error: `${from.nickname} is frozen. Unfreeze it first.` };
+  }
+  if (into.status !== 'ACTIVE') {
+    return { field: 'wallet', error: `${ownerOf(into).username} cannot receive money at the moment.` };
   }
 
-  return { transaction: withdrawalTx };
+  const needed = price(arriving, into.currency, from.currency);
+  if (from.balance < needed) {
+    return { field: 'wallet', error: `There is not that much in ${from.nickname}` };
+  }
+
+  return { transaction: send(sender, from, into, needed, arriving, note) };
+}
+
+/** Takes the amount out of one wallet and puts what arrives of it into the other. */
+function send(sender, from, into, amount, arriving, note) {
+  const recipient = ownerOf(into);
+  // Each side keeps what the other one was, if that has another currency.
+  const conversion = (side, otherAmount) => (from.currency === into.currency ? null : {
+    amount: otherAmount, currency: side.currency, rate: rateOf(from.currency, into.currency), fee: 0,
+  });
+  const description = `Transfer ${sender.username} <> ${recipient.username} (${amount.toFixed(2)} ${from.currency})`;
+  const purpose = { description, category: 'TRANSFER', note };
+  const withdrawalTx = charge(sender, from.id, amount,
+    { ...purpose, counterparty: recipient.username, conversion: conversion(into, arriving) });
+
+  if (withdrawalTx.status === 'SUCCEEDED') {
+    credit(into.id, arriving,
+      { ...purpose, counterparty: sender.username, conversion: conversion(from, amount) });
+  }
+
+  return withdrawalTx;
 }
 
 /**

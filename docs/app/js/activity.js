@@ -1,9 +1,9 @@
 // What the activity page works with: TransactionFilter, TransactionPeriod,
 // TransactionSearch and Statement of the application, in JavaScript.
 
-import { transactionsOf, walletsOf } from './store.js?v=2.5.0';
-import { movementOf } from './ui.js?v=2.5.0';
-import { time } from './format.js?v=2.5.0';
+import { transactionsOf, walletsOf } from './store.js?v=2.6.0';
+import { movementOf } from './ui.js?v=2.6.0';
+import { time } from './format.js?v=2.6.0';
 
 export const TYPES = { DEPOSIT: 'Money in', WITHDRAWAL: 'Money out' };
 export const STATUSES = { SUCCEEDED: 'Completed', FAILED: 'Failed' };
@@ -79,13 +79,25 @@ export function byDay(rows) {
   return [...days.values()];
 }
 
-/** The people money was sent to, the latest first. */
-export function recentRecipients(user, count) {
+const PEOPLE_SUGGESTED = 5;
+
+/** RecentPeople: who the user exchanged money with, the latest first. */
+function recentPeople(user, wanted) {
   const names = transactionsOf(user.id)
     .map((transaction) => movementOf(transaction))
-    .filter((row) => row.person && !row.incoming && !row.failed)
+    .filter((row) => row.person && !row.failed && wanted(row))
     .map((row) => row.title);
-  return [...new Set(names)].slice(0, count);
+  return [...new Set(names)].slice(0, PEOPLE_SUGGESTED);
+}
+
+/** Those who got money from the user. */
+export function peoplePaidBy(user) {
+  return recentPeople(user, (row) => !row.incoming);
+}
+
+/** Those who got money from the user or sent them some. */
+export function peopleAround(user) {
+  return recentPeople(user, () => true);
 }
 
 /**
