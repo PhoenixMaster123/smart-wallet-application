@@ -3,6 +3,7 @@ package app.web.controller;
 import app.analytics.service.AnalyticsService;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
+import app.pocket.service.PocketService;
 import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
@@ -39,13 +40,17 @@ public class IndexController {
 
     private final ExchangeRates exchangeRates;
 
+    private final PocketService pocketService;
+
     @Autowired
     public IndexController(UserService userService, TransactionService transactionService,
-                           AnalyticsService analyticsService, ExchangeRates exchangeRates) {
+                           AnalyticsService analyticsService, ExchangeRates exchangeRates,
+                           PocketService pocketService) {
         this.userService = userService;
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
         this.exchangeRates = exchangeRates;
+        this.pocketService = pocketService;
     }
 
     @GetMapping("/")
@@ -130,6 +135,7 @@ public class IndexController {
         modelAndView.addObject("balance", user.getWallets().stream()
                 .map(wallet -> exchangeRates.inEuro(wallet.getBalance(), wallet.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
+        modelAndView.addObject("inPockets", pocketService.totalInEuro(pocketService.getAll(user.getId())));
         modelAndView.addObject("summary",
                 analyticsService.summarise(user.getId(), user.getUsername(), SUMMARY_DAYS));
         modelAndView.addObject("latest",

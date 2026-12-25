@@ -79,7 +79,7 @@ public class DtoMapper {
             case TOP_UP -> row
                     .title(category.getWording())
                     .action("Top-up");
-            case EXCHANGE, OWN_WALLETS -> row
+            case EXCHANGE, OWN_WALLETS, POCKET -> row
                     .title((incoming ? "From " : "To ") + transaction.getCounterparty())
                     .action(category.getWording())
                     .conversion(transaction.getConversion())

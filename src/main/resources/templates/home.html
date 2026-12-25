@@ -6,9 +6,9 @@
 
     <section class="hero" aria-labelledby="balance-label">
         <div>
-            <p class="hero-note" id="balance-label">Total balance</p>
+            <p class="hero-note" id="balance-label">Balance</p>
             <p class="hero-amount num"><span th:text="${@format.major(balance)}">€1,204</span><span class="minor" th:text="${@format.minor(balance)}">.50</span></p>
-            <p class="hero-note" th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</p>
+            <p class="hero-note"><span th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</span><th:block th:if="${inPockets.signum() > 0}">. <a th:href="@{/pockets}" th:text="|${@format.euro(inPockets)} more in pockets|">€140.00 more in pockets</a></th:block></p>
             <div class="actions">
                 <a class="action" th:href="@{/transfers}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('send')}"></svg></span>Send</a>
                 <a class="action" th:href="@{/wallets(open=|add-${primaryWallet.id}|)}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('plus')}"></svg></span>Add money</a>

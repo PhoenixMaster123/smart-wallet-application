@@ -168,6 +168,13 @@ public class WalletService {
         return wallet.getStatus() == WalletStatus.ACTIVE;
     }
 
+    /** @param field where the form that asked for it shows the problem */
+    public void requireActive(Wallet wallet, String field) {
+        if (!isActiveWallet(wallet)) {
+            throw new RejectedException(field, "%s is frozen. Unfreeze it first.".formatted(wallet.getNickname()));
+        }
+    }
+
     public boolean hasSufficientFunds(Wallet wallet, BigDecimal amount) {
         return wallet.getBalance().compareTo(amount) >= 0;
     }
@@ -333,6 +340,12 @@ public class WalletService {
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Wallet> lockAllOf(User user) {
         return walletRepository.lockAllByOwnerId(user.getId());
+    }
+
+    /** A wallet of the user that nobody else can change until the transaction ends. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Wallet lockOwn(User user, UUID walletId) {
+        return lock(getOwn(user, walletId));
     }
 
     /** Two wallets of the user that nobody else can change until the transaction ends, in the given order. */

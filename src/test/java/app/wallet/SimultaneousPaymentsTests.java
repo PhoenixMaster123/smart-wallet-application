@@ -5,6 +5,8 @@ import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
 import app.exchange.service.ExchangeService;
+import app.pocket.model.Pocket;
+import app.pocket.service.PocketService;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
 import app.subscription.service.SubscriptionService;
@@ -18,6 +20,7 @@ import app.wallet.repository.WalletRepository;
 import app.wallet.service.WalletService;
 import app.web.dto.CardRequest;
 import app.web.dto.ExchangeRequest;
+import app.web.dto.PocketRequest;
 import app.web.dto.RegisterRequest;
 import app.web.dto.TransferRequest;
 import app.web.dto.UpgradeRequest;
@@ -44,6 +47,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -74,6 +78,9 @@ public class SimultaneousPaymentsTests {
     private CardService cardService;
 
     @Autowired
+    private PocketService pocketService;
+
+    @Autowired
     private WalletRepository walletRepository;
 
     @Autowired
@@ -94,7 +101,7 @@ public class SimultaneousPaymentsTests {
     @AfterEach
     void cleanUp() {
         for (User user : users) {
-            for (String table : List.of("transaction", "card", "subscription", "wallet")) {
+            for (String table : List.of("transaction", "card", "pocket", "subscription", "wallet")) {
                 jdbcTemplate.update("delete from " + table
                         + " where owner_id in (select id from users where username = ?)", user.getUsername());
             }
@@ -277,6 +284,70 @@ public class SimultaneousPaymentsTests {
 
         assertThat(created).filteredOn(Objects::nonNull).hasSize(1);
         assertThat(cardService.getAll(dora.getId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Four times 8.00 into a pocket from a wallet with 20.00: two go through")
+    void whenMoneyIsPutAsideTogether_thenThereIsOnlyWhatWasThere() throws Exception {
+        Pocket pocket = createPocket();
+
+        List<Pocket> results = atOnce(Collections.nCopies(4,
+                orNull(() -> pocketService.moveIn(dora, pocket.getId(), new BigDecimal("8.00")))));
+
+        assertThat(results).filteredOn(Objects::nonNull).hasSize(2);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("4.00");
+        assertThat(inPockets()).isEqualByComparingTo("16.00");
+    }
+
+    @Test
+    @DisplayName("8.00 into each of four pockets of a wallet with 20.00: two go through")
+    void whenSeveralPocketsAreFilledTogether_thenTheWalletPaysForEachOfThem() throws Exception {
+        List<Callable<Pocket>> moves = Stream.generate(this::createPocket).limit(4)
+                .map(pocket -> orNull(() -> pocketService.moveIn(dora, pocket.getId(), new BigDecimal("8.00"))))
+                .toList();
+
+        List<Pocket> results = atOnce(moves);
+
+        assertThat(results).filteredOn(Objects::nonNull).hasSize(2);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("4.00");
+        assertThat(inPockets()).isEqualByComparingTo("16.00");
+    }
+
+    @Test
+    @DisplayName("Four times 8.00 out of a pocket with 20.00: two go through")
+    void whenMoneyIsTakenOutTogether_thenThereIsOnlyWhatWasThere() throws Exception {
+        Pocket pocket = createPocket();
+        pocketService.moveIn(dora, pocket.getId(), new BigDecimal("20.00"));
+
+        List<Pocket> results = atOnce(Collections.nCopies(4,
+                orNull(() -> pocketService.takeOut(dora, pocket.getId(), new BigDecimal("8.00")))));
+
+        assertThat(results).filteredOn(Objects::nonNull).hasSize(2);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("16.00");
+        assertThat(inPockets()).isEqualByComparingTo("4.00");
+    }
+
+    @Test
+    @DisplayName("Closing a pocket four times at once returns its money once")
+    void whenAPocketIsClosedTogether_thenItsMoneyReturnsOnce() throws Exception {
+        Pocket pocket = createPocket();
+        pocketService.moveIn(dora, pocket.getId(), new BigDecimal("15.00"));
+
+        List<Pocket> results = atOnce(Collections.nCopies(4,
+                orNull(() -> pocketService.close(dora, pocket.getId()))));
+
+        assertThat(results).filteredOn(Objects::nonNull).hasSize(1);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("20.00");
+        assertThat(pocketService.getAll(dora.getId())).isEmpty();
+    }
+
+    private Pocket createPocket() {
+        return pocketService.create(dora, PocketRequest.builder().name("Holiday").wallet(walletOf(dora)).build());
+    }
+
+    private BigDecimal inPockets() {
+        return pocketService.getAll(dora.getId()).stream()
+                .map(Pocket::getBalance).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private Card createCard(String name, boolean singleUse) {
