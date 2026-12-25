@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cards - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.4.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.4.0">
+  <link rel="stylesheet" href="css/base.css?v=2.4.0">
+  <link rel="stylesheet" href="css/components.css?v=2.4.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.4.0">
+</head>
+<body>
+<script type="module">
+  import { currentUser, planOf, refresh, walletsOf, CATEGORIES } from './js/store.js?v=2.4.0';
+  import {
+    page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, walletOptions, onSubmit, open,
+  } from './js/ui.js?v=2.4.0';
+  import { money, date } from './js/format.js?v=2.4.0';
+  import {
+    cardsOf, cardsInUse, canCreateCard, cardLimitLabel, spentThisMonth, createCard, setCardFrozen, setCardLimit, deleteCard,
+    payWithCard, COLOURS, SHOPS,
+  } from './js/cards.js?v=2.4.0';
+
+  const own = (card) => html`<input type="hidden" name="card" value="${card.id}">`;
+
+  function panel(card, wallet) {
+    const frozen = card.status === 'FROZEN';
+    const used = card.status === 'USED';
+    const limit = card.monthlyLimit;
+    const spent = spentThisMonth(card);
+    const reached = limit !== null && spent >= limit;
+    const now = new Date();
+    const show = (amount) => money(amount, wallet.currency);
+
+    return html`
+      <section class="panel wallet" aria-labelledby="name-${card.id}">
+        <div class="paycard paycard-${card.colour.toLowerCase()}${(frozen || used) && ' paycard-off'}">
+          <svg class="paycard-mark" aria-hidden="true"><use href="images/icons.svg?v=2.4.0#mark"></use></svg>
+          <h2 id="name-${card.id}">${card.name}</h2>
+          ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
+          ${used && html`<span class="badge">Used</span>`}
+          ${card.singleUse && !frozen && !used && html`<span class="badge">Single use</span>`}
+          <p class="paycard-number num"><span class="sr-only">Card ending in</span><span aria-hidden="true">••••</span> <span>${card.lastFour}</span></p>
+          <p class="paycard-wallet">${wallet.nickname}</p>
+        </div>
+
+        <div class="meter">
+          <p><span class="muted">Spent this month</span><span class="num">${show(spent)}${limit !== null && ` of ${show(limit)}`}</span></p>
+          ${limit !== null && html`<div class="bar" aria-hidden="true">${spent > 0 && html`<span style="width: ${reached ? 100 : (spent / limit) * 100}%"></span>`}</div>`}
+          ${reached && !used && html`<p class="hint">The limit is reached. It starts again on ${date(new Date(now.getFullYear(), now.getMonth() + 1, 1))}.</p>`}
+        </div>
+
+        <div class="button-row">
+          <button class="button button-small" type="button" data-open="pay-${card.id}">Try a payment</button>
+          ${!used && html`<form data-do="${frozen ? 'unfreeze' : 'freeze'}">${own(card)}<button class="button button-soft button-small" type="submit">${frozen ? 'Unfreeze' : 'Freeze'}</button></form>`}
+          <details class="menu">
+            <summary class="icon-button" aria-label="More for ${card.name}">${icon('ellipsis')}</summary>
+            <div class="menu-panel">
+              ${!used && html`<button type="button" data-open="limit-${card.id}">${icon('gauge')}${limit === null ? 'Set a monthly limit' : 'Change the limit'}</button>`}
+              <button type="button" data-open="delete-${card.id}">${icon('trash-2')}Delete</button>
+            </div>
+          </details>
+        </div>
+
+        ${dialog(`pay-${card.id}`, `Pay with ${card.name}`, html`
+          <p class="muted">The shops are made up, like the money. What you pay there shows up in your activity and analytics.</p>
+          <form class="form" data-do="pay" novalidate>
+            ${own(card)}
+            ${amountField(`pay-${card.id}`, 'amount', 'Amount')}
+            <div class="field">
+              <label for="pay-${card.id}-shop">Shop</label>
+              <select class="input" name="shop" id="pay-${card.id}-shop">
+                ${Object.entries(SHOPS).map(([id, shop]) => html`<option value="${id}">${shop.name} (${CATEGORIES[shop.category].label.toLowerCase()})</option>`)}
+              </select>
+            </div>
+            ${(frozen || used) && html`<p class="hint">This card ${used ? 'was already used' : 'is frozen'}, so it will decline the payment.</p>`}
+            <button class="button button-wide" type="submit">Pay</button>
+          </form>`)}
+
+        ${!used && dialog(`limit-${card.id}`, `Monthly limit for ${card.name}`, html`
+          <form class="form" data-do="limit" novalidate>
+            ${own(card)}
+            ${amountField(`limit-${card.id}`, 'limit', 'The most it may pay in a month')}
+            <p class="hint">${limit !== null && `It is ${show(limit)} now. `}Payments beyond it are declined. It starts again on the first of each month.</p>
+            <button class="button button-wide" type="submit">Save limit</button>
+          </form>
+          ${limit !== null && html`<form data-do="unlimit">${own(card)}<button class="button button-soft button-wide" type="submit">Remove the limit</button></form>`}`)}
+
+        ${dialog(`delete-${card.id}`, `Delete ${card.name}?`, html`
+          <p class="muted">The card stops working at once and cannot be brought back. What it has paid stays in your activity.</p>
+          <form data-do="delete">${own(card)}<button class="button button-danger button-wide" type="submit">Delete card</button></form>`)}
+      </section>`;
+  }
+
+  page('Cards', 'cards', (user) => {
+    const cards = cardsOf(user);
+    const wallets = walletsOf(user.id);
+    const plan = planOf(user.id);
+    const inUse = cardsInUse(user);
+    const canCreate = canCreateCard(user);
+
+    return html`
+      <div class="cards">
+        ${cards.map((card) => panel(card, wallets.find(({ id }) => id === card.walletId)))}
+        <section class="wallet-more">
+          ${icon('credit-card')}
+          <p>${cards.length === 0 ? 'No cards yet' : inUse === 0 ? 'No cards in use' : inUse === 1 ? '1 card in use' : `${inUse} cards in use`}. Your ${plan.name} plan includes ${cardLimitLabel(plan)}.</p>
+          ${canCreate && html`<button class="button button-soft" type="button" data-open="new-card">Create a card</button>`}
+          ${!canCreate && plan.type !== 'ULTIMATE' && html`<a class="button button-soft" href="subscriptions.html">See larger plans</a>`}
+          ${canCreate && dialog('new-card', 'Create a card', html`
+            <form class="form" data-do="create" novalidate>
+              ${textField('new-card', 'name', 'Name', '', 'Everyday, travel, online shops', 30)}
+              <div class="field">
+                <label for="new-card-wallet">Pays from</label>
+                <select class="input" id="new-card-wallet" name="wallet">${walletOptions(wallets)}</select>
+              </div>
+              <fieldset class="field swatches">
+                <legend class="label">Colour</legend>
+                ${COLOURS.map((colour, index) => html`
+                  <label class="swatch paycard-${colour.toLowerCase()}" title="${colour}">
+                    <input type="radio" name="colour" value="${colour}" ${index === cards.length % COLOURS.length && 'checked'}>
+                    ${icon('check')}
+                    <span class="sr-only">${colour}</span>
+                  </label>`)}
+              </fieldset>
+              <div class="field">
+                <label class="switch">Single use<input type="checkbox" name="singleUse" value="true" aria-describedby="new-card-single"></label>
+                <p class="hint" id="new-card-single">It stops working after its first payment. Good for shops you do not know.</p>
+              </div>
+              <button class="button button-wide" type="submit">Create card</button>
+            </form>`)}
+        </section>
+      </div>`;
+  });
+
+  onSubmit({
+    create(values) {
+      const problem = nameProblem(values.name, 'Give the card a name');
+      const result = problem ? { field: 'name', error: problem } : createCard(currentUser(), values);
+      return result.error ? { [result.field]: result.error } : refresh(`${result.card.name} is ready to use.`);
+    },
+    pay({ card, shop, amount }) {
+      const problem = amountProblem(amount);
+      return problem
+        ? { amount: problem }
+        : open(`transaction.html?id=${encodeURIComponent(payWithCard(currentUser(), card, shop, toAmount(amount)).id)}`);
+    },
+    limit({ card, limit }) {
+      const problem = amountProblem(limit);
+      if (problem) {
+        return { limit: problem };
+      }
+      const { name, walletId } = setCardLimit(currentUser(), card, toAmount(limit));
+      const { currency } = walletsOf(currentUser().id).find(({ id }) => id === walletId);
+      return refresh(`${name} can pay up to ${money(toAmount(limit), currency)} a month.`);
+    },
+    unlimit({ card }) {
+      refresh(`${setCardLimit(currentUser(), card, null).name} has no monthly limit any more.`);
+    },
+    freeze({ card }) {
+      refresh(`${setCardFrozen(currentUser(), card, true).name} is frozen. It declines every payment.`);
+    },
+    unfreeze({ card }) {
+      refresh(`${setCardFrozen(currentUser(), card, false).name} can be used again.`);
+    },
+    delete({ card }) {
+      refresh(`${deleteCard(currentUser(), card).name} is deleted.`);
+    },
+  });
+</script>
+<script src="js/app.js?v=2.4.0" defer></script>
+</body>
+</html>

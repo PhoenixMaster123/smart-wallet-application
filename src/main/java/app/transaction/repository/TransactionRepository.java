@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,4 +25,14 @@ public interface TransactionRepository
             where transaction.owner.id = :ownerId and (transaction.sender = :wallet or transaction.receiver = :wallet)
             order by transaction.createdOn desc""")
     List<Transaction> findLatestByWallet(UUID ownerId, String wallet, Limit limit);
+
+    /** Declined payments do not count. */
+    @Query("""
+            select new app.transaction.repository.PaidByCard(transaction.card.id, sum(transaction.amount))
+            from Transaction transaction
+            where transaction.owner.id = :ownerId and transaction.card.id is not null
+                and transaction.status = app.transaction.model.TransactionStatus.SUCCEEDED
+                and transaction.createdOn >= :since
+            group by transaction.card.id""")
+    List<PaidByCard> sumByCard(UUID ownerId, LocalDateTime since);
 }

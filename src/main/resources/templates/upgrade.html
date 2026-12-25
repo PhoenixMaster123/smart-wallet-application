@@ -22,6 +22,7 @@
                 <span class="muted" th:unless="${price.signum() == 0}" th:text="${yearly} ? 'a year' : 'a month'">a month</span></p>
             <ul>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.walletLimit == 1} ? '1 wallet' : |Up to ${plan.walletLimit} wallets|">Up to 2 wallets</span></li>
+                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.cardLimit == 1} ? '1 virtual card' : |Up to ${plan.cardLimit} virtual cards|">Up to 3 virtual cards</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Free transfers to other users</li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.exchangeFee.signum() == 0} ? 'No fee when you exchange money' : |${plan.exchangeFeeLabel} fee when you exchange money|">0.5% fee when you exchange money</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Spending analytics</li>

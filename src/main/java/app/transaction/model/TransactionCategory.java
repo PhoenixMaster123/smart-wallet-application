@@ -12,8 +12,18 @@ public enum TransactionCategory {
     TOP_UP("Top-ups", "plus", "Money added", "Top-up", false),
 
     EXCHANGE("Exchanges", "repeat", "Exchange", null, true),
-
     OWN_WALLETS("Own wallets", "arrow-left-right", "Between your wallets", null, true),
+
+    // What was bought with a card
+    GROCERIES("Groceries", "shopping-cart", "Groceries", null, false),
+    RESTAURANTS("Restaurants", "utensils", "Restaurants", null, false),
+    TRANSPORT("Transport", "train-front", "Transport", null, false),
+    SHOPPING("Shopping", "shopping-bag", "Shopping", null, false),
+    ENTERTAINMENT("Entertainment", "clapperboard", "Entertainment", null, false),
+    HEALTH("Health", "heart-pulse", "Health", null, false),
+    TRAVEL("Travel", "plane", "Travel", null, false),
+    BILLS("Bills", "zap", "Bills", null, false),
+
     OTHER("Other", "receipt-text", null, null, false);
 
     private final String label;
