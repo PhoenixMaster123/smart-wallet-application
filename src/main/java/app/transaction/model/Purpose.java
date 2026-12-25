@@ -17,4 +17,9 @@ public record Purpose(String description, TransactionCategory category, String c
     public static Purpose of(String description) {
         return new Purpose(description, null, null, null, null, null);
     }
+
+    /** What somebody typed as a note, or null if there was nothing in it. */
+    public static String noteOf(String typed) {
+        return typed == null || typed.isBlank() ? null : typed.strip();
+    }
 }

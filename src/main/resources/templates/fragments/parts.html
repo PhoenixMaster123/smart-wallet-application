@@ -15,6 +15,12 @@
     <a th:href="@{/pockets}" th:aria-current="${current == 'pockets'} ? 'page'">Pockets</a>
 </nav>
 
+<!--/* Sending money and asking for it. `waiting` counts the requests that wait for this person. */-->
+<nav th:fragment="payment-tabs(current, waiting)" class="segments" aria-label="Payments">
+    <a th:href="@{/transfers}" th:aria-current="${current == 'send'} ? 'page'">Send</a>
+    <a th:href="@{/requests}" th:aria-current="${current == 'requests'} ? 'page'">Requests<th:block th:if="${waiting > 0}"> <span class="count" th:text="${waiting}">2</span></th:block></a>
+</nav>
+
 <!--/* Initials on a colour of their own, under the picture if there is one. A link
        that no longer works then leaves the initials instead of an empty circle. */-->
 <span th:fragment="avatar(name, picture)" class="avatar" aria-hidden="true" th:classappend="|tone-${@format.tone(name)}|"><span th:text="${@format.initials(name)}">VT</span><img alt="" referrerpolicy="no-referrer" th:unless="${#strings.isEmpty(picture)}" th:src="${picture}"></span>

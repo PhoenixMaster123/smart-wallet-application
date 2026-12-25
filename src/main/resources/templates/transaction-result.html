@@ -33,6 +33,7 @@
     </section>
     <div class="button-row">
         <a class="button" th:href="@{/home}">Done</a>
+        <a class="button button-soft" th:href="@{/requests/split(bill=${movement.id})}" th:if="${movement.card != null and !movement.failed}">Split this bill</a>
         <a class="button button-soft" th:href="@{/cards}" th:if="${movement.card}">See your cards</a>
         <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person}"
            th:text="${movement.failed} ? 'Try again' : (${movement.incoming} ? 'Send money' : 'Send again')">Send again</a>
