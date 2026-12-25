@@ -71,6 +71,16 @@ docker run -p 127.0.0.1:8080:8080 \
   -e DB_USERNAME=root -e DB_PASSWORD=... smart-wallet
 ```
 
+### Updating
+
+When a newer version starts, it adds its tables and columns to the database that
+is there. It never changes existing ones. Mind that when you add a constant to an
+enum:
+
+- Enums with `@JdbcTypeCode(SqlTypes.VARCHAR)` are stored as text and accept it.
+- The others, such as `TransactionType` or `SubscriptionType`, are enum columns in
+  MySQL. Existing databases need an `alter table` before they accept it.
+
 ## Profiles
 
 `dev` is active by default. Deploy with `--spring.profiles.active=prod` and
