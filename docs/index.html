@@ -225,11 +225,11 @@
 <div class="grid">
   <div class="card">
     <h3>What works</h3>
-    <p>Sign in, register new accounts, send money with a note, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, search and filter your activity, download it as CSV, change your plan, edit your profile, and read your analytics. In light and dark.</p>
+    <p>Sign in, register new accounts, send money with a note, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, put money aside in pockets, search and filter your activity, download it as CSV, change your plan, edit your profile, and read your analytics. In light and dark.</p>
   </div>
   <div class="card">
     <h3>Seeded state</h3>
-    <p><code>example</code> on the Premium plan, with a wallet in euros, one in dollars, three cards and two months of payments behind them. An admin account, <code>admin</code>, also exists to manage users.</p>
+    <p><code>example</code> on the Premium plan, with a wallet in euros, one in dollars, three cards, two pockets and two months of payments behind them. An admin account, <code>admin</code>, also exists to manage users.</p>
   </div>
   <div class="card">
     <h3>Where state lives</h3>
@@ -251,6 +251,10 @@
   <div class="card">
     <h3>Cards</h3>
     <p>Virtual cards that pay from one wallet, with a name, a colour, a monthly limit or a single use. A frozen card, a reached limit or an empty wallet declines the payment and says why. Payments go to made-up shops, because no card network is connected. The plan decides how many cards there can be: 1, 3 or 10.</p>
+  </div>
+  <div class="card">
+    <h3>Pockets</h3>
+    <p>Money put aside from a wallet, with a target and a date if there is one. The page shows how full a pocket is and what it takes each month to get there. What is in it cannot be spent by accident, does not count as spending and returns to its wallet when the pocket is closed.</p>
   </div>
   <div class="card">
     <h3>Exchange</h3>
@@ -364,6 +368,7 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/home</code></td><td>User</td><td>Balance, latest activity, spending and plan</td></tr>
     <tr><td><span class="method">GET</span> <code>/wallets</code></td><td>User</td><td>Balances and latest activity, add money, open, rename, freeze and choose the main wallet</td></tr>
     <tr><td><span class="method">GET</span> <code>/cards</code></td><td>User</td><td>Create virtual cards, try them out, freeze, limit and delete them</td></tr>
+    <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside, take it back, set a target and close a pocket</td></tr>
     <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send money to another user, with an optional note</td></tr>
     <tr><td><span class="method">GET</span> <code>/exchange</code></td><td>User</td><td>Exchange money between two of your own wallets</td></tr>
     <tr><td><span class="method">GET</span> <code>/transactions</code></td><td>User</td><td>Every movement by day, with search and filters</td></tr>
@@ -381,7 +386,7 @@ java -jar target/smart-wallet-application-*.jar \
 
 <h2>Architecture</h2>
 
-<p>Packages are organised by feature rather than by layer. Each of <code>user</code>, <code>wallet</code>, <code>card</code>, <code>transaction</code> and <code>subscription</code> owns its model, repository and service; <code>exchange</code> knows the rates; <code>web</code> holds the controllers, DTOs and mappers that sit in front of them.</p>
+<p>Packages are organised by feature rather than by layer. Each of <code>user</code>, <code>wallet</code>, <code>card</code>, <code>pocket</code>, <code>transaction</code> and <code>subscription</code> owns its model, repository and service; <code>exchange</code> knows the rates; <code>web</code> holds the controllers, DTOs and mappers that sit in front of them.</p>
 
 <ul>
   <li><strong>Persistence</strong> — Spring Data JPA over MySQL, schema managed by Hibernate.</li>
