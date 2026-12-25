@@ -4,18 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Profile - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.10.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.10.0">
-  <link rel="stylesheet" href="css/base.css?v=2.10.0">
-  <link rel="stylesheet" href="css/components.css?v=2.10.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.10.0">
+  <script src="js/theme.js?v=2.11.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.11.0">
+  <link rel="stylesheet" href="css/base.css?v=2.11.0">
+  <link rel="stylesheet" href="css/components.css?v=2.11.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.11.0">
 </head>
 <body>
 <script type="module">
-  import { updateProfile, allUsers, currentUser } from './js/store.js?v=2.10.0';
-  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.10.0';
-  import { date, label } from './js/format.js?v=2.10.0';
+  import { updateProfile, allUsers, currentUser } from './js/store.js?v=2.11.0';
+  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.11.0';
+  import { date, label } from './js/format.js?v=2.11.0';
 
   page('Profile', 'profile', (user) => html`
     <div class="columns">
@@ -33,7 +34,7 @@
           </div>
           <div class="field">
             <label for="email">E-mail</label>
-            <input class="input" type="email" autocomplete="email" id="email" name="email" value="${user.email}">
+            <input class="input" type="email" autocomplete="email" spellcheck="false" id="email" name="email" value="${user.email}">
             <p class="hint">With an address here, every payment sends you an e-mail.</p>
           </div>
           <div class="field">
@@ -52,7 +53,7 @@
           <div><dt>Joined</dt><dd>${date(user.createdOn)}</dd></div>
           <div>
             <dt>User ID</dt>
-            <dd><button type="button" class="id" data-copy="${user.id}" aria-label="Copy the user ID"><span>${user.id}</span>${icon('copy')}<span role="status"></span></button></dd>
+            <dd><button type="button" class="id" data-copy="${user.id}" aria-label="Copy the user ID"><span>${user.id}</span>${icon('copy')}</button><span class="sr-only" role="status"></span></dd>
           </div>
         </dl>
       </section>
@@ -84,6 +85,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.10.0" defer></script>
+<script src="js/app.js?v=2.11.0" defer></script>
 </body>
 </html>

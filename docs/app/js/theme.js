@@ -2,6 +2,9 @@
 // wrong theme first. Follows the system until a theme is chosen in the menu.
 (() => {
   const system = window.matchMedia('(prefers-color-scheme: dark)');
+  // The bar of a phone's browser. The page names its colour for both themes.
+  const bar = document.querySelector('meta[name="theme-color"]');
+  const light = bar.content;
 
   function stored() {
     try {
@@ -11,10 +14,13 @@
     }
   }
 
-  function apply() {
-    const theme = stored() ?? (system.matches ? 'dark' : 'light');
+  function show(theme) {
     document.documentElement.dataset.theme = theme;
-    return theme;
+    bar.content = theme === 'dark' ? bar.dataset.dark : light;
+  }
+
+  function apply() {
+    show(stored() ?? (system.matches ? 'dark' : 'light'));
   }
 
   apply();
@@ -27,7 +33,6 @@
     } catch {
       // Not remembered, but still applied to this page.
     }
-    document.documentElement.dataset.theme = next;
-    return next;
+    show(next);
   };
 })();
