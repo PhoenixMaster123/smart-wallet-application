@@ -1,0 +1,549 @@
+/* The frame around every signed-in page: navigation beside it on a desktop,
+   under it on a phone, and the bar with the title above it. Also the two
+   signed-out layouts, the landing page and the sign-in pages. */
+
+.app {
+  display: grid;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "side top" "side main" "side foot";
+}
+
+.skip {
+  position: fixed;
+  z-index: 30;
+  top: 12px;
+  left: 12px;
+  padding: 10px 16px;
+  border-radius: var(--pill);
+  background: var(--iris);
+  color: var(--on-iris);
+  translate: 0 -80px;
+}
+
+.skip:focus {
+  translate: 0;
+}
+
+/* ------------------------------------------------------------- navigation */
+
+.side {
+  grid-area: side;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 26px 16px 20px;
+  overflow-y: auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  color: var(--ink);
+  font: 600 .9375rem / 1.2 var(--font-display);
+  letter-spacing: -.02em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  flex: none;
+  width: 24px;
+  height: 27px;
+  color: var(--iris);
+}
+
+.nav {
+  display: grid;
+  gap: 2px;
+}
+
+.nav-end {
+  margin-top: auto;
+}
+
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--round-s);
+  color: var(--ink-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+.nav a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.nav a[aria-current="page"] .icon {
+  color: var(--iris);
+}
+
+.tabs {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+.top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 1160px;
+  padding: 22px 32px 18px 16px;
+}
+
+.top h1 {
+  flex: 1;
+  min-width: 0;
+}
+
+.search {
+  position: relative;
+  width: min(280px, 34vw);
+}
+
+.search .icon {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.search .input {
+  min-height: 44px;
+  padding-left: 42px;
+  border-color: transparent;
+  border-radius: var(--pill);
+}
+
+.count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--pill);
+  background: var(--iris);
+  color: var(--on-iris);
+  font-size: .6875rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu > summary {
+  display: block;
+  border-radius: 50%;
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 268px;
+  max-height: calc(100dvh - 110px);
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: var(--round-m);
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+
+.menu-panel a,
+.menu-panel button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--round-s);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+.menu-panel a:hover,
+.menu-panel button:hover {
+  background: var(--inset);
+}
+
+.menu-panel .icon {
+  color: var(--ink-2);
+}
+
+.menu-panel hr {
+  height: 1px;
+  margin: 8px 12px;
+  border: 0;
+  background: var(--line);
+}
+
+.menu-who {
+  padding: 10px 12px 12px;
+}
+
+.menu-who strong,
+.menu-who span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Shown in the menu only where the sidebar is not there to hold them. */
+.menu-phone {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- content */
+
+.main {
+  grid-area: main;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  width: 100%;
+  max-width: 1160px;
+  min-width: 0;
+  padding: 0 32px 40px 16px;
+}
+
+.main > * {
+  min-width: 0;
+}
+
+.foot {
+  grid-area: foot;
+  padding: 0 32px 28px 16px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+/* Columns that share a row until the narrower one would drop below 300px. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.narrow {
+  width: 100%;
+  max-width: 560px;
+}
+
+@media (max-width: 1060px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ----------------------------------------------------------------- phones */
+
+@media (max-width: 800px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "top" "main" "foot";
+    padding-bottom: calc(var(--tabs-height) + env(safe-area-inset-bottom));
+  }
+
+  .side {
+    display: none;
+  }
+
+  .top {
+    padding: 14px 16px 12px;
+  }
+
+  .top h1 {
+    font-size: 1.25rem;
+  }
+
+  .search {
+    display: none;
+  }
+
+  .main {
+    gap: 16px;
+    padding: 0 16px 28px;
+  }
+
+  .stack,
+  .columns {
+    gap: 16px;
+  }
+
+  .foot {
+    padding: 0 16px 20px;
+  }
+
+  .menu-phone {
+    display: block;
+  }
+
+  .tabs {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: 0 6px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .tabs a {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 4px;
+    height: var(--tabs-height);
+    color: var(--ink-2);
+    font-size: .6875rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .tabs a[aria-current="page"] {
+    color: var(--iris);
+  }
+
+  .tabs .icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* -------------------------------------------------- landing and sign-in */
+
+.front {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--hero);
+  color: var(--hero-ink);
+}
+
+.front .brand,
+.front .brand-mark {
+  color: var(--hero-ink);
+}
+
+.front-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 24px;
+}
+
+.front-top,
+.front-main,
+.front-foot {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-inline: clamp(20px, 5vw, 64px);
+}
+
+.front .brand {
+  padding: 0;
+}
+
+.front-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  gap: 40px;
+  align-items: center;
+  padding-block: 24px 48px;
+}
+
+.front h1 {
+  max-width: 11ch;
+  font-size: clamp(2.375rem, 1.2rem + 4.6vw, 4.75rem);
+  line-height: 1.06;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.front-lead {
+  max-width: 44ch;
+  margin: 22px 0 30px;
+  color: var(--hero-ink-2);
+  font-size: 1.125rem;
+}
+
+.front .button {
+  min-height: 52px;
+  padding: 0 26px;
+  background: #fff;
+  color: var(--hero);
+}
+
+.front .button:hover {
+  background: var(--hero-ink-2);
+}
+
+.front .button-ghost {
+  background: var(--hero-raise);
+  color: var(--hero-ink);
+}
+
+.front .button-ghost:hover {
+  background: var(--hero-raise-hover);
+}
+
+.front-top .button {
+  min-height: 44px;
+  padding: 0 20px;
+}
+
+.front-foot {
+  padding-block: 20px 28px;
+  color: var(--hero-ink-2);
+  font-size: var(--text-s);
+}
+
+/* The mark at full size. Its six pieces rise into place once, on load. */
+.front-mark {
+  justify-self: center;
+  width: min(100%, 420px);
+  overflow: visible;
+}
+
+.front-mark path {
+  fill: #8f86f5;
+  animation: rise .9s cubic-bezier(.2, .9, .25, 1) backwards;
+}
+
+.front-mark path:nth-child(2n + 1) {
+  fill: #34b08b;
+}
+
+.front-mark path:nth-child(3),
+.front-mark path:nth-child(4) {
+  animation-delay: .12s;
+}
+
+.front-mark path:nth-child(5),
+.front-mark path:nth-child(6) {
+  animation-delay: .24s;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 90px;
+  }
+}
+
+.sign {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+
+.sign-side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 32px;
+  padding: 32px clamp(24px, 4vw, 56px);
+  background: var(--hero);
+  color: var(--hero-ink);
+}
+
+.sign-side .brand,
+.sign-side .brand-mark {
+  color: var(--hero-ink);
+}
+
+.sign-side .brand {
+  padding: 0;
+}
+
+.sign-side .front-mark {
+  align-self: center;
+  width: min(70%, 300px);
+}
+
+.sign-main {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 40px 20px;
+}
+
+.sign-box {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.sign-box h1 {
+  font-size: 1.875rem;
+}
+
+@media (max-width: 800px) {
+  .front-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .front-mark {
+    width: min(58vw, 240px);
+  }
+
+  .sign {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .sign-side {
+    padding: 20px;
+  }
+
+  .sign-side .front-mark {
+    display: none;
+  }
+
+  .sign-main {
+    align-content: start;
+  }
+}

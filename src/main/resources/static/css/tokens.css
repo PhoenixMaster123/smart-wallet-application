@@ -1,0 +1,167 @@
+/* Colours, type and spacing for the whole app. Every other stylesheet reads
+   these variables, so a theme is a different set of values and nothing else. */
+
+/* Onest for text and Unbounded for headings and balances. Both cover Cyrillic,
+   which the Bulgarian and Russian users of the app need. The browser only
+   downloads the files whose characters appear on the page. */
+@font-face {
+  font-family: "Onest";
+  src: url("../fonts/onest-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Onest";
+  src: url("../fonts/onest-latin-ext.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Onest";
+  src: url("../fonts/onest-cyrillic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("../fonts/unbounded-latin.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("../fonts/unbounded-latin-ext.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("../fonts/unbounded-cyrillic.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+:root {
+  color-scheme: light;
+
+  --canvas: #f2f1f8;
+  --surface: #ffffff;
+  --inset: #f2f1f8;
+  --track: #e4e2f0;
+  --line: #e3e1ee;
+  --field-line: #8d89a8;
+
+  --ink: #1a1742;
+  --ink-2: #5f5c7d;
+
+  --iris: #5a4fcf;
+  --iris-hover: #4a40b8;
+  --iris-soft: #eceafb;
+  --on-iris: #ffffff;
+
+  --gain: #0b7a5a;
+  --gain-soft: #dff5ec;
+  --loss: #c22f38;
+  --loss-soft: #fde8e9;
+  --warn: #8a5a00;
+  --warn-soft: #fcf0d3;
+
+  /* Money in and money out in the charts. Checked for colour-blind readers
+     against the surface each pair sits on. */
+  --chart-in: #0f9d78;
+  --chart-out: #5a4fcf;
+
+  /* The indigo field behind the balance is the same in both themes. */
+  --hero: #1c1850;
+  --hero-ink: #ffffff;
+  --hero-ink-2: #c3bff0;
+  --hero-raise: rgb(255 255 255 / .13);
+  --hero-raise-hover: rgb(255 255 255 / .22);
+
+  --shade: rgb(26 23 66 / .45);
+  --lift: 0 12px 40px rgb(26 23 66 / .18);
+
+  /* Avatar tints: background and ink. */
+  --tone-1: #e7e4fb;  --tone-1-ink: #463bb0;
+  --tone-2: #d9f2e8;  --tone-2-ink: #0a6a4e;
+  --tone-3: #fbeacb;  --tone-3-ink: #7b4f00;
+  --tone-4: #fbe0e6;  --tone-4-ink: #a62549;
+  --tone-5: #d9ebfb;  --tone-5-ink: #17598f;
+  --tone-6: #e4e6ee;  --tone-6-ink: #454b66;
+
+  --font-text: "Onest", system-ui, sans-serif;
+  --font-display: "Unbounded", "Onest", system-ui, sans-serif;
+
+  --text-s: .8125rem;
+  --text-m: .9375rem;
+  --text-l: 1.0625rem;
+  --title-s: 1.125rem;
+  --title-m: 1.5rem;
+  --title-l: clamp(2rem, 1.35rem + 2.9vw, 3.25rem);
+
+  --round-s: 12px;
+  --round-m: 20px;
+  --round-l: 28px;
+  --pill: 999px;
+
+  --side-width: 236px;
+  --tabs-height: 68px;
+}
+
+/* Dark is chosen from the profile menu, or follows the system until someone
+   has chosen. js/theme.js sets the attribute before the first paint. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #100e24;
+  --surface: #1a1838;
+  --inset: #262349;
+  --track: #2b2854;
+  --line: #2e2b55;
+  --field-line: #7a76a3;
+
+  --ink: #f3f2fb;
+  --ink-2: #aba8cb;
+
+  --iris: #a49cff;
+  --iris-hover: #b9b3ff;
+  --iris-soft: #2d2960;
+  --on-iris: #15132f;
+
+  --gain: #56d3ab;
+  --gain-soft: #14392f;
+  --loss: #ff8a8c;
+  --loss-soft: #452030;
+  --warn: #f0b94f;
+  --warn-soft: #40320f;
+
+  --chart-in: #2fb38c;
+  --chart-out: #8379f2;
+
+  --hero: #241f68;
+
+  --shade: rgb(5 4 16 / .65);
+  --lift: 0 12px 40px rgb(0 0 0 / .5);
+
+  --tone-1: #35306f;  --tone-1-ink: #cfcaff;
+  --tone-2: #174236;  --tone-2-ink: #8fe5c8;
+  --tone-3: #47380f;  --tone-3-ink: #f7cf82;
+  --tone-4: #4d2237;  --tone-4-ink: #ffb3c5;
+  --tone-5: #1b3c59;  --tone-5-ink: #a8d5fa;
+  --tone-6: #34375a;  --tone-6-ink: #ccd0ea;
+}
