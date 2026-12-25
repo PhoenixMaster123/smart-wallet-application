@@ -12,12 +12,15 @@ services:
       context: ../..
       dockerfile: src/docker/Dockerfile
     image: smart-wallet
+    # Only reachable from this machine. The app creates a demo account whose
+    # password is public, so change that before publishing the port wider.
     ports:
-      - "${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     environment:
       DB_URL: jdbc:mysql://db:3306/smart_wallet_app
       DB_USERNAME: wallet
       DB_PASSWORD: ${DB_PASSWORD:-wallet}
+      USERS_DEFAULTUSER_PASSWORD: ${DEMO_USER_PASSWORD:-123123}
     depends_on:
       db:
         condition: service_healthy
