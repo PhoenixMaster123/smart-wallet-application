@@ -1,5 +1,6 @@
 package app.subscription.service;
 
+import app.exception.RejectedException;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionStatus;
@@ -61,6 +62,13 @@ public class SubscriptionService {
         Subscription currentActiveSubscription = currentActiveSubscriptionOpt.get();
 
         BigDecimal subscriptionPrice = subscriptionType.priceFor(upgradeRequest.getPeriod());
+
+        if (subscriptionPrice.signum() > 0 && currentActiveSubscription.getType() == subscriptionType
+                && currentActiveSubscription.getPeriod() == upgradeRequest.getPeriod()) {
+            throw new RejectedException("period", "You already have the %s plan. Nothing was charged."
+                    .formatted(subscriptionType.getDisplayName()));
+        }
+
         String chargeDescription = "Upgrade request for %s %s".formatted(upgradeRequest.getPeriod(), subscriptionType);
 
         Transaction chargeResultTransaction = walletService.withdrawal(user, upgradeRequest.getWalletId(),

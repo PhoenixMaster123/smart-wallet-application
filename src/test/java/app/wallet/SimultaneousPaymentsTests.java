@@ -1,0 +1,208 @@
+package app.wallet;
+
+import app.subscription.model.SubscriptionPeriod;
+import app.subscription.model.SubscriptionType;
+import app.subscription.service.SubscriptionService;
+import app.transaction.model.Transaction;
+import app.transaction.model.TransactionStatus;
+import app.user.model.Country;
+import app.user.model.User;
+import app.user.service.UserService;
+import app.wallet.model.Wallet;
+import app.wallet.repository.WalletRepository;
+import app.wallet.service.WalletService;
+import app.web.dto.RegisterRequest;
+import app.web.dto.TransferRequest;
+import app.web.dto.UpgradeRequest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Payments that arrive at the same moment. Not transactional like the other
+ * tests, because every payment here has to commit on its own.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@Timeout(60)
+public class SimultaneousPaymentsTests {
+
+    @Autowired
+    private UserService userService;
+
+    @Autowired
+    private WalletService walletService;
+
+    @Autowired
+    private SubscriptionService subscriptionService;
+
+    @Autowired
+    private WalletRepository walletRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private final List<User> users = new ArrayList<>();
+
+    private User dora;
+
+    private User emil;
+
+    @BeforeEach
+    void setUp() {
+        dora = register("dora2026");
+        emil = register("emil2026");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        for (User user : users) {
+            for (String table : List.of("transaction", "subscription", "wallet")) {
+                jdbcTemplate.update("delete from " + table
+                        + " where owner_id in (select id from users where username = ?)", user.getUsername());
+            }
+            jdbcTemplate.update("delete from users where username = ?", user.getUsername());
+        }
+        users.clear();
+    }
+
+    private User register(String username) {
+        User user = userService.register(RegisterRequest.builder()
+                .username(username).password("123123").country(Country.BULGARIA).build());
+        users.add(user);
+        return user;
+    }
+
+    private static UUID walletOf(User user) {
+        return user.getWallets().get(0).getId();
+    }
+
+    private BigDecimal balanceOf(User user) {
+        return walletRepository.findByOwnerUsername(user.getUsername()).stream()
+                .map(Wallet::getBalance)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Null where the request was turned down. */
+    private static <T> Callable<T> orNull(Callable<T> request) {
+        return () -> {
+            try {
+                return request.call();
+            } catch (RuntimeException e) {
+                return null;
+            }
+        };
+    }
+
+    private Callable<Transaction> payment(User from, User to, String amount) {
+        return () -> walletService.transfer(from, TransferRequest.builder()
+                .walletId(walletOf(from)).recipientUsername(to.getUsername()).amount(new BigDecimal(amount)).build());
+    }
+
+    /** Starts all of them at once and waits for their results. */
+    private <T> List<T> atOnce(List<Callable<T>> requests) throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(requests.size());
+        try {
+            List<Future<T>> running = new ArrayList<>();
+            for (Callable<T> request : requests) {
+                running.add(threads.submit(() -> {
+                    start.await();
+                    return request.call();
+                }));
+            }
+            start.countDown();
+
+            List<T> results = new ArrayList<>();
+            for (Future<T> result : running) {
+                results.add(result.get());
+            }
+            return results;
+        } finally {
+            threads.shutdown();
+            assertThat(threads.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("Eight payments of 5.00 from a balance of 20.00: four succeed, and no money appears or disappears")
+    void whenPaymentsFromOneWalletArriveTogether_thenTheMoneyIsSpentOnce() throws Exception {
+        List<Callable<Transaction>> payments = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            payments.add(payment(dora, emil, "5.00"));
+        }
+
+        List<Transaction> results = atOnce(payments);
+
+        assertThat(results).filteredOn(result -> result.getStatus() == TransactionStatus.SUCCEEDED).hasSize(4);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("0.00");
+        assertThat(balanceOf(emil)).isEqualByComparingTo("40.00");
+    }
+
+    @Test
+    @DisplayName("Two people paying each other at the same moment do not block each other")
+    void whenPaymentsCross_thenBothGoThrough() throws Exception {
+        List<Callable<Transaction>> payments = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            payments.add(payment(dora, emil, "1.00"));
+            payments.add(payment(emil, dora, "2.00"));
+        }
+
+        List<Transaction> results = atOnce(payments);
+
+        assertThat(results).allMatch(result -> result.getStatus() == TransactionStatus.SUCCEEDED);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("25.00");
+        assertThat(balanceOf(emil)).isEqualByComparingTo("15.00");
+    }
+
+    @Test
+    @DisplayName("Switching to a plan four times at once charges for it once")
+    void whenPlanSwitchesArriveTogether_thenOnlyOneIsActive() throws Exception {
+        walletService.topUp(dora, walletOf(dora), new BigDecimal("100.00"));
+
+        List<Transaction> results = atOnce(Collections.nCopies(4, orNull(() -> switchToPremium(dora))));
+
+        assertThat(results).filteredOn(Objects::nonNull).isNotEmpty();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from subscription where status = 'ACTIVE'"
+                + " and owner_id in (select id from users where username = 'dora2026')", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Four requests for the last wallet of the plan open one")
+    void whenWalletsAreOpenedTogether_thenThePlanIsNotExceeded() throws Exception {
+        switchToPremium(dora);
+        User onPremium = userService.getById(dora.getId());
+
+        List<Wallet> opened = atOnce(Collections.nCopies(4, orNull(() -> walletService.open(onPremium, "Holiday"))));
+
+        assertThat(opened).filteredOn(Objects::nonNull).hasSize(1);
+        assertThat(walletRepository.findByOwnerUsername("dora2026")).hasSize(2);
+    }
+
+    private Transaction switchToPremium(User user) {
+        UpgradeRequest request = UpgradeRequest.builder()
+                .period(SubscriptionPeriod.MONTHLY).walletId(walletOf(user)).build();
+        return subscriptionService.upgrade(user, request, SubscriptionType.PREMIUM);
+    }
+}

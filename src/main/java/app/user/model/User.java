@@ -1,6 +1,7 @@
 package app.user.model;
 
 import app.subscription.model.Subscription;
+import app.subscription.model.SubscriptionType;
 import app.wallet.model.Wallet;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -73,7 +74,11 @@ public class User {
 
     @Builder.Default
     @OneToMany(fetch = FetchType.EAGER, mappedBy = "owner")
-    @OrderBy("createdOn ASC")
+    @OrderBy("main DESC, createdOn ASC")
     private List<Wallet> wallets = new ArrayList<>();
 
+    /** The plan the user is on: the newest subscription comes first. */
+    public SubscriptionType getPlan() {
+        return subscriptions.isEmpty() ? SubscriptionType.DEFAULT : subscriptions.get(0).getType();
+    }
 }
