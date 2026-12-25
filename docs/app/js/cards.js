@@ -2,7 +2,7 @@
 
 import {
   charge, decline, nowIso, persist, planOf, rows, transactionsOf, uuid, walletsOf,
-} from './store.js?v=2.8.0';
+} from './store.js?v=2.9.0';
 
 const FROZEN_CARD_FAILURE_REASON = 'Card is frozen';
 const USED_CARD_FAILURE_REASON = 'Card was already used';

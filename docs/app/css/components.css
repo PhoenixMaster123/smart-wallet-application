@@ -447,6 +447,71 @@ a.row:hover {
   }
 }
 
+/* The row that a link leads to, with what is around it still in view */
+.row:target {
+  scroll-margin-top: 30vh;
+  background: var(--iris-soft);
+}
+
+.row:target .button-soft:not(:hover) {
+  background: var(--surface);
+}
+
+/* A row that leads somewhere and has a button: the link covers all of it but the button. */
+.row-news {
+  position: relative;
+}
+
+.row-news:hover {
+  background: var(--inset);
+}
+
+.row-news .row-text a {
+  color: inherit;
+  font-size: inherit;
+  text-decoration: none;
+}
+
+.row-news .row-text a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  content: "";
+}
+
+.row-news a:focus-visible {
+  outline: none;
+}
+
+.row-news a:focus-visible::after {
+  outline: 3px solid var(--iris);
+  outline-offset: 2px;
+}
+
+.row-news .icon-button {
+  z-index: 1;
+  background: none;
+}
+
+.row-news .icon-button:hover {
+  background: var(--iris-soft);
+}
+
+.row-unread .row-text a {
+  font-weight: 600;
+}
+
+.row-unread .row-text a::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--iris);
+  content: "";
+  vertical-align: .1em;
+}
+
 /* The same as a sentence of its own on the home page */
 .ask {
   display: flex;

@@ -5,8 +5,8 @@
 
 import {
   decline, nowIso, persist, rows, transactionById, transfer, uuid, walletsOf,
-} from './store.js?v=2.8.0';
-import { dayOf, nextAfter } from './dates.js?v=2.8.0';
+} from './store.js?v=2.9.0';
+import { dayOf, nextAfter } from './dates.js?v=2.9.0';
 
 const DONE_SHOWN = 10;
 
@@ -121,12 +121,15 @@ function pay({ ownerId, walletId, recipientId, amount, note }) {
   const { transaction, error } = owner.active
     ? transfer(owner, walletId, recipient, amount, note) : { error: 'The account was deactivated' };
 
-  return transaction ?? decline(owner, walletId, amount, {
+  const payment = transaction ?? decline(owner, walletId, amount, {
     description: `Transfer ${owner.username} <> ${recipient} (${amount.toFixed(2)} ${walletById(walletId).currency})`,
     category: 'TRANSFER',
     counterparty: recipient,
     note,
   }, error);
+  // So that its owner is told that it was made
+  payment.scheduled = true;
+  return payment;
 }
 
 /** Makes every transfer whose date has come, one for each date. */

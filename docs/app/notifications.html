@@ -5,29 +5,88 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Notifications - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.8.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.8.0">
-  <link rel="stylesheet" href="css/base.css?v=2.8.0">
-  <link rel="stylesheet" href="css/components.css?v=2.8.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.8.0">
+  <script src="js/theme.js?v=2.9.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.9.0">
+  <link rel="stylesheet" href="css/base.css?v=2.9.0">
+  <link rel="stylesheet" href="css/components.css?v=2.9.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.9.0">
 </head>
 <body>
 <script type="module">
-  import { page, html } from './js/ui.js?v=2.8.0';
+  import { byDay } from './js/activity.js?v=2.9.0';
+  import { day, time } from './js/format.js?v=2.9.0';
+  import { latestNotifications, markAllAsRead, markAsRead } from './js/notifications.js?v=2.9.0';
+  import { currentUser, refresh } from './js/store.js?v=2.9.0';
+  import { empty, html, icon, page } from './js/ui.js?v=2.9.0';
 
-  page('Notifications', 'notifications', ({ email }) => html`
-    <section class="panel narrow">
+  function row({ id, title, detail, warning, unread, createdOn, icon: symbol }) {
+    return html`
+      <div class="row row-news${unread && ' row-unread'}">
+        <span class="avatar${warning && ' tone-4'}" aria-hidden="true">${icon(symbol)}</span>
+        <span class="row-text">
+          <a href="notifications.html?id=${encodeURIComponent(id)}">${unread && html`<span class="sr-only">Unread: </span>`}${title}</a>
+          <span>${time(createdOn)}${detail && `, ${detail}`}</span>
+        </span>
+        ${unread && html`<button class="icon-button" type="button" data-read="${id}" aria-label="Mark as read: ${title}" title="Mark as read">${icon('check')}</button>`}
+      </div>`;
+  }
+
+  function list(user) {
+    const notifications = latestNotifications(user);
+    const unread = notifications.filter((notification) => notification.unread).length;
+
+    if (notifications.length === 0) {
+      return empty('bell', 'Nothing here yet', 'Money you receive, requests, declined card payments and budgets that run out show up here.');
+    }
+    return html`
       <div class="panel-head">
-        <h2>E-mail</h2>
-        ${email ? html`<span class="badge badge-gain">On</span>` : html`<span class="badge">Off</span>`}
+        <p class="muted">${unread === 0 ? 'Everything is read' : `${unread} unread`}</p>
+        ${unread > 0 && html`<button class="button button-soft button-small" type="button" data-read-all>Mark all as read</button>`}
       </div>
-      ${email
-        ? html`<p>You get an e-mail for every payment, sent to <strong>${email}</strong>.</p>`
-        : html`<p>Add an e-mail address to your profile to get a message for every payment.</p>`}
-      <p class="muted after">This demo has no server, so nothing is really sent.</p>
-      <p class="after"><a class="button button-soft" href="profile.html">${email ? 'Change address' : 'Add an address'}</a></p>
-    </section>`);
+      ${byDay(notifications).map((group) => html`
+        <section>
+          <h2 class="day">${day(group[0].createdOn)}</h2>
+          <div class="rows">${group.map(row)}</div>
+        </section>`)}`;
+  }
+
+  function draw() {
+    page('Notifications', 'notifications', (user) => html`
+      <div class="columns">
+        <section class="panel" aria-label="What happened">${list(user)}</section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>E-mail</h2>
+            ${user.email ? html`<span class="badge badge-gain">On</span>` : html`<span class="badge">Off</span>`}
+          </div>
+          ${user.email
+            ? html`<p>You get an e-mail for every payment you make, sent to <strong>${user.email}</strong>.</p>`
+            : html`<p>Add an e-mail address to your profile to get a message for every payment you make.</p>`}
+          <p class="muted after">This demo has no server, so nothing is really sent.</p>
+          <p class="after"><a class="button button-soft" href="profile.html">${user.email ? 'Change address' : 'Add an address'}</a></p>
+        </section>
+      </div>`);
+
+    document.querySelectorAll('[data-read]').forEach((button) => button.addEventListener('click', () => {
+      markAsRead(currentUser(), button.dataset.read);
+      refresh();
+    }));
+    document.querySelector('[data-read-all]')?.addEventListener('click', () => {
+      markAllAsRead(currentUser());
+      refresh();
+    });
+  }
+
+  // The address of one notification: it has been read by then, and the page is the one it is about.
+  const opened = new URLSearchParams(window.location.search).get('id');
+  const link = opened && currentUser() && markAsRead(currentUser(), opened);
+  if (link) {
+    window.location.replace(link);
+  } else {
+    draw();
+  }
 </script>
-<script src="js/app.js?v=2.8.0" defer></script>
+<script src="js/app.js?v=2.9.0" defer></script>
 </body>
 </html>
