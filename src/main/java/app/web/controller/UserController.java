@@ -1,15 +1,19 @@
 package app.web.controller;
 
+import app.exception.RejectedException;
 import app.user.model.User;
 import app.user.service.UserService;
 import app.web.dto.EditProfileRequest;
 import app.web.mapper.DtoMapper;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -28,6 +32,12 @@ public class UserController {
     @Autowired
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    /** A field left empty is a value left out, not a name that is too short. */
+    @InitBinder("editProfileRequest")
+    public void leaveOutEmptyFields(WebDataBinder binder) {
+        binder.registerCustomEditor(String.class, new StringTrimmerEditor(true));
     }
 
     @GetMapping("/{id}/profile")
@@ -63,18 +73,22 @@ public class UserController {
     public ModelAndView updateProfile(@Valid EditProfileRequest editProfileRequest,
                                       BindingResult bindingResult, @PathVariable UUID id) {
 
-        if (bindingResult.hasErrors()) {
-            User user = userService.getById(id);
-            ModelAndView modelAndView = new ModelAndView();
-            modelAndView.setViewName("profile-menu");
-            modelAndView.addObject("user", user);
+        if (!bindingResult.hasErrors()) {
+            try {
+                userService.updateProfile(editProfileRequest, id);
 
-            return modelAndView;
+                return new ModelAndView("redirect:/home");
+            } catch (RejectedException e) {
+                bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+            }
         }
 
-        userService.updateProfile(editProfileRequest, id);
+        User user = userService.getById(id);
+        ModelAndView modelAndView = new ModelAndView();
+        modelAndView.setViewName("profile-menu");
+        modelAndView.addObject("user", user);
 
-        return new ModelAndView("redirect:/home");
+        return modelAndView;
     }
 
     @PatchMapping("/{userId}/status")

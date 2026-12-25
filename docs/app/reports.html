@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Reports - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.0.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
+</head>
+<body>
+<script type="module">
+  import { allUsers } from './js/store.js?v=2.0.0';
+  import { page, html } from './js/ui.js?v=2.0.0';
+
+  page('Reports', 'reports', () => {
+    const users = allUsers();
+    return html`
+      <section class="panel">
+        <div class="panel-head"><h2>Users</h2><a href="users.html">Manage</a></div>
+        <dl class="figures">
+          <div class="figure figure-main"><dt>Registered</dt><dd class="num">${users.length}</dd></div>
+          <div class="figure"><dt>Active</dt><dd class="num">${users.filter((user) => user.active).length}</dd></div>
+          <div class="figure"><dt>Admins</dt><dd class="num">${users.filter((user) => user.role === 'ADMIN').length}</dd></div>
+        </dl>
+      </section>`;
+  }, { adminOnly: true });
+</script>
+<script src="js/app.js?v=2.0.0" defer></script>
+</body>
+</html>

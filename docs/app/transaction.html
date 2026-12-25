@@ -2,115 +2,58 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="css/common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/nav-side-bar.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home-common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/transaction-result.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/upgrade-result-menu.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/demo.css?v=1.0.5">
-  <title>Transaction &middot; Smart Wallet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Transaction - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.0.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
 </head>
 <body>
-<main>
-  <div class="nav-bar"></div>
-  <div class="home-section">
-    <div class="single-section-box payment-result-container">
-
-      <div class="payment-box success" id="box-success" hidden>
-        <div class="payment-header">
-          <div class="icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M20 6L9 17L4 12" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-          </div>
-          <h2>Successful transaction</h2>
-          <p>We've successfully processed your payment! Thank you for the contribution!</p>
-        </div>
-        <div class="payment-details">
-          <div class="details">
-            <span class="item">Product:</span>
-            <span class="value" id="success-description"></span>
-          </div>
-          <div class="details">
-            <span class="item">Amount:</span>
-            <span class="value" id="success-amount"></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="payment-box failure" id="box-failure" hidden>
-        <div class="payment-header">
-          <div class="icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M18 6L6 18M6 6L18 18" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-          </div>
-          <h2>Transaction failed</h2>
-          <p>Unfortunately, your payment could not be processed. Please try again or contact support if the
-            issue persists.</p>
-        </div>
-        <div class="payment-details">
-          <div class="details">
-            <span class="item">Product:</span>
-            <span class="value" id="failure-description"></span>
-          </div>
-          <div class="details">
-            <span class="item">Reason:</span>
-            <span class="value" id="failure-reason"></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="details-section">
-        <div class="details-section-container">
-          <strong>Transaction id: </strong>
-          <p id="tx-id"></p>
-        </div>
-      </div>
-
-      <a href="home.html" class="profile-actions-button">
-        <p>Go back</p>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M4 7H14C17.3137 7 20 9.68629 20 13C20 16.3137 17.3137 19 14 19H4M4 7L8 3M4 7L8 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-        </svg>
-      </a>
-    </div>
-  </div>
-</main>
-<div class="footer"></div>
-
 <script type="module">
-  import { requireUser, transactionById } from './js/store.js?v=1.0.5';
-  import { initPage, money } from './js/ui.js?v=1.0.5';
+  import { transactionById } from './js/store.js?v=2.0.0';
+  import { page, html, icon, avatar, iconAvatar, movementOf, empty } from './js/ui.js?v=2.0.0';
+  import { money, dateTime } from './js/format.js?v=2.0.0';
 
-  initPage('transactions');
-  const user = requireUser();
-  if (user) {
-    const id = new URLSearchParams(window.location.search).get('id');
-    const tx = transactionById(id);
+  page('Transaction', 'transactions', (user) => {
+    const transaction = transactionById(new URLSearchParams(window.location.search).get('id'));
 
-    if (!tx || tx.ownerId !== user.id) {
-      window.location.href = 'transactions.html';
-    } else {
-      const set = (elementId, value) => { document.getElementById(elementId).textContent = value; };
-      set('tx-id', tx.id);
-
-      if (tx.status === 'SUCCEEDED') {
-        document.getElementById('box-success').hidden = false;
-        set('success-description', tx.description);
-        set('success-amount', `${money(tx.amount)} EUR`);
-      } else {
-        document.getElementById('box-failure').hidden = false;
-        set('failure-description', tx.description);
-        set('failure-reason', tx.failureReason);
-      }
+    // Somebody else's transaction is as good as none, as in the application.
+    if (!transaction || transaction.ownerId !== user.id) {
+      return html`<section class="panel">${empty('receipt-text', 'There is nothing here', 'The address may be mistyped, or what it pointed to is gone.',
+        html`<a class="button" href="transactions.html">See your activity</a>`)}</section>`;
     }
-  }
+
+    const row = movementOf(transaction, user.username);
+    return html`
+      <section class="panel narrow">
+        <div class="outcome">
+          ${row.person ? avatar(row.title) : iconAvatar(row.icon)}
+          <h2>${row.person ? `${row.failed ? 'Transfer' : row.action} ${row.incoming ? 'from' : 'to'} ${row.title}` : row.title}</h2>
+          <p class="outcome-amount num${row.failed && ' muted'}">${row.incoming ? '+' : '-'}${money(row.amount, row.currency)}</p>
+          ${row.failed
+            ? html`<span class="badge badge-loss">${icon('circle-x')}Failed</span>`
+            : html`<span class="badge badge-gain">${icon('circle-check')}Completed</span>`}
+        </div>
+        <dl class="facts">
+          ${row.failed && html`<div><dt>Reason</dt><dd>${row.failureReason}</dd></div>`}
+          <div><dt>Date</dt><dd>${dateTime(row.createdOn)}</dd></div>
+          <div><dt>Balance after</dt><dd class="num">${money(row.balanceLeft, row.currency)}</dd></div>
+          <div><dt>Description</dt><dd>${row.description}</dd></div>
+          <div>
+            <dt>Transaction ID</dt>
+            <dd><button type="button" class="id" data-copy="${row.id}" aria-label="Copy the transaction ID"><span>${row.id}</span>${icon('copy')}<span role="status"></span></button></dd>
+          </div>
+        </dl>
+      </section>
+      <div class="button-row">
+        <a class="button" href="home.html">Done</a>
+        ${row.person && html`<a class="button button-soft" href="transfers.html">${row.failed ? 'Try again' : 'Send money'}</a>`}
+      </div>`;
+  });
 </script>
+<script src="js/app.js?v=2.0.0" defer></script>
 </body>
 </html>

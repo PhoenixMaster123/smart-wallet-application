@@ -1,5 +1,6 @@
 package app.user.service;
 
+import app.exception.RejectedException;
 import app.notification.service.NotificationService;
 import app.security.UserData;
 import app.subscription.model.Subscription;
@@ -75,7 +76,7 @@ public class UserService implements UserDetailsService {
         Optional<User> userOpt = userRepository.findByUsername(registerRequest.getUsername());
 
         if (userOpt.isPresent()) {
-            throw new RuntimeException("Username already exists");
+            throw new RejectedException("username", "This username is already taken. Choose another one.");
         }
 
         User user = User.builder()
@@ -124,6 +125,11 @@ public class UserService implements UserDetailsService {
     public void updateProfile(EditProfileRequest editProfileRequest, UUID id) {
 
         User user = getById(id);
+
+        if (editProfileRequest.getEmail() != null
+                && userRepository.existsByEmailAndIdNot(editProfileRequest.getEmail(), id)) {
+            throw new RejectedException("email", "This e-mail address is already used by another account.");
+        }
 
         if (editProfileRequest.getEmail() != null && !editProfileRequest.getEmail().isBlank()) {
             notificationService.upsertPreference(user.getId(), true, editProfileRequest.getEmail());

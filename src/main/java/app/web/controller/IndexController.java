@@ -1,11 +1,15 @@
 package app.web.controller;
 
+import app.analytics.service.AnalyticsService;
+import app.exception.RejectedException;
 import app.security.UserData;
+import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.user.service.UserService;
 import app.wallet.model.Wallet;
 import app.web.dto.LoginRequest;
 import app.web.dto.RegisterRequest;
+import app.web.mapper.DtoMapper;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,14 +21,27 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
+
 @Controller
 public class IndexController {
 
+    private static final int SUMMARY_DAYS = 30;
+
+    private static final int LATEST_TRANSACTIONS = 6;
+
     private final UserService userService;
 
+    private final TransactionService transactionService;
+
+    private final AnalyticsService analyticsService;
+
     @Autowired
-    public IndexController(UserService userService) {
+    public IndexController(UserService userService, TransactionService transactionService,
+                           AnalyticsService analyticsService) {
         this.userService = userService;
+        this.transactionService = transactionService;
+        this.analyticsService = analyticsService;
     }
 
     @GetMapping("/")
@@ -41,7 +58,7 @@ public class IndexController {
         modelAndView.addObject("loginRequest", new LoginRequest());
         modelAndView.addObject("loginAttemptMessage", message);
         if (errorMessage != null) {
-            modelAndView.addObject("errorMessage", "Invalid username or password");
+            modelAndView.addObject("errorMessage", "Wrong username or password. Check both and try again.");
         }
 
         return modelAndView;
@@ -79,8 +96,15 @@ public class IndexController {
             return new ModelAndView("register");
         }
 
-        userService.register(registerRequest);
-        redirectAttributes.addFlashAttribute("successfulRegistration", "You have registered successfully");
+        try {
+            userService.register(registerRequest);
+        } catch (RejectedException e) {
+            bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+
+            return new ModelAndView("register");
+        }
+
+        redirectAttributes.addFlashAttribute("successfulRegistration", "Your account is ready. Log in to start.");
 
         return new ModelAndView("redirect:/login");
     }
@@ -99,6 +123,15 @@ public class IndexController {
                 .orElseThrow(() -> new IllegalStateException("User %s has no main wallet".formatted(user.getId())));
 
         modelAndView.addObject("primaryWallet", primaryWallet);
+        modelAndView.addObject("balance", user.getWallets().stream()
+                .map(Wallet::getBalance)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        modelAndView.addObject("summary",
+                analyticsService.summarise(user.getId(), user.getUsername(), SUMMARY_DAYS));
+        modelAndView.addObject("latest",
+                transactionService.getLatestByUserId(user.getId(), LATEST_TRANSACTIONS).stream()
+                        .map(transaction -> DtoMapper.toMovement(transaction, user.getUsername()))
+                        .toList());
 
         return modelAndView;
     }

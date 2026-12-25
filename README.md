@@ -8,12 +8,11 @@ tiers that are charged against a wallet balance.
 &middot;
 [Documentation](https://phoenixmaster123.github.io/smart-wallet-application/)
 
-The demo is the application's own templates and stylesheets running against a
-seeded registry in the browser, so transfers, top-ups and subscription upgrades
-all work with no backend behind them. It opens on a couple of months of seeded
-movements, which is what the analytics page reads. State lives in
-`sessionStorage`, and reloading the page starts the demo over on the login
-screen.
+The demo is the application's own pages and stylesheets running against sample
+data in the browser, so transfers, top-ups and plan changes all work with no
+backend behind them. It opens on a couple of months of payments, which is what
+the analytics page reads. State lives in `sessionStorage`, and reloading the
+page starts the demo over on the login screen.
 
 ## Requirements
 
@@ -88,6 +87,27 @@ Both run in CI on every push and pull request against `master`, followed by a
 smoke test that boots the packaged jar. A second job builds the Docker image and
 starts it with MySQL. Checkstyle rules live in
 `config/checkstyle/checkstyle.xml`.
+
+## Design
+
+The look is defined in four stylesheets in `src/main/resources/static/css`:
+`tokens.css` (colours, type and spacing for the light and the dark theme),
+`base.css` (elements and controls), `components.css` (the pieces of a page) and
+`shell.css` (navigation and frame). A page brings only its content:
+
+```html
+<html th:replace="~{fragments/layout :: page('Wallets', 'wallets', ~{::main})}">
+```
+
+`fragments/parts.html` holds the pieces that appear on several pages, and
+`@format` (`app.web.view.ViewFormat`) writes amounts, names and dates.
+
+The demo in `docs/app` uses copies of the stylesheets, scripts, fonts and icons.
+A test fails when a copy is out of date and says which file to copy.
+
+Fonts: [Onest](https://github.com/googlefonts/onest) and
+[Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font
+License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
 
 ## Layout
 

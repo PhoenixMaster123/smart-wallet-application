@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!--/*
+    The frame of every signed-in page. A page brings its title, the navigation
+    entry it belongs to and its <main>:
+
+    <html th:replace="~{fragments/layout :: page('Wallets', 'wallets', ~{::main})}">
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:fragment="page(title, active, content)">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body class="app">
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="side">
+    <a class="brand" th:href="@{/home}">
+        <svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>
+        Smart Wallet
+    </a>
+    <nav class="nav" aria-label="Main">
+        <a th:replace="~{fragments/parts :: link('/home', 'house', 'Home', ${active == 'home'})}"></a>
+        <a th:replace="~{fragments/parts :: link('/wallets', 'wallet', 'Wallets', ${active == 'wallets'})}"></a>
+        <a th:replace="~{fragments/parts :: link('/transfers', 'send', 'Send money', ${active == 'transfers'})}"></a>
+        <a th:replace="~{fragments/parts :: link('/transactions', 'history', 'Activity', ${active == 'transactions'})}"></a>
+        <a th:replace="~{fragments/parts :: link('/analytics', 'chart-no-axes-column', 'Analytics', ${active == 'analytics'})}"></a>
+    </nav>
+    <nav class="nav nav-end" aria-label="Administration" sec:authorize="hasRole('ADMIN')">
+        <a th:replace="~{fragments/parts :: link('/users', 'users', 'Users', ${active == 'users'})}"></a>
+        <a th:replace="~{fragments/parts :: link('/reports', 'gauge', 'Reports', ${active == 'reports'})}"></a>
+    </nav>
+</div>
+
+<header class="top">
+    <h1 th:text="${title}">Home</h1>
+    <a class="icon-button" th:href="@{/notifications}" aria-label="Notifications"
+       th:aria-current="${active == 'notifications'} ? 'page'">
+        <svg th:replace="~{fragments/parts :: icon('bell')}"></svg>
+    </a>
+    <details class="menu">
+        <summary aria-label="Your account"><span th:replace="~{fragments/parts :: avatar(${me.displayName}, ${me.picture})}"></span></summary>
+        <div class="menu-panel">
+            <p class="menu-who">
+                <strong th:text="${me.displayName}">Viktor Todorov</strong>
+                <span class="muted small" th:text="|${me.username}, ${me.plan} plan|">Vik1234, Standard plan</span>
+            </p>
+            <hr>
+            <a th:href="@{/users/{id}/profile(id=${me.id})}"><svg th:replace="~{fragments/parts :: icon('user')}"></svg>Profile</a>
+            <a th:href="@{/subscriptions}"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg>Plans</a>
+            <button type="button" data-theme-toggle><svg th:replace="~{fragments/parts :: icon('moon')}"></svg><span>Use dark theme</span></button>
+            <div class="menu-phone" sec:authorize="hasRole('ADMIN')">
+                <hr>
+                <a th:href="@{/users}"><svg th:replace="~{fragments/parts :: icon('users')}"></svg>Users</a>
+                <a th:href="@{/reports}"><svg th:replace="~{fragments/parts :: icon('gauge')}"></svg>Reports</a>
+            </div>
+            <hr>
+            <a th:href="@{/logout}"><svg th:replace="~{fragments/parts :: icon('log-out')}"></svg>Log out</a>
+        </div>
+    </details>
+</header>
+
+<main th:replace="${content}"></main>
+
+<footer class="foot">© 2026 Smart Wallet</footer>
+
+<nav class="tabs" aria-label="Main">
+    <a th:replace="~{fragments/parts :: link('/home', 'house', 'Home', ${active == 'home'})}"></a>
+    <a th:replace="~{fragments/parts :: link('/wallets', 'wallet', 'Wallets', ${active == 'wallets'})}"></a>
+    <a th:replace="~{fragments/parts :: link('/transactions', 'history', 'Activity', ${active == 'transactions'})}"></a>
+    <a th:replace="~{fragments/parts :: link('/analytics', 'chart-no-axes-column', 'Analytics', ${active == 'analytics'})}"></a>
+</nav>
+</body>
+</html>

@@ -1,51 +1,39 @@
 <!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head>
-  <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <link rel="preconnect" href="https://fonts.gstatic.com">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="/css/common.css">
-  <link rel="stylesheet" type="text/css" href="/css/form.css">
-  <title>Register</title>
-</head>
-<body>
-
-<main>
-  <section class="section full-height">
-
-    <div class="container">
-      <a href="/" class="logo-big">
-        <img src="/images/smart-wallet-text-only.png" alt="Logo Image">
-      </a>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Create an account')}"></head>
+<body class="sign">
+<div class="sign-side">
+    <a class="brand" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+    <svg th:replace="~{fragments/parts :: mark}"></svg>
+</div>
+<main class="sign-main">
+    <div class="sign-box">
+        <h1>Create an account</h1>
+        <form class="form" th:action="@{/register}" method="post" th:object="${registerRequest}" novalidate>
+            <div class="field">
+                <label for="username">Username</label>
+                <input class="input" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus th:field="*{username}"
+                       th:aria-invalid="${#fields.hasErrors('username')} ? 'true'" aria-describedby="username-hint username-error">
+                <p class="hint" id="username-hint">6 to 20 characters. Others use it to send you money.</p>
+                <p class="error" id="username-error" th:if="${#fields.hasErrors('username')}" th:text="${#fields.errors('username')[0]}">Choose another username</p>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input class="input" type="password" autocomplete="new-password" maxlength="6" th:field="*{password}"
+                       th:aria-invalid="${#fields.hasErrors('password')} ? 'true'" aria-describedby="password-hint password-error">
+                <p class="hint" id="password-hint">Exactly 6 characters.</p>
+                <p class="error" id="password-error" th:if="${#fields.hasErrors('password')}" th:text="${#fields.errors('password')[0]}">Use exactly 6 characters</p>
+            </div>
+            <div class="field">
+                <label for="country">Country</label>
+                <select class="input" autocomplete="country-name" th:field="*{country}">
+                    <option th:each="country : ${T(app.user.model.Country).values()}" th:value="${country}" th:text="${@format.label(country)}">Bulgaria</option>
+                </select>
+            </div>
+            <button class="button button-wide" type="submit">Create account</button>
+        </form>
+        <p class="muted">Already have an account? <a th:href="@{/login}">Log in</a></p>
     </div>
-
-    <form class="form" th:action="@{/register}" method="POST" th:object="${registerRequest}">
-
-      <h3>Register Here</h3>
-
-      <label for="username">Username</label>
-      <input type="text" placeholder="Username" id="username" th:field="*{username}">
-      <p class="alert-warning" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">Error Message</p>
-
-      <label for="password">Password</label>
-      <input type="password" placeholder="Password" id="password" th:field="*{password}">
-      <p class="alert-warning" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Error Message</p>
-
-      <label for="country">Country</label>
-      <select id="country" th:field="*{country}">
-        <option th:each="country : ${T(app.user.model.Country).values()}" th:value="${country}" th:text="${country}">BULGARIA</option>
-      </select>
-
-      <button>Register</button>
-      <p class="form-already">Already have an account? <a href="/login">Login</a>!</p>
-    </form>
-
-  </section>
 </main>
-<th:block th:insert="~{fragments/footer :: footer}"></th:block>
 </body>
 </html>

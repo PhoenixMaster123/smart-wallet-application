@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* The pieces that appear on more than one page. */-->
+
+<svg th:fragment="icon(name)" class="icon" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#' + ${name}"></use></svg>
+
+<!--/* An entry of the navigation. */-->
+<a th:fragment="link(href, icon, label, current)" th:href="@{${href}}" th:aria-current="${current} ? 'page'"><svg th:replace="~{fragments/parts :: icon(${icon})}"></svg><span th:text="${label}">Home</span></a>
+
+<!--/* Initials on a colour of their own, under the picture if there is one. A link
+       that no longer works then leaves the initials instead of an empty circle. */-->
+<span th:fragment="avatar(name, picture)" class="avatar" aria-hidden="true" th:classappend="|tone-${@format.tone(name)}|"><span th:text="${@format.initials(name)}">VT</span><img alt="" referrerpolicy="no-referrer" th:unless="${#strings.isEmpty(picture)}" th:src="${picture}"></span>
+
+<!--/* An amount with its sign. Money in is green; money out stays neutral, because
+       spending is normal and not an error. */-->
+<strong th:fragment="amount(row)" class="num" th:classappend="${row.incoming and !row.failed} ? 'gain'"
+        th:text="${(row.incoming ? '+' : '-') + @format.money(row.amount, row.currency)}">+€12.75</strong>
+
+<!--/* One row of a feed. `when` is what the page wants to say about the time. */-->
+<a th:fragment="movement(row, when)" class="row" th:classappend="${row.failed} ? 'row-failed'"
+   th:href="@{/transactions/{id}(id=${row.id})}">
+    <th:block th:if="${row.person}"><span th:replace="~{fragments/parts :: avatar(${row.title}, null)}"></span></th:block>
+    <span class="avatar" aria-hidden="true" th:unless="${row.person}"><svg th:replace="~{fragments/parts :: icon(${row.icon})}"></svg></span>
+    <span class="row-text">
+        <strong th:text="${row.title}">ivan123</strong>
+        <span th:text="|${row.failed ? row.failureReason : row.action}, ${when}|">Sent, 24 Dec 2026</span>
+    </span>
+    <span class="row-end">
+        <strong th:replace="~{fragments/parts :: amount(${row})}">-€12.75</strong>
+        <span th:if="${row.failed}">Failed</span>
+    </span>
+</a>
+
+<!--/* The mark of the app as a chart: a capsule per week, money in above the cut and
+       money out below it, all on one scale. */-->
+<div th:fragment="capsules(summary, detailed)" class="capsules" th:classappend="${detailed} ? 'capsules-labelled'"
+     th:styleappend="|--axis: ${summary.axis}|" th:role="${detailed} ? 'group' : 'img'"
+     th:aria-label="|Money in and out per week, the last ${#lists.size(summary.weeks)} weeks|">
+    <div class="capsule" th:each="week : ${summary.weeks}"
+         th:with="moneyIn=${@format.euro(week.moneyIn)}, moneyOut=${@format.euro(week.moneyOut)}"
+         th:styleappend="|--in: ${week.moneyIn.doubleValue() / summary.range.doubleValue()}; --out: ${week.moneyOut.doubleValue() / summary.range.doubleValue()}|"
+         th:tabindex="${detailed} ? '0'" th:role="${detailed} ? 'img'"
+         th:aria-label="${detailed} ? |Week of ${week.label}: ${moneyIn} in, ${moneyOut} out|">
+        <span class="capsule-in" th:if="${week.moneyIn.signum() > 0}"></span>
+        <span class="capsule-out" th:if="${week.moneyOut.signum() > 0}"></span>
+        <span class="capsule-none" th:if="${week.moneyIn.signum() == 0 and week.moneyOut.signum() == 0}"></span>
+        <span class="capsule-label" th:if="${detailed}" th:text="${week.label}">21 Dec</span>
+        <span class="capsule-tip" aria-hidden="true">
+            <span th:text="|Week of ${week.label}|">Week of 21 Dec</span>
+            <span th:text="|In ${moneyIn}|">In €80.00</span>
+            <span th:text="|Out ${moneyOut}|">Out €33.20</span>
+        </span>
+    </div>
+</div>
+
+<p th:fragment="key" class="key"><span><i></i>Money in</span><span><i></i>Money out</span></p>
+
+<!--/* Amounts by name, largest first. */-->
+<ul th:fragment="ranked(entries, people)" class="ranked">
+    <li th:each="entry : ${entries}">
+        <th:block th:if="${people}"><span th:replace="~{fragments/parts :: avatar(${entry.name}, null)}"></span></th:block>
+        <span class="avatar" aria-hidden="true" th:unless="${people}"><svg th:replace="~{fragments/parts :: icon(${@format.categoryIcon(entry.name)})}"></svg></span>
+        <span class="ranked-name" th:text="${entry.name}">ivan123</span>
+        <span class="num" th:text="${@format.euro(entry.amount)}">€64.40</span>
+        <span class="bar" aria-hidden="true"><span th:styleappend="|width: ${entry.share * 100}%|"></span></span>
+        <span class="ranked-share" th:text="|${#numbers.formatInteger(entry.share * 100, 1)}%|">34%</span>
+    </li>
+</ul>
+
+<!--/* The mark on its own, for the pages somebody sees before signing in. */-->
+<svg th:fragment="mark" class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
+    <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
+    <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
+    <path d="M90 26a26 26 0 0 1 52 0V129.7A33 33 0 0 0 90 129.7z"/>
+    <path d="M90 150a26 26 0 0 1 52 0v37a26 26 0 0 1-52 0z"/>
+    <path d="M180 74a26 26 0 0 1 52 0V138.7A33 33 0 0 0 180 138.7z"/>
+    <path d="M180 159a26 26 0 0 1 52 0v75a26 26 0 0 1-52 0z"/>
+</svg>
+
+</body>
+</html>
