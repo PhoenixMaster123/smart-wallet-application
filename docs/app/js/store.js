@@ -9,13 +9,13 @@
 
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
-  SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=2.6.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.6.0';
+  SEED_BUDGETS, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
+} from './seed.js?v=2.7.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.7.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v8';
+const KEY = 'smart-wallet-demo-v9';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -39,6 +39,7 @@ function freshState() {
     cards: structuredClone(SEED_CARDS),
     pockets: structuredClone(SEED_POCKETS),
     requests: structuredClone(SEED_REQUESTS),
+    budgets: structuredClone(SEED_BUDGETS),
   };
 }
 
@@ -453,6 +454,17 @@ function sumBy(rows, pick) {
   return totals;
 }
 
+/** What really came in or went out. */
+function settledOf(userId) {
+  return transactionsOf(userId).filter((t) => t.status === 'SUCCEEDED' && !CATEGORIES[t.category].internal);
+}
+
+/** What was spent from that moment on, by category and in euros. */
+export function spentSince(userId, from) {
+  return sumBy(settledOf(userId).filter((t) => t.type === 'WITHDRAWAL' && new Date(t.createdOn) >= from),
+    (t) => t.category);
+}
+
 /**
  * Everything the analytics page draws, for one user over one window.
  *
@@ -461,9 +473,7 @@ function sumBy(rows, pick) {
  * of the last two months stays comparable whichever window is selected.
  */
 export function analyticsOf(userId, days) {
-  const settled = transactionsOf(userId)
-    .filter((t) => t.status === 'SUCCEEDED' && !CATEGORIES[t.category].internal);
-
+  const settled = settledOf(userId);
   const now = new Date();
   const from = days === null ? null : new Date(now.getTime() - days * 86400000);
   const previousFrom = from === null ? null : new Date(from.getTime() - days * 86400000);

@@ -3,10 +3,10 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.6.0';
-import { initials, money, tone } from './format.js?v=2.6.0';
+} from './store.js?v=2.7.0';
+import { initials, money, tone } from './format.js?v=2.7.0';
 
-const ICONS = 'images/icons.svg?v=2.6.0';
+const ICONS = 'images/icons.svg?v=2.7.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -201,6 +201,21 @@ export function paymentTabs(current, waiting) {
       <a href="transfers.html" ${current === 'send' && html`aria-current="page"`}>Send</a>
       <a href="requests.html" ${current === 'requests' && html`aria-current="page"`}>Requests${waiting > 0 && html` <span class="count">${waiting}</span>`}</a>
     </nav>`;
+}
+
+/** Where the money went, and where it was meant to stop. */
+export function analyticsTabs(current) {
+  return html`
+    <nav class="segments" aria-label="Spending and budgets">
+      <a href="analytics.html" ${current === 'spending' && html`aria-current="page"`}>Spending</a>
+      <a href="budgets.html" ${current === 'budgets' && html`aria-current="page"`}>Budgets</a>
+    </nav>`;
+}
+
+/** The bar of a budget. A colour of its own says that it gets close, next to the words for it. */
+export function budgetBar({ state, spent, percent }) {
+  const kind = { FINE: '', EXCEEDED: ' bar-loss' }[state] ?? ' bar-warn';
+  return html`<span class="bar${kind}" aria-hidden="true">${spent > 0 && html`<span style="width: ${Math.min(percent, 100)}%"></span>`}</span>`;
 }
 
 /* ------------------------------------------------------------------- frame */

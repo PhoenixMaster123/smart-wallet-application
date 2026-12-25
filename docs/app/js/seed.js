@@ -9,7 +9,7 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { convert, quote, rateOf } from './rates.js?v=2.6.0';
+import { convert, quote, rateOf } from './rates.js?v=2.7.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -417,6 +417,18 @@ export const SEED_REQUESTS = SEED_ASKED.map(({ from, to, asked, answered, ...req
     answeredOn: answered ? localIso(answered) : null,
   };
 });
+
+// The most to spend in a month, for everything or for one category.
+export const SEED_BUDGETS = [
+  { category: null, amount: 350.00 },
+  { category: 'GROCERIES', amount: 80.00 },
+  { category: 'RESTAURANTS', amount: 25.00 },
+].map((budget, index) => ({
+  ...budget,
+  id: `5eed0000-0000-4000-a000-${String(index + 1).padStart(12, '0')}`,
+  ownerId: SEED_USERS.find(({ username }) => username === 'example').id,
+  createdOn: localIso(at(38 - index, 9, 0)),
+}));
 
 // Dated off today so the dashboard never opens on a subscription that ran out
 // months ago. The completed rows are the tiers the ledger's charges paid for.
