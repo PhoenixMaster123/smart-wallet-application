@@ -3,10 +3,10 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.5.0';
-import { initials, money, tone } from './format.js?v=2.5.0';
+} from './store.js?v=2.6.0';
+import { initials, money, tone } from './format.js?v=2.6.0';
 
-const ICONS = 'images/icons.svg?v=2.5.0';
+const ICONS = 'images/icons.svg?v=2.6.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -194,13 +194,22 @@ export function walletTabs(current) {
     </nav>`;
 }
 
+/** Sending money and asking for it. `waiting` counts the requests that wait for this person. */
+export function paymentTabs(current, waiting) {
+  return html`
+    <nav class="segments" aria-label="Payments">
+      <a href="transfers.html" ${current === 'send' && html`aria-current="page"`}>Send</a>
+      <a href="requests.html" ${current === 'requests' && html`aria-current="page"`}>Requests${waiting > 0 && html` <span class="count">${waiting}</span>`}</a>
+    </nav>`;
+}
+
 /* ------------------------------------------------------------------- frame */
 
 const PAGES = [
   ['home', 'house', 'Home'],
   ['wallets', 'wallet', 'Wallets'],
   ['cards', 'credit-card', 'Cards'],
-  ['transfers', 'send', 'Send money'],
+  ['transfers', 'send', 'Payments'],
   ['exchange', 'repeat', 'Exchange'],
   ['transactions', 'history', 'Activity'],
   ['analytics', 'chart-no-axes-column', 'Analytics'],
@@ -330,6 +339,30 @@ export function textField(id, name, label, initial, placeholder, limit) {
       <label for="${id}-${name}">${label}</label>
       <input class="input" type="text" autocomplete="off" autofocus placeholder="${placeholder}" maxlength="${limit}" id="${id}-${name}" name="${name}" value="${initial}">
     </div>`;
+}
+
+/** People to choose from. `attribute` says what a tap on one of them does. */
+export function people(names, attribute) {
+  return names.length > 0 && html`
+    <div class="people" role="group" aria-label="People you exchanged money with lately">
+      ${names.map((name) => html`<button class="person" type="button" ${attribute} value="${name}">${avatar(name)}<span>${name}</span></button>`)}
+    </div>`;
+}
+
+/** Somebody by their username, with a few people to choose from. */
+export function personField(id, name, label, suggestions, hint) {
+  return html`
+    <div class="field">
+      <label for="${id}-${name}">${label}</label>
+      <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" id="${id}-${name}" name="${name}">
+      ${people(suggestions, html`data-fill="${id}-${name}"`)}
+      ${hint}
+    </div>`;
+}
+
+/** The demo has no search for people, so it says who there is. */
+export function accountsHint(others) {
+  return html`<p class="hint">Accounts in this demo: ${others.map(({ username }) => username).join(', ')}</p>`;
 }
 
 /** AmountEditor and @Amount: what is wrong with an amount, or null. */

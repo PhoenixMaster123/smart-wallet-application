@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Analytics - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.5.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.5.0">
-  <link rel="stylesheet" href="css/base.css?v=2.5.0">
-  <link rel="stylesheet" href="css/components.css?v=2.5.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.5.0">
+  <script src="js/theme.js?v=2.6.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+  <link rel="stylesheet" href="css/base.css?v=2.6.0">
+  <link rel="stylesheet" href="css/components.css?v=2.6.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.6.0">
 </head>
 <body>
 <script type="module">
-  import { analyticsOf } from './js/store.js?v=2.5.0';
-  import { page, html, capsules, key, ranked } from './js/ui.js?v=2.5.0';
-  import { money } from './js/format.js?v=2.5.0';
+  import { analyticsOf } from './js/store.js?v=2.6.0';
+  import { page, html, capsules, key, ranked } from './js/ui.js?v=2.6.0';
+  import { money } from './js/format.js?v=2.6.0';
 
   const PERIODS = [['30', '30 days'], ['90', '90 days'], ['all', 'All time']];
   const asked = new URLSearchParams(window.location.search).get('period');
@@ -74,6 +74,6 @@
       </div>`;
   });
 </script>
-<script src="js/app.js?v=2.5.0" defer></script>
+<script src="js/app.js?v=2.6.0" defer></script>
 </body>
 </html>

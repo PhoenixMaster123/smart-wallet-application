@@ -5,19 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Send money - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.5.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.5.0">
-  <link rel="stylesheet" href="css/base.css?v=2.5.0">
-  <link rel="stylesheet" href="css/components.css?v=2.5.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.5.0">
+  <script src="js/theme.js?v=2.6.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+  <link rel="stylesheet" href="css/base.css?v=2.6.0">
+  <link rel="stylesheet" href="css/components.css?v=2.6.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.6.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, isMultiCurrency, transfer, transactionById, otherUsers, currentUser } from './js/store.js?v=2.5.0';
-  import { page, html, avatar, movementOf, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.5.0';
-  import { recentRecipients } from './js/activity.js?v=2.5.0';
-
-  const RECIPIENTS_SUGGESTED = 5;
+  import { walletsOf, isMultiCurrency, transfer, transactionById, otherUsers, currentUser } from './js/store.js?v=2.6.0';
+  import {
+    page, html, avatar, movementOf, walletOptions, amountProblem, toAmount, onSubmit, open, paymentTabs, accountsHint,
+  } from './js/ui.js?v=2.6.0';
+  import { peoplePaidBy } from './js/activity.js?v=2.6.0';
+  import { countToPay } from './js/requests.js?v=2.6.0';
 
   /** A transfer to repeat, or one to answer if the money came in. */
   function start(user) {
@@ -33,9 +34,10 @@
 
   function form(user) {
     const { recipient, wallet, amount, note } = start(user);
-    const people = recentRecipients(user, RECIPIENTS_SUGGESTED);
+    const people = peoplePaidBy(user);
 
     return html`
+    ${paymentTabs('send', countToPay(user))}
     <section class="panel narrow">
       <form class="form" data-do="send" novalidate>
         <div class="field">
@@ -49,7 +51,7 @@
             <div class="people" role="group" aria-label="People you paid lately">
               ${people.map((name) => html`<button class="person" type="button" data-fill="recipient" value="${name}">${avatar(name)}<span>${name}</span></button>`)}
             </div>`}
-          <p class="hint">Accounts in this demo: ${otherUsers(user.id).map(({ username }) => username).join(', ')}</p>
+          ${accountsHint(otherUsers(user.id))}
         </div>
         <div class="field">
           <label for="wallet">From</label>
@@ -96,6 +98,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.5.0" defer></script>
+<script src="js/app.js?v=2.6.0" defer></script>
 </body>
 </html>

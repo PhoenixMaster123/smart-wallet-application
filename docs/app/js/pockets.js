@@ -2,8 +2,8 @@
 
 import {
   charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.5.0';
-import { inEuro } from './rates.js?v=2.5.0';
+} from './store.js?v=2.6.0';
+import { inEuro } from './rates.js?v=2.6.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
