@@ -42,6 +42,10 @@
   color: var(--hero-ink-2);
 }
 
+.hero-note a {
+  color: inherit;
+}
+
 .hero-amount {
   margin: 6px 0 4px;
   font: 500 var(--title-l) / 1.1 var(--font-display);
@@ -603,7 +607,7 @@ a.row:hover {
   color: var(--ink);
 }
 
-.segments a[aria-current="true"] {
+.segments a[aria-current] {
   background: var(--surface);
   color: var(--ink);
 }
@@ -1139,6 +1143,10 @@ summary.chip .icon {
   filter: grayscale(.9);
 }
 
+.cards .button-row {
+  margin-top: auto;
+}
+
 .cards .menu {
   margin: -4px -10px -4px auto;
 }
@@ -1210,6 +1218,63 @@ summary.chip .icon {
 .swatch:has(:focus-visible) {
   outline: 3px solid var(--iris);
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- pockets */
+
+.pocket {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.pocket-text {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pocket-text h2 {
+  overflow-wrap: anywhere;
+}
+
+.pocket .menu {
+  align-self: start;
+  margin: -6px -10px 0 0;
+}
+
+/* How full a pocket is: one capsule of the mark, cut where the money ends */
+.level {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 126px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--track);
+}
+
+.level > span {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 12px;
+  border-radius: 21px 21px 0 0;
+  background: var(--chart-out);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+.level-full > span {
+  border-radius: 0;
+  background: var(--chart-in);
+}
+
+/* Without a target there is nothing to fill up to */
+.level-open {
+  display: grid;
+  place-items: center;
+  background: var(--iris-soft);
+  color: var(--iris);
 }
 
 /* ------------------------------------------------------------------ plans */

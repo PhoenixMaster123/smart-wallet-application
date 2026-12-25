@@ -25,6 +25,35 @@
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter an amount</p>
 </div>
 
+<!--/* An amount that is only one of several things in a dialog. */-->
+<div th:fragment="small-amount(dialog, field, label, initial)" class="field">
+    <label th:for="|${dialog}-${field}|" th:text="${label}">Target</label>
+    <input class="input num" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
+           th:id="|${dialog}-${field}|" th:name="${field}" th:value="${rejected.value(dialog, field, initial)}"
+           th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-error|">
+    <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter an amount</p>
+</div>
+
+<div th:fragment="date(dialog, field, label, initial, first)" class="field">
+    <label th:for="|${dialog}-${field}|" th:text="${label}">Date</label>
+    <input class="input" type="date" th:min="${first}"
+           th:id="|${dialog}-${field}|" th:name="${field}" th:value="${rejected.value(dialog, field, initial)}"
+           th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-error|">
+    <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter a date</p>
+</div>
+
+<!--/* One of the person's wallets. A frozen one is listed but cannot be chosen. */-->
+<div th:fragment="wallet(dialog, field, label, wallets)" class="field">
+    <label th:for="|${dialog}-${field}|" th:text="${label}">Pays from</label>
+    <select class="input" th:id="|${dialog}-${field}|" th:name="${field}" th:aria-describedby="|${dialog}-${field}-error|"
+            th:aria-invalid="${rejected.has(dialog, field)} ? 'true'">
+        <option th:each="wallet : ${wallets}" th:with="usable=${wallet.status.name() == 'ACTIVE'}" th:value="${wallet.id}" th:disabled="${!usable}"
+                th:selected="${usable and #strings.toString(wallet.id) == rejected.value(dialog, field, '')}"
+                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${usable ? '' : ' (frozen)'}|">Vault Zero, €36.03</option>
+    </select>
+    <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Choose a wallet</p>
+</div>
+
 <div th:fragment="text(dialog, field, label, initial, placeholder, limit)" class="field">
     <label th:for="|${dialog}-${field}|" th:text="${label}">Name</label>
     <input class="input" type="text" autocomplete="off" autofocus th:placeholder="${placeholder}" th:maxlength="${limit}"

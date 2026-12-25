@@ -65,7 +65,7 @@ public class PagesTests extends SignedInPages {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/home", "/wallets", "/transfers", "/transactions", "/analytics", "/analytics?period=all",
+    @ValueSource(strings = {"/home", "/wallets", "/pockets", "/cards", "/transfers", "/exchange", "/transactions", "/analytics", "/analytics?period=all",
             "/subscriptions", "/subscriptions?period=YEARLY", "/subscriptions/history", "/notifications"})
     @DisplayName("Every page renders in the shared frame, without admin links and without other sites")
     void whenAUserOpensAPage_thenItRendersInTheFrame(String path) throws Exception {
@@ -73,7 +73,8 @@ public class PagesTests extends SignedInPages {
 
         assertThat(count(html, "<h1")).isEqualTo(1);
         assertThat(count(html, "<main")).isEqualTo(1);
-        assertThat(count(html, "aria-current=\"page\"")).as("marked links in the navigation").isBetween(0, 2);
+        assertThat(count(html.replaceAll("(?s)<main.*</main>", ""), "aria-current=\"page\""))
+                .as("marked links in the navigation").isBetween(0, 2);
         assertThat(html).contains("anna2026", "class=\"skip\"").doesNotContain("href=\"/users\"", "href=\"/reports\"");
         assertThat(EXTERNAL.matcher(html).results().map(found -> found.group()).toList()).isEmpty();
     }
