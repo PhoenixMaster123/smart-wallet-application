@@ -5,22 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Home - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.2.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
-  <link rel="stylesheet" href="css/base.css?v=2.2.0">
-  <link rel="stylesheet" href="css/components.css?v=2.2.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
+  <script src="js/theme.js?v=2.3.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.3.0">
+  <link rel="stylesheet" href="css/base.css?v=2.3.0">
+  <link rel="stylesheet" href="css/components.css?v=2.3.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.3.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, mainWalletOf, activeSubscriptionOf, transactionsOf, analyticsOf, PLANS } from './js/store.js?v=2.2.0';
-  import { page, html, icon, movement, movementOf, capsules, key, empty } from './js/ui.js?v=2.2.0';
-  import { money, major, minor, date } from './js/format.js?v=2.2.0';
+  import {
+    walletsOf, mainWalletOf, balanceOf, isMultiCurrency, activeSubscriptionOf, transactionsOf, analyticsOf, PLANS,
+  } from './js/store.js?v=2.3.0';
+  import { page, html, icon, movement, movementOf, capsules, key, empty } from './js/ui.js?v=2.3.0';
+  import { money, major, minor, date } from './js/format.js?v=2.3.0';
 
   page('Home', 'home', (user) => {
     const wallets = walletsOf(user.id);
     const main = mainWalletOf(user.id);
-    const balance = wallets.reduce((sum, wallet) => sum + wallet.balance, 0);
+    const balance = balanceOf(user.id);
     const summary = analyticsOf(user.id, 30);
     const latest = transactionsOf(user.id).slice(0, 6).map((transaction) => movementOf(transaction));
     const subscription = activeSubscriptionOf(user.id);
@@ -31,11 +33,11 @@
         <div>
           <p class="hero-note" id="balance-label">Total balance</p>
           <p class="hero-amount num"><span>${major(balance)}</span><span class="minor">${minor(balance)}</span></p>
-          <p class="hero-note">${wallets.length === 1 ? `In ${main.nickname}` : `Across ${wallets.length} wallets`}</p>
+          <p class="hero-note">${wallets.length === 1 ? `In ${main.nickname}` : `Across ${wallets.length} wallets${isMultiCurrency(user.id) ? ', in euros' : ''}`}</p>
           <div class="actions">
             <a class="action" href="transfers.html"><span class="action-dot">${icon('send')}</span>Send</a>
-            <a class="action" href="wallets.html"><span class="action-dot">${icon('wallet')}</span>Wallets</a>
-            <a class="action" href="transactions.html"><span class="action-dot">${icon('history')}</span>Activity</a>
+            <a class="action" href="wallets.html?open=add-${main.id}"><span class="action-dot">${icon('plus')}</span>Add money</a>
+            <a class="action" href="exchange.html"><span class="action-dot">${icon('repeat')}</span>Exchange</a>
             <a class="action" href="subscriptions.html"><span class="action-dot">${icon('crown')}</span>Plans</a>
           </div>
         </div>
@@ -68,6 +70,6 @@
       </div>`;
   });
 </script>
-<script src="js/app.js?v=2.2.0" defer></script>
+<script src="js/app.js?v=2.3.0" defer></script>
 </body>
 </html>

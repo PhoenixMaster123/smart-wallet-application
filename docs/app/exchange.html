@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Exchange - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.3.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.3.0">
+  <link rel="stylesheet" href="css/base.css?v=2.3.0">
+  <link rel="stylesheet" href="css/components.css?v=2.3.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.3.0">
+</head>
+<body>
+<script type="module">
+  import { walletsOf, planOf, walletLimitLabel, canOpenWallet, exchangeFeeLabel, currentUser } from './js/store.js?v=2.3.0';
+  import { page, html, icon, empty, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.3.0';
+  import { money, date, rateText } from './js/format.js?v=2.3.0';
+  import { RATES_DATE } from './js/rates.js?v=2.3.0';
+  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.3.0';
+
+  /** The rate, the fee and what arrives, for what is typed so far. */
+  function quotePart(user, from, to, amount) {
+    const ready = !amountProblem(amount);
+    const quote = quoteFor(user, from, to, ready ? toAmount(amount) : 0);
+    if (!quote) {
+      return html`
+        <p class="muted">Choose two different wallets to see what you get.</p>
+        <button class="button button-wide" type="submit">Exchange</button>`;
+    }
+    return html`
+      ${(quote.converted || ready) && html`
+        <dl class="facts">
+          ${quote.converted && html`<div><dt>Rate</dt><dd class="num">${rateText(quote.rate, quote.from, quote.to)}</dd></div>`}
+          ${ready && (quote.converted
+            ? html`<div><dt>Fee (${exchangeFeeLabel(planOf(user.id))})</dt><dd class="num">${money(quote.fee, quote.from)}</dd></div>`
+            : html`<div><dt>Fee</dt><dd>No fee</dd></div>`)}
+          ${ready && html`<div><dt>You get</dt><dd class="num"><strong>${money(quote.received, quote.to)}</strong></dd></div>`}
+        </dl>`}
+      ${ready && quote.tooMuch && html`<p class="error">There is not that much in this wallet.</p>`}
+      <button class="button button-wide" type="submit">${ready ? `${quote.converted ? 'Exchange' : 'Move'} ${money(quote.amount, quote.from)}` : 'Exchange'}</button>
+      ${quote.converted && html`<p class="hint">Rates of ${date(RATES_DATE)}</p>`}`;
+  }
+
+  function hint(user, wallets) {
+    if (wallets.length > 1) {
+      return ['Unfreeze another one of yours, so there is somewhere for the money to go.', 'wallets.html', 'See your wallets'];
+    }
+    if (canOpenWallet(user.id)) {
+      return ['Open another one in the currency you want.', 'wallets.html?open=open-wallet', 'Open another wallet'];
+    }
+    const plan = planOf(user.id);
+    return [`Your ${plan.name} plan includes ${walletLimitLabel(plan)}. With a larger one you can open another in the currency you want.`,
+      'subscriptions.html', 'See larger plans'];
+  }
+
+  page('Exchange', 'exchange', (user) => {
+    const wallets = walletsOf(user.id);
+    const usable = usableWallets(user);
+    if (usable.length < 2) {
+      const [text, address, action] = hint(user, wallets);
+      return html`<section class="panel narrow">${empty('repeat', 'It takes two wallets to exchange money', text,
+        html`<a class="button" href="${address}">${action}</a>`)}</section>`;
+    }
+
+    const wanted = new URLSearchParams(window.location.search).get('from');
+    const from = usable.find((wallet) => wallet.id === wanted) ?? usable[0];
+    const others = usable.filter((wallet) => wallet !== from);
+    const to = others.find((wallet) => wallet.currency !== from.currency) ?? others[0];
+
+    return html`
+      <section class="panel narrow">
+        <form class="form" data-do="exchange" novalidate>
+          <div class="field">
+            <label for="amount">Amount</label>
+            <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount">
+          </div>
+          <div class="field">
+            <label for="from">From</label>
+            <select class="input" id="from" name="from">${walletOptions(wallets, from.id)}</select>
+          </div>
+          <button class="button button-soft button-small swap" type="button" data-swap="from to">${icon('arrow-up-down')}Swap</button>
+          <div class="field">
+            <label for="to">To</label>
+            <select class="input" id="to" name="to">${walletOptions(wallets, to.id)}</select>
+          </div>
+          <div class="quote" id="quote" aria-live="polite">${quotePart(user, from.id, to.id, '')}</div>
+        </form>
+      </section>`;
+  });
+
+  document.querySelector('[data-do="exchange"]')?.addEventListener('input', (event) => {
+    const { from, to, amount } = event.currentTarget.elements;
+    document.getElementById('quote').innerHTML = quotePart(currentUser(), from.value, to.value, amount.value.trim());
+  });
+
+  onSubmit({
+    exchange({ from, to, amount }) {
+      const problem = amountProblem(amount);
+      if (problem) {
+        return { amount: problem };
+      }
+      const { transaction, field, error } = exchange(currentUser(), from, to, toAmount(amount));
+      return error ? { [field]: error } : open(`transaction.html?id=${encodeURIComponent(transaction.id)}`);
+    },
+  });
+</script>
+<script src="js/app.js?v=2.3.0" defer></script>
+</body>
+</html>

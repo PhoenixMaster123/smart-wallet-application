@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Plans - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.2.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
-  <link rel="stylesheet" href="css/base.css?v=2.2.0">
-  <link rel="stylesheet" href="css/components.css?v=2.2.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
+  <script src="js/theme.js?v=2.3.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.3.0">
+  <link rel="stylesheet" href="css/base.css?v=2.3.0">
+  <link rel="stylesheet" href="css/components.css?v=2.3.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.3.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, activeSubscriptionOf, upgrade, currentUser, PLANS } from './js/store.js?v=2.2.0';
-  import { page, html, icon, walletOptions, onSubmit, open } from './js/ui.js?v=2.2.0';
-  import { money } from './js/format.js?v=2.2.0';
+  import { walletsOf, activeSubscriptionOf, exchangeFeeLabel, upgrade, currentUser, PLANS } from './js/store.js?v=2.3.0';
+  import { page, html, icon, walletOptions, onSubmit, open } from './js/ui.js?v=2.3.0';
+  import { money } from './js/format.js?v=2.3.0';
+  import { priceIn } from './js/rates.js?v=2.3.0';
 
   const period = new URLSearchParams(window.location.search).get('period') === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
   const every = period === 'YEARLY' ? 'a year' : 'a month';
@@ -42,6 +43,7 @@
               <ul>
                 <li>${icon('check')}<span>${plan.walletLimit === 1 ? '1 wallet' : `Up to ${plan.walletLimit} wallets`}</span></li>
                 <li>${icon('check')}Free transfers to other users</li>
+                <li>${icon('check')}<span>${plan.exchangeFee === 0 ? 'No fee' : `${exchangeFeeLabel(plan)} fee`} when you exchange money</span></li>
                 <li>${icon('check')}Spending analytics</li>
               </ul>
               ${!own && html`
@@ -56,7 +58,8 @@
                     <input type="hidden" name="plan" value="${plan.type}">
                     <div class="field">
                       <label for="wallet-${plan.type}">Pay from</label>
-                      <select class="input" name="wallet" id="wallet-${plan.type}">${walletOptions(walletsOf(user.id))}</select>
+                      <select class="input" name="wallet" id="wallet-${plan.type}">${walletOptions(walletsOf(user.id), null, ({ currency }) =>
+                        price > 0 && currency !== 'EUR' && `, you pay ${money(priceIn(price, currency), currency)}`)}</select>
                     </div>
                     <button class="button button-wide" type="submit">${price === 0 ? action : `Pay ${money(price)}`}</button>
                   </form>
@@ -78,6 +81,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.2.0" defer></script>
+<script src="js/app.js?v=2.3.0" defer></script>
 </body>
 </html>
