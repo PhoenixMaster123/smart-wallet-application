@@ -53,14 +53,16 @@ public final class Statement {
     /**
      * Names and notes are typed by other people. A cell that begins like a formula
      * would be calculated on opening the file, so an apostrophe goes before it.
+     * Spreadsheets in many countries split at semicolons and then take no notice of
+     * the quotes, so nothing in the text may start another cell or line either.
      */
     private static String text(String value) {
         if (value == null) {
             return "\"\"";
         }
-        String visible = value.strip();
-        boolean formula = !visible.isEmpty() && FORMULA_STARTS.indexOf(visible.charAt(0)) >= 0;
+        String cell = value.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]+", " ").replace(';', ',').strip();
+        boolean formula = !cell.isEmpty() && FORMULA_STARTS.indexOf(cell.charAt(0)) >= 0;
 
-        return "\"" + (formula ? "'" : "") + value.replace("\"", "\"\"") + "\"";
+        return "\"" + (formula ? "'" : "") + cell.replace("\"", "\"\"") + "\"";
     }
 }
