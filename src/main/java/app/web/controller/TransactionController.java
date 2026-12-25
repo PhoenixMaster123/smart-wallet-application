@@ -2,54 +2,151 @@ package app.web.controller;
 
 import app.security.UserData;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionPeriod;
+import app.transaction.model.TransactionStatus;
 import app.transaction.service.TransactionService;
+import app.user.service.UserService;
+import app.wallet.model.Wallet;
+import app.web.dto.TransactionFilter;
 import app.web.mapper.DtoMapper;
+import app.web.view.FilterMenu;
 import app.web.view.Movement;
+import app.web.view.Statement;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
-import java.util.Comparator;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/transactions")
 public class TransactionController {
 
+    private static final int PAGE_SIZE = 25;
+
+    /** Excel takes a file for UTF-8 only if it begins with this. */
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
+
     private final TransactionService transactionService;
+    private final UserService userService;
 
     @Autowired
-    public TransactionController(TransactionService transactionService) {
+    public TransactionController(TransactionService transactionService, UserService userService) {
         this.transactionService = transactionService;
+        this.userService = userService;
     }
 
+    /** @param unreadable catches parts of the address that make no sense, which then do not limit anything */
     @GetMapping
-    public ModelAndView getTransactionHistory(@AuthenticationPrincipal UserData userData) {
-        List<Movement> movements = transactionService.getAllByUserId(userData.getUserId()).stream()
-                .sorted(Comparator.comparing(Transaction::getCreatedOn).reversed())
+    public ModelAndView getTransactionHistory(@ModelAttribute("filter") TransactionFilter filter,
+                                              BindingResult unreadable,
+                                              @RequestParam(defaultValue = "1") String page,
+                                              @AuthenticationPrincipal UserData userData) {
+        Page<Transaction> found = getPage(userData.getUserId(), filter, page);
+
+        Map<LocalDate, List<Movement>> days = found.stream()
                 .map(transaction -> DtoMapper.toMovement(transaction, userData.getUsername()))
-                .toList();
+                .collect(Collectors.groupingBy(
+                        movement -> movement.getCreatedOn().toLocalDate(), LinkedHashMap::new, Collectors.toList()));
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("transactions");
-        modelAndView.addObject("movements", movements);
+        modelAndView.addObject("days", days);
+        modelAndView.addObject("total", found.getTotalElements());
+        modelAndView.addObject("page", found.getNumber() + 1);
+        modelAndView.addObject("pages", found.getTotalPages());
+        modelAndView.addObject("menus", getMenus(filter, getWalletNames(userData)));
 
         return modelAndView;
     }
 
+    private Page<Transaction> getPage(UUID userId, TransactionFilter filter, String page) {
+        int wanted = page.matches("[1-9]\\d{0,6}") ? Integer.parseInt(page) - 1 : 0;
+        Page<Transaction> found = transactionService.search(userId, filter, wanted, PAGE_SIZE);
+
+        return found.isEmpty() && found.getTotalPages() > 0
+                ? transactionService.search(userId, filter, found.getTotalPages() - 1, PAGE_SIZE)
+                : found;
+    }
+
+    private static List<FilterMenu> getMenus(TransactionFilter filter, Map<UUID, String> walletNames) {
+        Map<Object, String> periods = new LinkedHashMap<>();
+        for (TransactionPeriod period : TransactionPeriod.values()) {
+            periods.put(period, period.getLabel());
+        }
+        Map<Object, String> statuses = new LinkedHashMap<>();
+        for (TransactionStatus status : TransactionStatus.values()) {
+            statuses.put(status, status.getLabel());
+        }
+
+        List<FilterMenu> menus = new ArrayList<>();
+        if (walletNames.size() > 1) {
+            menus.add(new FilterMenu("wallet", "All wallets", filter.getWallet(), new LinkedHashMap<>(walletNames)));
+        }
+        menus.add(new FilterMenu("period", "Any time", filter.getPeriod(), periods));
+        menus.add(new FilterMenu("status", "Any status", filter.getStatus(), statuses));
+        return menus;
+    }
+
+    /** In the order the wallets page has them. */
+    private Map<UUID, String> getWalletNames(UserData userData) {
+        Map<UUID, String> names = new LinkedHashMap<>();
+        for (Wallet wallet : userService.getById(userData.getUserId()).getWallets()) {
+            names.put(wallet.getId(), wallet.getNickname());
+        }
+        return names;
+    }
+
+    /** Everything that matches the filter, not only the page that is open. */
+    @GetMapping("/statement")
+    public ResponseEntity<byte[]> getStatement(@ModelAttribute("filter") TransactionFilter filter,
+                                               BindingResult unreadable,
+                                               @AuthenticationPrincipal UserData userData) {
+        List<Movement> movements = transactionService.searchAll(userData.getUserId(), filter).stream()
+                .map(transaction -> DtoMapper.toMovement(transaction, userData.getUsername()))
+                .toList();
+        Map<String, String> walletNames = getWalletNames(userData).entrySet().stream()
+                .collect(Collectors.toMap(wallet -> wallet.getKey().toString(), Map.Entry::getValue));
+
+        String file = BYTE_ORDER_MARK + Statement.of(movements, walletNames);
+
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("smart-wallet-" + LocalDate.now() + ".csv").build().toString())
+                .body(file.getBytes(StandardCharsets.UTF_8));
+    }
+
     @GetMapping("/{id}")
     public ModelAndView getTransaction(@PathVariable UUID id, @AuthenticationPrincipal UserData userData) {
-        Transaction transaction = transactionService.getOwnById(id, userData.getUserId());
+        Movement movement = DtoMapper.toMovement(
+                transactionService.getOwnById(id, userData.getUserId()), userData.getUsername());
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("transaction-result");
-        modelAndView.addObject("transaction", transaction);
-        modelAndView.addObject("movement", DtoMapper.toMovement(transaction, userData.getUsername()));
+        modelAndView.addObject("movement", movement);
+        modelAndView.addObject("wallet", getWalletNames(userData).entrySet().stream()
+                .filter(wallet -> wallet.getKey().toString().equals(movement.getWalletId()))
+                .map(Map.Entry::getValue).findFirst().orElse(null));
 
         return modelAndView;
     }

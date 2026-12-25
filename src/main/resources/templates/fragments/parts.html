@@ -25,7 +25,7 @@
     <span class="avatar" aria-hidden="true" th:unless="${row.person}"><svg th:replace="~{fragments/parts :: icon(${row.icon})}"></svg></span>
     <span class="row-text">
         <strong th:text="${row.title}">ivan123</strong>
-        <span th:text="|${row.failed ? row.failureReason : row.action}, ${when}|">Sent, 24 Dec 2026</span>
+        <span th:text="|${row.failed ? row.failureReason : row.action}, ${when}${row.note == null ? '' : ' “' + row.note + '”'}|">Sent, 24 Dec 2026</span>
     </span>
     <span class="row-end">
         <strong th:replace="~{fragments/parts :: amount(${row})}">-€12.75</strong>

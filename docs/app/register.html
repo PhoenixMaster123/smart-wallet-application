@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Create an account - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
-  <link rel="stylesheet" href="css/base.css?v=2.1.0">
-  <link rel="stylesheet" href="css/components.css?v=2.1.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
+  <script src="js/theme.js?v=2.2.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
+  <link rel="stylesheet" href="css/base.css?v=2.2.0">
+  <link rel="stylesheet" href="css/components.css?v=2.2.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
 </head>
 <body class="sign">
 <div class="sign-side">
-  <a class="brand" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.1.0#mark"></use></svg>Smart Wallet</a>
+  <a class="brand" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.2.0#mark"></use></svg>Smart Wallet</a>
   <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
     <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
     <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
@@ -51,8 +51,8 @@
   </div>
 </main>
 <script type="module">
-  import { register } from './js/store.js?v=2.1.0';
-  import { onSubmit, open } from './js/ui.js?v=2.1.0';
+  import { register } from './js/store.js?v=2.2.0';
+  import { onSubmit, open } from './js/ui.js?v=2.2.0';
 
   onSubmit({
     // The checks of RegisterRequest.
@@ -60,6 +60,8 @@
       const errors = {};
       if (username.length < 6 || username.length > 20) {
         errors.username = 'Username must be between 6 and 20 characters';
+      } else if (!/^[\p{L}\p{N}._-]*$/u.test(username)) {
+        errors.username = 'Use only letters, digits, dots, dashes and underscores';
       }
       if (password.length !== 6) {
         errors.password = 'Password must be exactly 6 characters';
@@ -72,6 +74,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.1.0" defer></script>
+<script src="js/app.js?v=2.2.0" defer></script>
 </body>
 </html>

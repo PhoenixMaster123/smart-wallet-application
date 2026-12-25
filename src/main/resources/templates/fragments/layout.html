@@ -31,6 +31,11 @@
 
 <header class="top">
     <h1 th:text="${title}">Home</h1>
+    <!--/* The activity page has a search of its own, with filters under it. */-->
+    <form class="search" role="search" method="get" th:action="@{/transactions}" th:unless="${title == 'Activity'}">
+        <svg th:replace="~{fragments/parts :: icon('search')}"></svg>
+        <input class="input" type="search" name="q" autocomplete="off" aria-label="Search your activity" placeholder="Search your activity">
+    </form>
     <a class="icon-button" th:href="@{/notifications}" aria-label="Notifications"
        th:aria-current="${active == 'notifications'} ? 'page'">
         <svg th:replace="~{fragments/parts :: icon('bell')}"></svg>

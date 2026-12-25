@@ -1,16 +1,23 @@
 package app.transaction.service;
 
 import app.exception.NotFoundException;
+import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.repository.TransactionRepository;
+import app.transaction.repository.TransactionSearch;
 import app.user.model.User;
+import app.web.dto.TransactionFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.List;
@@ -18,6 +25,8 @@ import java.util.UUID;
 
 @Service
 public class TransactionService {
+
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdOn", "id");
 
     private final TransactionRepository transactionRepository;
 
@@ -28,7 +37,7 @@ public class TransactionService {
 
     public Transaction createNewTransaction(User owner, String sender, String receiver, BigDecimal amount,
                                             BigDecimal balanceLeft, Currency currency, TransactionType type,
-                                            TransactionStatus status, String description,
+                                            TransactionStatus status, Purpose purpose,
                                             String failureReason) {
 
         Transaction transaction = Transaction.builder()
@@ -40,7 +49,10 @@ public class TransactionService {
                 .currency(currency)
                 .type(type)
                 .status(status)
-                .description(description)
+                .description(purpose.description())
+                .category(purpose.category())
+                .counterparty(purpose.counterparty())
+                .note(purpose.note())
                 .failureReason(failureReason)
                 .createdOn(LocalDateTime.now())
                 .build();
@@ -71,6 +83,17 @@ public class TransactionService {
     /** The newest first, no more than {@code count} of them. */
     public List<Transaction> getLatestByUserId(UUID userId, int count) {
         return transactionRepository.findByOwnerIdOrderByCreatedOnDesc(userId, Limit.of(count));
+    }
+
+    /** One page of the user's transactions that match, the newest first. */
+    public Page<Transaction> search(UUID userId, TransactionFilter filter, int page, int size) {
+        return transactionRepository.findAll(
+                TransactionSearch.of(userId, filter, LocalDate.now()), PageRequest.of(page, size, NEWEST_FIRST));
+    }
+
+    /** All of them, the newest first. */
+    public List<Transaction> searchAll(UUID userId, TransactionFilter filter) {
+        return transactionRepository.findAll(TransactionSearch.of(userId, filter, LocalDate.now()), NEWEST_FIRST);
     }
 
     public List<Transaction> getLatestByWallet(UUID userId, UUID walletId, int count) {

@@ -1,5 +1,6 @@
 package app.transaction;
 
+import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
@@ -53,7 +54,7 @@ public class TransactionServiceUTest {
         // When
         transactionService.createNewTransaction(owner, "sender-id", "receiver-id",
                 new BigDecimal("7.50"), new BigDecimal("12.50"), EUR,
-                TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED, "Coffee", null);
+                TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED, Purpose.of("Coffee"), null);
 
         // Then
         ArgumentCaptor<Transaction> captor = ArgumentCaptor.forClass(Transaction.class);
@@ -85,7 +86,7 @@ public class TransactionServiceUTest {
         // When
         Transaction result = transactionService.createNewTransaction(owner, "sender", "receiver",
                 BigDecimal.ONE, BigDecimal.ZERO, EUR, TransactionType.DEPOSIT,
-                TransactionStatus.FAILED, "Top-up", "Inactive wallet");
+                TransactionStatus.FAILED, Purpose.of("Top-up"), "Inactive wallet");
 
         // Then
         assertEquals(TransactionStatus.FAILED, result.getStatus());

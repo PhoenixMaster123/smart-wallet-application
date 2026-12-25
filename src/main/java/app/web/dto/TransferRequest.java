@@ -2,6 +2,7 @@ package app.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,4 +25,7 @@ public class TransferRequest {
 
     @Amount
     private BigDecimal amount;
+
+    @Size(max = 140, message = "Use at most 140 characters")
+    private String note;
 }
