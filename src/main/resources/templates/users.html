@@ -19,10 +19,10 @@
                 <!--/* Switching off your own account or role would lock you out of this page. */-->
                 <span class="row-actions" th:unless="${self}">
                     <form th:action="@{/users/{id}/role(id=${user.id})}" th:method="patch">
-                        <button class="button button-soft button-small" type="submit" th:text="${user.role.name() == 'ADMIN'} ? 'Remove admin' : 'Make admin'">Make admin</button>
+                        <button class="button button-soft button-small" type="submit" th:with="action=${user.role.name() == 'ADMIN' ? 'Remove admin' : 'Make admin'}" th:text="${action}" th:aria-label="|${action}: ${user.username}|">Make admin</button>
                     </form>
                     <form th:action="@{/users/{id}/status(id=${user.id})}" th:method="patch">
-                        <button class="button button-small" type="submit" th:classappend="${user.active} ? 'button-danger' : 'button-soft'" th:text="${user.active} ? 'Deactivate' : 'Activate'">Deactivate</button>
+                        <button class="button button-small" type="submit" th:with="action=${user.active ? 'Deactivate' : 'Activate'}" th:classappend="${user.active} ? 'button-danger' : 'button-soft'" th:text="${action}" th:aria-label="|${action} ${user.username}|">Deactivate</button>
                     </form>
                 </span>
                 <span class="row-actions muted small" th:if="${self}">You</span>

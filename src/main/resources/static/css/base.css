@@ -8,13 +8,18 @@
 }
 
 html {
+  /* No zoom on two quick taps; two fingers still do it */
+  touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--iris) 16%, transparent);
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
+  /* Beside the notch of a phone that is held sideways, not under it */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   background: var(--canvas);
   color: var(--ink);
   font: 400 var(--text-m) / 1.5 var(--font-text);
@@ -39,6 +44,12 @@ ol {
   list-style: none;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
 h1 {
   font: 500 var(--title-m) / 1.25 var(--font-display);
   letter-spacing: -.02em;
@@ -58,6 +69,10 @@ h3 {
 a {
   color: var(--iris);
   text-underline-offset: .2em;
+}
+
+a:hover {
+  text-decoration-thickness: .125em;
 }
 
 img,
@@ -151,6 +166,12 @@ button {
   cursor: not-allowed;
 }
 
+/* The form is on its way, and pressing again sends nothing. */
+form[data-sent] [type="submit"] {
+  opacity: .6;
+  cursor: progress;
+}
+
 .button-soft {
   background: var(--iris-soft);
   color: var(--iris);
@@ -200,6 +221,21 @@ button {
 .icon-button:hover {
   background: var(--iris-soft);
   color: var(--iris);
+}
+
+/* What is pressed gives way a little. */
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .icon-button,
+  .chip {
+    transition: scale .12s;
+  }
+
+  .button:active,
+  .icon-button:active,
+  .chip:active {
+    scale: .96;
+  }
 }
 
 /* ------------------------------------------------------------------ forms */
@@ -264,12 +300,6 @@ select.input {
   min-height: 64px;
   font: 500 1.625rem / 1.2 var(--font-display);
   letter-spacing: -.02em;
-}
-
-.field-pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 18px;
 }
 
 /* Two short fields that belong together, side by side if a date fits into half the width. */

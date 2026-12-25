@@ -6,7 +6,7 @@
 //   data-fill="id"     puts the button's value into the field with that id
 //   data-add="id"      adds the button's value to the list in that field, or removes it
 //   data-theme-toggle  switches between the light and the dark theme
-//   data-copy="text"   copies the text and says so
+//   data-copy="text"   copies the text, and says so with a tick and in the status after it
 //   data-swap="a b"    exchanges the values of the fields with these two ids
 //   data-open-now      on a dialog: open it as soon as the page loads, which is
 //                      how a form that came back with errors is shown again
@@ -24,12 +24,40 @@ function names(field) {
   return field.value.split(/[,;\s]+/).filter(Boolean);
 }
 
+// A dialog closes with a click beside it. That has to begin there as well: text can be
+// selected past the edge of a dialog.
+let pressedBeside = false;
+
+/** The dialog is the target of clicks on its backdrop, but also of those between its parts. */
+function isBeside(event) {
+  if (!event.target.matches('dialog')) {
+    return false;
+  }
+  const { left, right, top, bottom } = event.target.getBoundingClientRect();
+  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
+
+let copiedUntil;
+
+/** A tick on this button and on no other, and the word for those who do not see it. */
+function showCopied(copied) {
+  document.querySelectorAll('[data-copy]').forEach((button) => {
+    const symbol = button.querySelector('use');
+    symbol.setAttribute('href', symbol.getAttribute('href').replace(/#.*/, button === copied ? '#check' : '#copy'));
+    button.nextElementSibling.textContent = button === copied ? 'Copied' : '';
+  });
+}
+
 /** Shows which of the buttons for a list are already in it. */
 function mark(field) {
   document.querySelectorAll(`[data-add="${CSS.escape(field.id)}"]`).forEach((button) => {
     button.setAttribute('aria-pressed', names(field).includes(button.value));
   });
 }
+
+document.addEventListener('pointerdown', (event) => {
+  pressedBeside = isBeside(event);
+});
 
 document.addEventListener('click', async (event) => {
   const opener = event.target.closest('[data-open]');
@@ -70,8 +98,7 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
-  // A click on the backdrop lands on the dialog element itself.
-  if (event.target.closest('[data-close]') || event.target.matches('dialog')) {
+  if (event.target.closest('[data-close]') || (pressedBeside && isBeside(event))) {
     event.target.closest('dialog').close();
     return;
   }
@@ -87,11 +114,9 @@ document.addEventListener('click', async (event) => {
   if (copy) {
     try {
       await navigator.clipboard.writeText(copy.dataset.copy);
-      const status = copy.querySelector('[role="status"]');
-      if (status) {
-        status.textContent = 'Copied';
-        setTimeout(() => { status.textContent = ''; }, 2000);
-      }
+      showCopied(copy);
+      clearTimeout(copiedUntil);
+      copiedUntil = setTimeout(showCopied, 2000);
     } catch {
       // No clipboard access: the text is on the page and can be selected.
     }
@@ -119,6 +144,14 @@ document.addEventListener('keydown', (event) => {
     menu.open = false;
     menu.querySelector('summary').focus();
   });
+});
+
+// A menu closes when the focus goes on to something else.
+document.addEventListener('focusout', (event) => {
+  const menu = event.target.closest('details.menu[open]');
+  if (menu && event.relatedTarget && !menu.contains(event.relatedTarget)) {
+    menu.open = false;
+  }
 });
 
 // A date that is only half typed would be sent as if there was none.
@@ -181,6 +214,10 @@ document.querySelectorAll('form[data-live]').forEach((form) => {
   });
 });
 
+// theme.js follows the system until somebody has chosen, and the entry in the menu follows it.
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  document.querySelectorAll('[data-theme-toggle]').forEach(label);
+});
 document.querySelectorAll('[data-theme-toggle]').forEach(label);
 document.querySelectorAll('[data-add]').forEach((button) => mark(document.getElementById(button.dataset.add)));
 document.querySelectorAll('dialog[data-open-now]').forEach((dialog) => dialog.showModal());

@@ -7,12 +7,12 @@
 */-->
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
       th:fragment="page(title, active, content)">
-<head th:replace="~{fragments/head :: head(${title})}"></head>
+<head th:replace="~{fragments/head :: head(${title}, 'canvas')}"></head>
 <body class="app">
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="side">
-    <a class="brand" th:href="@{/home}">
+    <a class="brand" translate="no" th:href="@{/home}">
         <svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>
         Smart Wallet
     </a>
