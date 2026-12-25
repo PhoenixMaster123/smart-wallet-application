@@ -184,6 +184,14 @@ limit, and once when it is used up.
 
 E-mails are separate from that. They follow the address in the profile.
 
+## Reports
+
+Administrators see what happens on the whole platform: the money in all wallets and
+pockets, by currency and in euros, what came in from outside and went out again, the
+payments of the last 30 days and why some of them failed, and how many people are on
+each plan. The database adds everything up, so the page does not have to load every
+transaction. What people send each other is counted once and does not leave the platform.
+
 ## Layout
 
 Packages are organised by feature rather than by layer.
@@ -198,6 +206,7 @@ Packages are organised by feature rather than by layer.
 | `app.exchange` | Exchange rates, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
 | `app.budget` | The most to spend in a month, compared with that summary |
+| `app.report` | Totals over everybody, for administrators |
 | `app.web` | Controllers, DTOs and mappers |
 | `app.security` | `UserDetails` implementation |
 | `app.notification` | What people are told in the application, and the client for the e-mail service |
