@@ -2,95 +2,32 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="css/common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/nav-side-bar.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home-common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/transactions.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/demo.css?v=1.0.5">
-  <title>Transactions &middot; Smart Wallet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Activity - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.0.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
 </head>
 <body>
-<main>
-  <div class="nav-bar"></div>
-  <div class="home-section">
-    <div class="single-section-box transactions-container">
-      <table class="styled-table">
-        <thead>
-        <tr>
-          <th>Id</th>
-          <th>Status</th>
-          <th>Amount</th>
-          <th>Balance</th>
-          <th>Note</th>
-          <th>Date</th>
-        </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <p class="demo-empty" id="empty" hidden>
-        No transactions yet. Send a transfer or upgrade a subscription.
-      </p>
-    </div>
-  </div>
-</main>
-<div class="footer"></div>
-
 <script type="module">
-  import { requireUser, transactionsOf } from './js/store.js?v=1.0.5';
-  import { initPage, formatDateTime, money } from './js/ui.js?v=1.0.5';
+  import { transactionsOf } from './js/store.js?v=2.0.0';
+  import { page, html, movement, movementOf, empty } from './js/ui.js?v=2.0.0';
+  import { dateTime } from './js/format.js?v=2.0.0';
 
-  initPage('transactions');
-  const user = requireUser();
-  if (user) {
-    const rows = document.getElementById('rows');
-    const transactions = transactionsOf(user.id);
+  page('Activity', 'transactions', (user) => {
+    const rows = transactionsOf(user.id).map((transaction) => movementOf(transaction, user.username));
 
-    if (transactions.length === 0) {
-      document.getElementById('empty').hidden = false;
-    }
-
-    for (const tx of transactions) {
-      const tr = document.createElement('tr');
-
-      const idCell = document.createElement('td');
-      const link = document.createElement('a');
-      link.href = `transaction.html?id=${encodeURIComponent(tx.id)}`;
-      link.textContent = tx.id;
-      idCell.append(link);
-
-      const statusCell = document.createElement('td');
-      const status = document.createElement('p');
-      status.className = 'status active';
-      status.textContent = tx.status;
-      statusCell.append(status);
-
-      const amountCell = document.createElement('td');
-      const sign = tx.type === 'DEPOSIT' ? '+' : '-';
-      amountCell.textContent = `${sign}${money(tx.amount)} ${tx.currency}`;
-      if (tx.status === 'FAILED') {
-        amountCell.classList.add('crosslined');
-      }
-
-      const balanceCell = document.createElement('td');
-      balanceCell.textContent = `${money(tx.balanceLeft)} ${tx.currency}`;
-
-      // Description carries a username the user typed, so it is set as text.
-      const noteCell = document.createElement('td');
-      noteCell.style.textAlign = 'left';
-      noteCell.textContent = tx.status === 'SUCCEEDED' ? tx.description : tx.failureReason;
-
-      const dateCell = document.createElement('td');
-      dateCell.textContent = formatDateTime(tx.createdOn);
-
-      tr.append(idCell, statusCell, amountCell, balanceCell, noteCell, dateCell);
-      rows.append(tr);
-    }
-  }
+    return html`
+      <section class="panel">
+        ${rows.length > 0
+          ? html`<div class="rows">${rows.map((row) => movement(row, dateTime(row.createdOn)))}</div>`
+          : empty('history', 'No transactions yet', 'Money you send and receive shows up here.', html`<a class="button" href="transfers.html">Send money</a>`)}
+      </section>`;
+  });
 </script>
+<script src="js/app.js?v=2.0.0" defer></script>
 </body>
 </html>

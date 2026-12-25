@@ -9,8 +9,6 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-export const SEED_LOGIN = { username: 'example', password: 'password123' };
-
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
 // SubscriptionService.getUpgradePrice, kept in the same shape.

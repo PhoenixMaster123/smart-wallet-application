@@ -1,122 +1,273 @@
-// Shared chrome. The sidebar is identical on every signed-in page in the real
-// templates, so it is rendered from one place here rather than pasted seven
-// times, and the icons are the same paths the Thymeleaf pages use.
+// The frame and the shared pieces of the pages: templates/fragments/layout.html
+// and parts.html in JavaScript, with the same markup and the same class names.
 
-import { currentUser, signOut, refresh } from './store.js?v=1.0.5';
+import {
+  requireUser, activeSubscriptionOf, categoryOf, counterpartyOf, refresh, PLANS,
+  CATEGORY_TRANSFERS, CATEGORY_SUBSCRIPTIONS, CATEGORY_TOP_UPS,
+} from './store.js?v=2.0.0';
+import { initials, money, tone } from './format.js?v=2.0.0';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ICONS = 'images/icons.svg?v=2.0.0';
 
-/** Matches #temporals.format(..., 'dd MMM yyyy HH:mm') in the templates. */
-export function formatDateTime(iso) {
-  if (!iso) {
+/* ------------------------------------------------------------------ markup */
+
+/** Text that goes into the page as it is, because html`` made it. */
+class Markup {
+  constructor(text) {
+    this.text = text;
+  }
+
+  toString() {
+    return this.text;
+  }
+}
+
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+function fill(value) {
+  if (value instanceof Markup) {
+    return value.text;
+  }
+  if (Array.isArray(value)) {
+    return value.map(fill).join('');
+  }
+  if (value === null || value === undefined || value === false) {
     return '';
   }
-  const d = new Date(iso);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()} `
-       + `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return String(value).replace(/[&<>"']/g, (character) => ESCAPES[character]);
 }
 
-export function money(amount) {
-  return Number(amount).toFixed(2);
+/**
+ * Markup from a template literal. Everything filled in is escaped, the way
+ * th:text does it, because names and descriptions are typed by visitors.
+ */
+export function html(strings, ...values) {
+  return new Markup(strings.reduce((text, part, index) => text + fill(values[index - 1]) + part));
 }
 
-const ICONS = {
-  dashboard: '<path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M5 7h14M5 12h14M5 17h14"/>',
-  upgrade: '<path fill-rule="evenodd" d="M12 2c-.791 0-1.55.314-2.11.874l-.893.893a.985.985 0 0 1-.696.288H7.04A2.984 2.984 0 0 0 4.055 7.04v1.262a.986.986 0 0 1-.288.696l-.893.893a2.984 2.984 0 0 0 0 4.22l.893.893a.985.985 0 0 1 .288.696v1.262a2.984 2.984 0 0 0 2.984 2.984h1.262c.261 0 .512.104.696.288l.893.893a2.984 2.984 0 0 0 4.22 0l.893-.893a.985.985 0 0 1 .696-.288h1.262a2.984 2.984 0 0 0 2.984-2.984V15.7c0-.261.104-.512.288-.696l.893-.893a2.984 2.984 0 0 0 0-4.22l-.893-.893a.985.985 0 0 1-.288-.696V7.04a2.984 2.984 0 0 0-2.984-2.984h-1.262a.985.985 0 0 1-.696-.288l-.893-.893A2.984 2.984 0 0 0 12 2Zm3.683 7.73a1 1 0 1 0-1.414-1.413l-4.253 4.253-1.277-1.277a1 1 0 0 0-1.415 1.414l1.985 1.984a1 1 0 0 0 1.414 0l4.96-4.96Z" clip-rule="evenodd" fill="currentColor"/>',
-  transfers: '<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m16 10 3-3m0 0-3-3m3 3H5v3m3 4-3 3m0 0 3 3m-3-3h14v-3"/>',
-  wallets: '<path fill-rule="evenodd" d="M12 14a3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-4a3 3 0 0 1-3-3Zm3-1a1 1 0 1 0 0 2h4v-2h-4Z" clip-rule="evenodd" fill="currentColor"/><path fill-rule="evenodd" d="M12.293 3.293a1 1 0 0 1 1.414 0L16.414 6h-2.828l-1.293-1.293a1 1 0 0 1 0-1.414ZM12.414 6 9.707 3.293a1 1 0 0 0-1.414 0L5.586 6h6.828ZM4.586 7l-.056.055A2 2 0 0 0 3 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2h-4a5 5 0 0 1 0-10h4a2 2 0 0 0-1.53-1.945L17.414 7H4.586Z" clip-rule="evenodd" fill="currentColor"/>',
-  transactions: '<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 20V7m0 13-4-4m4 4 4-4m4-12v13m0-13 4 4m-4-4-4 4"/>',
-  analytics: '<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 20h16M7 20v-6m5 6V8m5 12v-9"/>',
-  dots: '<path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M12 6h.01M12 12h.01M12 18h.01"/>',
-  logout: '<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H8m12 0-4 4m4-4-4-4M9 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h2"/>',
-};
+/* ------------------------------------------------------------------ pieces */
 
-function icon(name) {
-  return `<svg class="w-6 h-6 text-gray-800 dark:text-white" aria-hidden="true" `
-       + `xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" `
-       + `viewBox="0 0 24 24">${ICONS[name]}</svg>`;
+export function icon(name) {
+  return html`<svg class="icon" aria-hidden="true"><use href="${ICONS}#${name}"></use></svg>`;
 }
 
-function link(href, label, iconName, active, extraClass = '') {
-  const cls = [extraClass, active ? 'active' : ''].filter(Boolean).join(' ');
-  return `<a href="${href}"${cls ? ` class="${cls}"` : ''}>`
-       + `<p>${label}</p>${icon(iconName)}</a>`;
+export function brand(href) {
+  return html`<a class="brand" href="${href}"><svg class="brand-mark" aria-hidden="true"><use href="${ICONS}#mark"></use></svg>Smart Wallet</a>`;
 }
 
-/** Renders the sidebar into <div class="nav-bar">, marking `active` as current. */
-export function renderSidebar(active) {
-  const host = document.querySelector('.nav-bar');
-  if (!host) {
-    return;
+/** Initials on a colour of their own, under the picture if there is one. */
+export function avatar(name, picture) {
+  // Only web addresses: the field takes whatever a visitor types into it.
+  const link = /^https?:\/\//i.test(picture || '') ? picture : null;
+  return html`<span class="avatar tone-${tone(name)}" aria-hidden="true"><span>${initials(name)}</span>${
+    link && html`<img alt="" referrerpolicy="no-referrer" src="${link}">`}</span>`;
+}
+
+export function iconAvatar(name) {
+  return html`<span class="avatar" aria-hidden="true">${icon(name)}</span>`;
+}
+
+/** DtoMapper.toMovement: a transaction as one row of a feed. */
+export function movementOf(transaction, username) {
+  const incoming = transaction.type === 'DEPOSIT';
+  const row = {
+    ...transaction,
+    incoming,
+    failed: transaction.status === 'FAILED',
+    person: false,
+  };
+
+  switch (categoryOf(transaction)) {
+    case CATEGORY_TRANSFERS:
+      return { ...row, title: counterpartyOf(transaction, username), action: incoming ? 'Received' : 'Sent', person: true };
+    case CATEGORY_SUBSCRIPTIONS: {
+      const plan = PLANS.find(({ type }) => transaction.description.endsWith(` ${type}`));
+      return { ...row, title: plan ? `${plan.name} plan` : 'Plan', action: 'Plan payment', icon: 'crown' };
+    }
+    case CATEGORY_TOP_UPS:
+      return { ...row, title: 'Money added', action: 'Top-up', icon: 'plus' };
+    default:
+      return { ...row, title: transaction.description, action: incoming ? 'Received' : 'Paid', icon: 'receipt-text' };
   }
-  const user = currentUser();
-  host.innerHTML = `
-    <div class="side-bar-container">
-      <nav>
-        <div class="side_navbar">
-          <div class="smart-wallet-nav-bar">
-            <div class="smart-wallet-nav-bar-name">Smart Wallet</div>
-            <div class="smart-wallet-nav-bar-version">v1.0.0</div>
-          </div>
-          <div class="func-block">
-            ${link('home.html', 'Dashboard', 'dashboard', active === 'home')}
-            ${link('subscriptions.html', 'Upgrade', 'upgrade', active === 'subscriptions', 'special-gold')}
-          </div>
-          <div class="func-block">
-            <span>Quick Link</span>
-            ${link('transfers.html', 'Transfers', 'transfers', active === 'transfers')}
-            ${link('wallets.html', 'Wallets', 'wallets', active === 'wallets')}
-            ${link('transactions.html', 'Transactions', 'transactions', active === 'transactions')}
-            ${link('analytics.html', 'Analytics', 'analytics', active === 'analytics')}
-          </div>
-          <div class="func-block">
-            <span>Utility</span>
-            ${link('subscription-history.html', 'Subscription History', 'dots', active === 'history')}
-            ${link('notifications.html', 'Notifications', 'dots', active === 'notifications')}
-          </div>
-          ${user && user.role === 'ADMIN' ? `
-          <div class="func-block admin-func-block">
-            <span>Admin</span>
-            ${link('users.html', 'Users', 'dots', active === 'users')}
-          </div>` : ''}
-          <div class="func-block">
-            <a class="logout" href="#" data-logout><p>Logout</p>${icon('logout')}</a>
-          </div>
-        </div>
-      </nav>
+}
+
+/** One row of a feed. `when` is what the page wants to say about the time. */
+export function movement(row, when) {
+  return html`
+    <a class="row${row.failed && ' row-failed'}" href="transaction.html?id=${encodeURIComponent(row.id)}">
+      ${row.person ? avatar(row.title) : iconAvatar(row.icon)}
+      <span class="row-text"><strong>${row.title}</strong><span>${row.failed ? row.failureReason : row.action}, ${when}</span></span>
+      <span class="row-end">
+        <strong class="num${row.incoming && !row.failed && ' gain'}">${row.incoming ? '+' : '-'}${money(row.amount, row.currency)}</strong>
+        ${row.failed && html`<span>Failed</span>`}
+      </span>
+    </a>`;
+}
+
+/** The mark of the app as a chart: a capsule per week, all on one scale. */
+export function capsules(summary, detailed) {
+  const title = `Money in and out per week, the last ${summary.weeks.length} weeks`;
+  return html`
+    <div class="capsules${detailed && ' capsules-labelled'}" style="--axis: ${summary.axis}" role="${detailed ? 'group' : 'img'}" aria-label="${title}">
+      ${summary.weeks.map((week) => html`
+        <div class="capsule" style="--in: ${week.moneyIn / summary.range}; --out: ${week.moneyOut / summary.range}"
+             ${detailed && html`tabindex="0" role="img" aria-label="Week of ${week.label}: ${money(week.moneyIn)} in, ${money(week.moneyOut)} out"`}>
+          ${week.moneyIn > 0 && html`<span class="capsule-in"></span>`}${week.moneyOut > 0 && html`<span class="capsule-out"></span>`}
+          ${week.moneyIn === 0 && week.moneyOut === 0 && html`<span class="capsule-none"></span>`}
+          ${detailed && html`<span class="capsule-label">${week.label}</span>`}
+          <span class="capsule-tip" aria-hidden="true"><span>Week of ${week.label}</span><span>In ${money(week.moneyIn)}</span><span>Out ${money(week.moneyOut)}</span></span>
+        </div>`)}
     </div>`;
-
-  host.querySelector('[data-logout]').addEventListener('click', (e) => {
-    e.preventDefault();
-    signOut();
-    window.location.href = 'index.html?logout=true';
-  });
 }
 
-/** Footer text follows fragments/footer.html, which differs for an admin. */
-export function renderFooter() {
-  const footer = document.querySelector('.footer');
-  if (!footer) {
+export const key = html`<p class="key"><span><i></i>Money in</span><span><i></i>Money out</span></p>`;
+
+function categoryIcon(category) {
+  return { [CATEGORY_TRANSFERS]: 'send', [CATEGORY_SUBSCRIPTIONS]: 'crown', [CATEGORY_TOP_UPS]: 'plus' }[category] ?? 'receipt-text';
+}
+
+/** Amounts by name, largest first. */
+export function ranked(entries, people) {
+  return html`
+    <ul class="ranked">
+      ${entries.map((entry) => html`
+        <li>
+          ${people ? avatar(entry.name) : iconAvatar(categoryIcon(entry.name))}
+          <span class="ranked-name">${entry.name}</span>
+          <span class="num">${money(entry.amount)}</span>
+          <span class="bar" aria-hidden="true"><span style="width: ${entry.share * 100}%"></span></span>
+          <span class="ranked-share">${Math.round(entry.share * 100)}%</span>
+        </li>`)}
+    </ul>`;
+}
+
+export function empty(name, title, text, action) {
+  return html`<div class="empty">${icon(name)}<h2>${title}</h2><p>${text}</p>${action}</div>`;
+}
+
+/** The options of a wallet field. A frozen wallet is listed but cannot be chosen. */
+export function walletOptions(wallets) {
+  const chosen = wallets.find((wallet) => wallet.status === 'ACTIVE');
+  return wallets.map((wallet) => html`
+    <option value="${wallet.id}" ${wallet.status !== 'ACTIVE' && 'disabled'} ${wallet === chosen && 'selected'}>${
+      wallet.nickname}, ${money(wallet.balance, wallet.currency)}${wallet.status !== 'ACTIVE' && ' (frozen)'}</option>`);
+}
+
+/* ------------------------------------------------------------------- frame */
+
+const PAGES = [
+  ['home', 'house', 'Home'],
+  ['wallets', 'wallet', 'Wallets'],
+  ['transfers', 'send', 'Send money'],
+  ['transactions', 'history', 'Activity'],
+  ['analytics', 'chart-no-axes-column', 'Analytics'],
+];
+const ADMIN_PAGES = [
+  ['users', 'users', 'Users'],
+  ['reports', 'gauge', 'Reports'],
+];
+
+function links(pages, active) {
+  return pages.map(([page, symbol, text]) => html`
+    <a href="${page}.html" ${page === active && html`aria-current="page"`}>${icon(symbol)}<span>${text}</span></a>`);
+}
+
+function frame(title, active, user, content) {
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
+  const plan = PLANS.find(({ type }) => type === (activeSubscriptionOf(user.id)?.type ?? 'DEFAULT'));
+  const admin = user.role === 'ADMIN';
+
+  return html`
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="side">
+      ${brand('home.html')}
+      <nav class="nav" aria-label="Main">${links(PAGES, active)}</nav>
+      ${admin && html`<nav class="nav nav-end" aria-label="Administration">${links(ADMIN_PAGES, active)}</nav>`}
+    </div>
+    <header class="top">
+      <h1>${title}</h1>
+      <a class="icon-button" href="notifications.html" aria-label="Notifications" ${active === 'notifications' && html`aria-current="page"`}>${icon('bell')}</a>
+      <details class="menu">
+        <summary aria-label="Your account">${avatar(name, user.profilePicture)}</summary>
+        <div class="menu-panel">
+          <p class="menu-who"><strong>${name}</strong><span class="muted small">${user.username}, ${plan.name} plan</span></p>
+          <hr>
+          <a href="profile.html">${icon('user')}Profile</a>
+          <a href="subscriptions.html">${icon('crown')}Plans</a>
+          <button type="button" data-theme-toggle>${icon('moon')}<span>Use dark theme</span></button>
+          ${admin && html`<div class="menu-phone"><hr>${ADMIN_PAGES.map(([page, symbol, text]) => html`<a href="${page}.html">${icon(symbol)}${text}</a>`)}</div>`}
+          <hr>
+          <a href="index.html?logout=true">${icon('log-out')}Log out</a>
+        </div>
+      </details>
+    </header>
+    <main class="main" id="main">${content}</main>
+    <footer class="foot">© 2026 Smart Wallet</footer>
+    <nav class="tabs" aria-label="Main">${links(PAGES.filter(([page]) => page !== 'transfers'), active)}</nav>`;
+}
+
+/**
+ * Draws a signed-in page: the frame, and in it what `content` returns for the
+ * user. Sends visitors who may not see it somewhere else, like the application.
+ */
+export function page(title, active, content, { adminOnly = false } = {}) {
+  const user = requireUser();
+  if (!user) {
     return;
   }
-  const user = currentUser();
-  const which = user && user.role === 'ADMIN' ? 'Admin Footer' : 'Normal Footer';
-  footer.innerHTML = `<p>&copy; 2025 Smart Wallet. All rights reserved. ${which}</p>`;
+  if (adminOnly && user.role !== 'ADMIN') {
+    window.location.replace('home.html');
+    return;
+  }
+  document.title = `${title} - Smart Wallet`;
+  document.body.className = 'app';
+  document.body.insertAdjacentHTML('afterbegin', frame(title, active, user, content(user)));
 }
 
-/** Draws the chrome every signed-in page shares. */
-export function initPage(active) {
-  renderSidebar(active);
-  renderFooter();
+// The back button can restore a page from memory, drawn before the visitor's
+// last transfer. Draw it again from what is stored now.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    refresh();
+  }
+});
 
-  // A page restored from the back/forward cache keeps the state it was frozen
-  // with, so an admin who has just changed a role would come back to a sidebar
-  // and a table drawn from the old registry. Redraw from what is stored now.
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) {
-      refresh();
+/* ------------------------------------------------------------------- forms */
+
+/** Puts a message under a field, as the templates do with #fields.errors. */
+export function showErrors(form, errors) {
+  form.querySelectorAll('.error').forEach((message) => message.remove());
+  form.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
+
+  Object.entries(errors).forEach(([name, message], index) => {
+    const input = form.elements[name];
+    const id = `${input.id}-error`;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', id);
+    input.closest('.field').insertAdjacentHTML('beforeend', html`<p class="error" id="${id}">${message}</p>`);
+    if (index === 0) {
+      input.focus();
     }
   });
+}
+
+/**
+ * Handles the forms of a page by their data-do name. A handler gets the values
+ * and either moves on to another page or returns { field: message }.
+ */
+export function onSubmit(handlers) {
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    const handler = handlers[form.dataset.do];
+    if (!handler) {
+      return;
+    }
+    event.preventDefault();
+    const values = Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, value.trim()]));
+    showErrors(form, handler(values, form) ?? {});
+  });
+}
+
+export function open(path) {
+  window.location.href = path;
 }

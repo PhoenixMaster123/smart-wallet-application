@@ -2,87 +2,83 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="css/common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/form.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/demo.css?v=1.0.5">
-  <title>Login &middot; Smart Wallet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Log in - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.0.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.0.0">
 </head>
-<body>
-
-<main>
-  <section class="section full-height">
-
-    <div class="container">
-      <a href="../index.html" class="logo-big">
-        <img src="images/smart-wallet-text-only.png" alt="Logo Image">
-      </a>
-    </div>
-
-    <form class="form" id="login-form" novalidate>
-
-      <h3>Login Here</h3>
-
-      <div class="demo-info-box">
-        <strong>Default demo accounts (click to fill):</strong>
-        <a href="#" onclick="event.preventDefault(); document.getElementById('username').value='example'; document.getElementById('password').value='password123';">
-          User: <code>example</code> &bull; Password: <code>password123</code>
-        </a>
-        <a href="#" onclick="event.preventDefault(); document.getElementById('username').value='admin'; document.getElementById('password').value='password123';">
-          Admin: <code>admin</code> &bull; Password: <code>password123</code>
-        </a>
+<body class="sign">
+<div class="sign-side">
+  <a class="brand" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.0.0#mark"></use></svg>Smart Wallet</a>
+  <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
+    <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
+    <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
+    <path d="M90 26a26 26 0 0 1 52 0V129.7A33 33 0 0 0 90 129.7z"/>
+    <path d="M90 150a26 26 0 0 1 52 0v37a26 26 0 0 1-52 0z"/>
+    <path d="M180 74a26 26 0 0 1 52 0V138.7A33 33 0 0 0 180 138.7z"/>
+    <path d="M180 159a26 26 0 0 1 52 0v75a26 26 0 0 1-52 0z"/>
+  </svg>
+</div>
+<main class="sign-main">
+  <div class="sign-box">
+    <h1>Log in</h1>
+    <p class="notice notice-loss" role="alert" id="problem" hidden></p>
+    <div class="demo-accounts">
+      <p>This is a demo. Fill in one of its accounts:</p>
+      <div class="button-row">
+        <button class="button button-soft button-small" type="button" data-account="example">example, a user</button>
+        <button class="button button-soft button-small" type="button" data-account="admin">admin, an admin</button>
       </div>
-
-      <p class="alert-warning" id="login-error" hidden></p>
-
-      <label for="username">Username</label>
-      <input type="text" placeholder="Username" id="username" name="username" autocomplete="username">
-
-      <label for="password">Password</label>
-      <input type="password" placeholder="Password" id="password" name="password" autocomplete="current-password">
-
-      <button type="submit">Log In</button>
-
-      <p class="form-already">
-        Don't have an account? <a href="register.html">Register now</a>!
-      </p>
-
+    </div>
+    <form class="form" data-do="login">
+      <div class="field">
+        <label for="username">Username</label>
+        <input class="input" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required id="username" name="username">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input class="input" type="password" autocomplete="current-password" required id="password" name="password">
+      </div>
+      <button class="button button-wide" type="submit">Log in</button>
     </form>
-
-  </section>
+    <p class="muted">New here? <a href="register.html">Create an account</a></p>
+  </div>
 </main>
-<div class="footer"><p>&copy; 2025 Smart Wallet. All rights reserved.</p></div>
-
 <script type="module">
-  import { signIn, signOut, currentUser } from './js/store.js?v=1.0.5';
+  import { signIn, signOut, currentUser } from './js/store.js?v=2.0.0';
+  import { onSubmit, open } from './js/ui.js?v=2.0.0';
 
-  const isLogout = new URLSearchParams(window.location.search).has('logout');
-  if (isLogout) {
+  if (new URLSearchParams(window.location.search).has('logout')) {
     signOut();
   } else if (currentUser()) {
-    window.location.href = 'home.html';
+    open('home.html');
   }
 
-  const form = document.getElementById('login-form');
-  const error = document.getElementById('login-error');
+  const form = document.querySelector('form');
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const username = document.getElementById('username').value.trim();
-    const password = document.getElementById('password').value;
+  document.querySelectorAll('[data-account]').forEach((button) => button.addEventListener('click', () => {
+    form.elements.username.value = button.dataset.account;
+    form.elements.password.value = 'password123';
+    form.querySelector('button').focus();
+  }));
 
-    if (signIn(username, password)) {
-      window.location.href = 'home.html';
-      return;
-    }
-
-    error.textContent = 'Invalid username or password';
-    error.hidden = false;
+  onSubmit({
+    login({ username, password }) {
+      if (signIn(username, password)) {
+        return open('home.html');
+      }
+      const problem = document.getElementById('problem');
+      problem.textContent = 'Wrong username or password.';
+      problem.hidden = false;
+      return {};
+    },
   });
 </script>
+<script src="js/app.js?v=2.0.0" defer></script>
 </body>
 </html>

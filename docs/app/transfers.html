@@ -2,120 +2,69 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="css/common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/nav-side-bar.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home-common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/transfer.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/demo.css?v=1.0.5">
-  <title>Transfers &middot; Smart Wallet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Send money - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.0.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
 </head>
 <body>
-<main>
-  <div class="nav-bar"></div>
-  <div class="home-section">
-    <div class="single-section-box transfer-container">
-      <div class="transfer-section">
-
-        <h2>Transfer Funds</h2>
-
-        <form class="transfer-form" id="transfer-form" novalidate>
-
-          <label for="walletId">Select Wallet</label>
-          <select id="walletId" name="walletId"></select>
-
-          <label for="toUsername">Recipient Username</label>
-          <input type="text" id="toUsername" name="recipientUsername" placeholder="Enter recipient's username">
-
-          <label for="amount">Amount</label>
-          <input type="number" id="amount" name="amount" placeholder="Enter amount to send" min="1" step="0.01">
-
-          <p class="alert-warning" id="transfer-error" hidden></p>
-
-          <button type="submit" class="profile-actions-button">
-            <p>Send</p>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M10.4995 13.5001L20.9995 3.00005M10.6271 13.8281L13.2552 20.5861C13.4867 21.1815 13.6025 21.4791 13.7693 21.566C13.9139 21.6414 14.0862 21.6415 14.2308 21.5663C14.3977 21.4796 14.5139 21.1821 14.7461 20.587L21.3364 3.69925C21.5461 3.16207 21.6509 2.89348 21.5935 2.72185C21.5437 2.5728 21.4268 2.45583 21.2777 2.40604C21.1061 2.34871 20.8375 2.45352 20.3003 2.66315L3.41258 9.25349C2.8175 9.48572 2.51997 9.60183 2.43326 9.76873C2.35809 9.91342 2.35819 10.0857 2.43353 10.2303C2.52043 10.3971 2.81811 10.5128 3.41345 10.7444L10.1715 13.3725C10.2923 13.4195 10.3527 13.443 10.4036 13.4793C10.4487 13.5114 10.4881 13.5509 10.5203 13.596C10.5566 13.6468 10.5801 13.7073 10.6271 13.8281Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-          </button>
-        </form>
-
-        <p class="demo-empty" style="padding-top:16px" id="recipients"></p>
-      </div>
-    </div>
-  </div>
-</main>
-<div class="footer"></div>
-
 <script type="module">
-  import { requireUser, walletsOf, transfer, otherUsers } from './js/store.js?v=1.0.5';
-  import { initPage, money } from './js/ui.js?v=1.0.5';
+  import { walletsOf, transfer, otherUsers, currentUser } from './js/store.js?v=2.0.0';
+  import { page, html, walletOptions, onSubmit, open } from './js/ui.js?v=2.0.0';
 
-  initPage('transfers');
-  const user = requireUser();
-  if (user) {
-    const select = document.getElementById('walletId');
-    for (const wallet of walletsOf(user.id)) {
-      const option = document.createElement('option');
-      option.value = wallet.id;
-      const statusLabel = wallet.status === 'ACTIVE' ? '' : ' (INACTIVE)';
-      option.textContent = `${wallet.nickname}${statusLabel} - ${money(wallet.balance)} EUR`;
-      if (wallet.status !== 'ACTIVE') {
-        option.disabled = true;
+  page('Send money', 'transfers', (user) => html`
+    <section class="panel narrow">
+      <form class="form" data-do="send" novalidate>
+        <div class="field">
+          <label for="amount">Amount</label>
+          <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount">
+        </div>
+        <div class="field">
+          <label for="recipient">To</label>
+          <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" id="recipient" name="recipient">
+          <p class="hint">Accounts in this demo: ${otherUsers(user.id).map(({ username }) => username).join(', ')}</p>
+        </div>
+        <div class="field">
+          <label for="wallet">From</label>
+          <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id))}</select>
+        </div>
+        <button class="button button-wide" type="submit">Send money</button>
+      </form>
+    </section>`);
+
+  onSubmit({
+    // The checks of TransferRequest, then WalletService.transfer.
+    send({ amount, recipient, wallet }) {
+      const errors = {};
+      if (amount === '') {
+        errors.amount = 'Enter an amount';
+      } else if (Number.isNaN(Number(amount))) {
+        errors.amount = 'Enter an amount like 12.50';
+      } else if (Number(amount) <= 0) {
+        errors.amount = 'Enter an amount above zero';
       }
-      select.append(option);
-    }
-    const firstActive = walletsOf(user.id).find((w) => w.status === 'ACTIVE');
-    if (firstActive) {
-      select.value = firstActive.id;
-    }
-
-    // The application looks a recipient up by exact username, so the page
-    // names the accounts the seeded registry actually holds.
-    const recipients = otherUsers(user.id);
-    const toUsername = document.getElementById('toUsername');
-    if (recipients.length > 0) {
-      toUsername.value = recipients[0].username;
-      document.getElementById('recipients').innerHTML =
-        `Accounts that can receive funds: ${recipients.map((u) => `<strong>${u.username}</strong>`).join(', ')}.`;
-    }
-
-    const error = document.getElementById('transfer-error');
-
-    document.getElementById('transfer-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      error.hidden = true;
-
-      const walletId = select.value;
-      const recipient = document.getElementById('toUsername').value.trim();
-      const amount = Number(document.getElementById('amount').value);
-
-      // Mirrors @NotBlank / @NotNull @Positive on TransferRequest.
-      if (!recipient) {
-        error.textContent = 'Invalid recipient';
-        error.hidden = false;
-        return;
+      if (recipient === '') {
+        errors.recipient = 'Enter the username of the person you are sending to';
       }
-      if (!Number.isFinite(amount) || amount <= 0) {
-        error.textContent = 'Invalid amount';
-        error.hidden = false;
-        return;
+      if (!wallet) {
+        errors.wallet = 'Choose a wallet';
+      }
+      if (Object.keys(errors).length > 0) {
+        return errors;
       }
 
-      const result = transfer(user, walletId, recipient, amount);
+      const result = transfer(currentUser(), wallet, recipient, Number(amount));
       if (result.error) {
-        error.textContent = result.error;
-        error.hidden = false;
-        return;
+        return { recipient: result.error };
       }
-
-      window.location.href = `transaction.html?id=${encodeURIComponent(result.transaction.id)}`;
-    });
-  }
+      return open(`transaction.html?id=${encodeURIComponent(result.transaction.id)}`);
+    },
+  });
 </script>
+<script src="js/app.js?v=2.0.0" defer></script>
 </body>
 </html>
