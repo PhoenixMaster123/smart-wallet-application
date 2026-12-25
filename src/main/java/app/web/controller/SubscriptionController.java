@@ -1,5 +1,6 @@
 package app.web.controller;
 
+import app.exception.RejectedException;
 import app.security.UserData;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
@@ -79,8 +80,14 @@ public class SubscriptionController {
             return plansPage(user, upgradeRequest);
         }
 
-        Transaction transaction = subscriptionService.upgrade(user, upgradeRequest, subscriptionType);
+        try {
+            Transaction transaction = subscriptionService.upgrade(user, upgradeRequest, subscriptionType);
 
-        return new ModelAndView("redirect:/transactions/" + transaction.getId());
+            return new ModelAndView("redirect:/transactions/" + transaction.getId());
+        } catch (RejectedException e) {
+            bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+
+            return plansPage(user, upgradeRequest);
+        }
     }
 }

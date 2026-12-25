@@ -13,9 +13,10 @@ public class WalletUtils {
             return false;
         }
 
-        SubscriptionType subscriptionType = user.getSubscriptions().get(0).getType();
-        int walletSize = user.getWallets().size();
+        return isEligibleToUnlockNewWallet(user.getPlan(), user.getWallets().size());
+    }
 
-        return subscriptionType != SubscriptionType.DEFAULT && walletSize < subscriptionType.getWalletLimit();
+    public static boolean isEligibleToUnlockNewWallet(SubscriptionType plan, int walletCount) {
+        return plan != SubscriptionType.DEFAULT && walletCount < plan.getWalletLimit();
     }
 }

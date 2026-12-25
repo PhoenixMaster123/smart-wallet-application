@@ -154,10 +154,13 @@
 }
 
 .menu > summary {
-  display: block;
   border-radius: 50%;
   cursor: pointer;
   list-style: none;
+}
+
+.menu > summary:not(.icon-button) {
+  display: block;
 }
 
 .menu > summary::-webkit-details-marker {
