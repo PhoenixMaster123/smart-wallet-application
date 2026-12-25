@@ -1,5 +1,7 @@
 package app.wallet;
 
+import app.budget.model.Budget;
+import app.budget.service.BudgetService;
 import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
@@ -14,6 +16,7 @@ import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
 import app.subscription.service.SubscriptionService;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.user.model.Country;
 import app.user.model.User;
@@ -22,6 +25,7 @@ import app.wallet.model.Wallet;
 import app.wallet.repository.WalletRepository;
 import app.wallet.service.WalletService;
 import app.web.dto.AskRequest;
+import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
 import app.web.dto.ExchangeRequest;
 import app.web.dto.PocketRequest;
@@ -41,6 +45,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -88,6 +93,9 @@ public class SimultaneousPaymentsTests {
     private PaymentRequestService requestService;
 
     @Autowired
+    private BudgetService budgetService;
+
+    @Autowired
     private WalletRepository walletRepository;
 
     @Autowired
@@ -112,7 +120,7 @@ public class SimultaneousPaymentsTests {
                     + " (select id from users where username = ?)", user.getUsername());
         }
         for (User user : users) {
-            for (String table : List.of("transaction", "card", "pocket", "subscription", "wallet")) {
+            for (String table : List.of("transaction", "budget", "card", "pocket", "subscription", "wallet")) {
                 jdbcTemplate.update("delete from " + table
                         + " where owner_id in (select id from users where username = ?)", user.getUsername());
             }
@@ -396,6 +404,19 @@ public class SimultaneousPaymentsTests {
 
         assertThat(balanceOf(dora)).isEqualByComparingTo("17.00");
         assertThat(balanceOf(emil)).isEqualByComparingTo("23.00");
+    }
+
+    @Test
+    @DisplayName("Setting the same budget four times at once sets it once")
+    void whenABudgetIsSetTogether_thenThereIsOnlyOne() throws Exception {
+        for (TransactionCategory category : Arrays.asList(TransactionCategory.GROCERIES, null)) {
+            BudgetRequest request = BudgetRequest.builder().category(category).amount(BigDecimal.TEN).build();
+
+            List<Budget> created = atOnce(Collections.nCopies(4, orNull(() -> budgetService.create(dora, request))));
+
+            assertThat(created).filteredOn(Objects::nonNull).hasSize(1);
+        }
+        assertThat(budgetService.getProgress(dora.getId())).hasSize(2);
     }
 
     private UUID ask(User requester, User payer, String amount) {

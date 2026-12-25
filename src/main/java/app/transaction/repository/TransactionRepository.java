@@ -17,6 +17,8 @@ public interface TransactionRepository
 
     List<Transaction> findAllByOwnerId(UUID userId);
 
+    List<Transaction> findAllByOwnerIdAndCreatedOnGreaterThanEqual(UUID userId, LocalDateTime from);
+
     List<Transaction> findByOwnerIdOrderByCreatedOnDesc(UUID userId, Limit limit);
 
     /** @param wallet the id of one of the owner's wallets, on either side of the movement */

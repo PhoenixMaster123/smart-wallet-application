@@ -3,11 +3,14 @@
       th:replace="~{fragments/layout :: page('Analytics', 'analytics', ~{::main})}">
 <body>
 <main class="main" id="main">
-    <nav class="segments" aria-label="Period">
-        <a th:href="@{/analytics(period=30)}" th:aria-current="${period == '30'} ? 'true'">30 days</a>
-        <a th:href="@{/analytics(period=90)}" th:aria-current="${period == '90'} ? 'true'">90 days</a>
-        <a th:href="@{/analytics(period='all')}" th:aria-current="${period == 'all'} ? 'true'">All time</a>
-    </nav>
+    <div class="switches">
+        <nav th:replace="~{fragments/parts :: analytics-tabs('spending')}"></nav>
+        <nav class="segments" aria-label="Period">
+            <a th:href="@{/analytics(period=30)}" th:aria-current="${period == '30'} ? 'true'">30 days</a>
+            <a th:href="@{/analytics(period=90)}" th:aria-current="${period == '90'} ? 'true'">90 days</a>
+            <a th:href="@{/analytics(period='all')}" th:aria-current="${period == 'all'} ? 'true'">All time</a>
+        </nav>
+    </div>
 
     <section class="panel" aria-label="Summary">
         <dl class="figures">

@@ -84,6 +84,11 @@ public class TransactionService {
         return transactionRepository.findAllByOwnerId(userId);
     }
 
+    /** Everything from that moment on. */
+    public List<Transaction> getAllSince(UUID userId, LocalDateTime from) {
+        return transactionRepository.findAllByOwnerIdAndCreatedOnGreaterThanEqual(userId, from);
+    }
+
     /** The newest first, no more than {@code count} of them. */
     public List<Transaction> getLatestByUserId(UUID userId, int count) {
         return transactionRepository.findByOwnerIdOrderByCreatedOnDesc(userId, Limit.of(count));
