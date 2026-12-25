@@ -6,8 +6,13 @@
 //   data-fill="id"     puts the button's value into the field with that id
 //   data-theme-toggle  switches between the light and the dark theme
 //   data-copy="text"   copies the text and says so
+//   data-swap="a b"    exchanges the values of the fields with these two ids
 //   data-open-now      on a dialog: open it as soon as the page loads, which is
 //                      how a form that came back with errors is shown again
+//   data-live="id"     on a form: asks the server for the page again whenever a field
+//                      changes, and shows its new version of the element with that id
+//
+// A link can lead to a dialog as well: /wallets?open=open-wallet
 
 function label(button) {
   const dark = document.documentElement.dataset.theme === 'dark';
@@ -32,6 +37,14 @@ document.addEventListener('click', async (event) => {
     const field = document.getElementById(filler.dataset.fill);
     field.value = filler.value;
     field.focus();
+    return;
+  }
+
+  const swapper = event.target.closest('[data-swap]');
+  if (swapper) {
+    const [one, other] = swapper.dataset.swap.split(' ').map((id) => document.getElementById(id));
+    [one.value, other.value] = [other.value, one.value];
+    one.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
 
@@ -98,7 +111,46 @@ window.addEventListener('pageshow', () => {
   document.querySelectorAll('form[data-sent]').forEach((form) => delete form.dataset.sent);
 });
 
+document.querySelectorAll('form[data-live]').forEach((form) => {
+  const part = document.getElementById(form.dataset.live);
+  let waiting;
+  let asking;
+
+  async function refresh() {
+    asking = new AbortController();
+    const typed = new FormData(form);
+    typed.delete('_csrf');
+    try {
+      const answer = await fetch(`${form.action}?${new URLSearchParams(typed)}`, { signal: asking.signal });
+      const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+      const fresh = page.getElementById(part.id);
+      if (fresh) {
+        const focused = part.contains(document.activeElement);
+        part.replaceChildren(...fresh.childNodes);
+        if (focused) {
+          part.querySelector('button')?.focus();
+        }
+      }
+    } catch {
+      // Overtaken by the next change, or offline: the server checks everything again anyway.
+    }
+  }
+
+  form.addEventListener('input', () => {
+    clearTimeout(waiting);
+    asking?.abort();
+    waiting = setTimeout(refresh, 200);
+  });
+});
+
 document.querySelectorAll('[data-theme-toggle]').forEach(label);
 document.querySelectorAll('dialog[data-open-now]').forEach((dialog) => dialog.showModal());
+
+const asked = new URLSearchParams(location.search).get('open');
+if (asked) {
+  document.querySelector(`dialog[id="${CSS.escape(asked)}"]:not([open])`)?.showModal();
+  // Coming back to the page later does not open it once more.
+  history.replaceState(null, '', location.pathname);
+}
 // A form that came back with errors starts at the first field that has one.
 document.querySelector('[aria-invalid="true"]')?.focus();

@@ -23,6 +23,7 @@
             <ul>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.walletLimit == 1} ? '1 wallet' : |Up to ${plan.walletLimit} wallets|">Up to 2 wallets</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Free transfers to other users</li>
+                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.exchangeFee.signum() == 0} ? 'No fee when you exchange money' : |${plan.exchangeFeeLabel} fee when you exchange money|">0.5% fee when you exchange money</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Spending analytics</li>
             </ul>
             <button class="button" type="button" th:unless="${own}" th:data-open="|plan-${plan.name()}|" th:text="${action}">Switch to Premium</button>
@@ -40,7 +41,7 @@
                         <label th:for="|wallet-${plan.name()}|">Pay from</label>
                         <select class="input" name="walletId" th:id="|wallet-${plan.name()}|">
                             <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
-                                    th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
+                                    th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}${price.signum() == 0 or @format.code(wallet.currency) == 'EUR' ? '' : ', you pay ' + @format.money(rates.price(price, wallet.currency), wallet.currency)}|">Vault Zero, €36.03</option>
                         </select>
                     </div>
                     <button class="button button-wide" type="submit" th:text="${price.signum() == 0} ? ${action} : |Pay ${@format.euro(price)}|">Pay €19.99</button>

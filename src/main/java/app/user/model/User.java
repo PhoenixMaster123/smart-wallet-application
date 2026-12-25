@@ -81,4 +81,8 @@ public class User {
     public SubscriptionType getPlan() {
         return subscriptions.isEmpty() ? SubscriptionType.DEFAULT : subscriptions.get(0).getType();
     }
+
+    public boolean isMultiCurrency() {
+        return wallets.stream().map(Wallet::getCurrency).distinct().count() > 1;
+    }
 }

@@ -28,6 +28,16 @@ public class ViewFormatUTest {
     }
 
     @Test
+    @DisplayName("A rate has five digits that count, however small it is")
+    void whenRate_thenBothCurrenciesAreNamed() {
+        Currency sek = Currency.getInstance("SEK");
+
+        assertThat(format.rate(new BigDecimal("11.23800000"), EUR, sek)).isEqualTo("1 EUR = 11.238 SEK");
+        assertThat(format.rate(new BigDecimal("0.08898381"), sek, EUR)).isEqualTo("1 SEK = 0.088984 EUR");
+        assertThat(format.rate(new BigDecimal("10.00000000"), EUR, sek)).isEqualTo("1 EUR = 10 SEK");
+    }
+
+    @Test
     @DisplayName("The two parts of a balance add up to the whole, so they can be set in different sizes")
     void whenMajorAndMinor_thenTogetherTheyAreTheFullAmount() {
         BigDecimal balance = new BigDecimal("20345.07");

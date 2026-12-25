@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Currency;
 import java.util.List;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -36,6 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The activity feed, its filters and its statement, and the form that sends money. */
 public class TransactionPagesTests extends SignedInPages {
+
+    private static final Currency EUR = Currency.getInstance("EUR");
 
     private static final Pattern TITLE = Pattern.compile("class=\"row-text\">\\s*<strong>([^<]*)</strong>");
 
@@ -211,7 +214,7 @@ public class TransactionPagesTests extends SignedInPages {
     @Test
     void whenFilteringByWallet_thenOnlyItsOwnMovementsAreShown() throws Exception {
         anna = switchTo(SubscriptionType.PREMIUM, anna);
-        Wallet savings = walletService.open(anna, "Savings");
+        Wallet savings = walletService.open(anna, "Savings", EUR);
         walletService.topUp(anna, savings.getId(), new BigDecimal("33"));
 
         String html = activity("?wallet=" + savings.getId());

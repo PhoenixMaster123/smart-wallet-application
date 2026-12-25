@@ -114,6 +114,17 @@ Fonts: [Onest](https://github.com/googlefonts/onest) and
 [Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font
 License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
 
+## Currencies
+
+`application.properties` says what one euro buys (`exchange.rates.USD=1.0695`) and
+from which day the rates are. Every currency with a rate can be chosen for a
+wallet. The rates change only when this file does; the demo has its own copy in
+`docs/app/js/rates.js`, and a test compares the two.
+
+Money that arrives in another currency is rounded down to whole cents and prices
+are rounded up, so exchanging there and back never creates money. Totals and
+analytics are in euros.
+
 ## Layout
 
 Packages are organised by feature rather than by layer.
@@ -121,6 +132,7 @@ Packages are organised by feature rather than by layer.
 | Package | Holds |
 | --- | --- |
 | `app.user`, `app.wallet`, `app.transaction`, `app.subscription` | Model, repository and service per feature |
+| `app.exchange` | Exchange rates, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
 | `app.web` | Controllers, DTOs and mappers |
 | `app.security` | `UserDetails` implementation |

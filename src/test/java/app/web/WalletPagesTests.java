@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Currency;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +20,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 public class WalletPagesTests extends SignedInPages {
 
+    private static final Currency EUR = Currency.getInstance("EUR");
+
     private User anna;
 
     private User boris;
@@ -27,11 +30,6 @@ public class WalletPagesTests extends SignedInPages {
     void setUp() {
         boris = register("boris99");
         anna = register("anna2026");
-    }
-
-    private User reload(User account) {
-        forget();
-        return userService.getById(account.getId());
     }
 
     private String wallet(User account, String action) {
@@ -144,11 +142,11 @@ public class WalletPagesTests extends SignedInPages {
     @DisplayName("The new main wallet comes first, and only it is marked")
     void whenAnotherWalletIsMadeTheMainOne_thenItComesFirst() throws Exception {
         anna = switchTo(SubscriptionType.PREMIUM, anna);
-        UUID holiday = walletService.open(anna, "Holiday").getId();
+        UUID holiday = walletService.open(anna, "Holiday", EUR).getId();
 
         String html = sendAndFollow(patch("/wallets/" + holiday + "/main"), anna);
 
-        assertThat(html).contains("now arrives in Holiday").containsOnlyOnce("badge-iris");
+        assertThat(html).contains("Holiday is your main wallet now.").containsOnlyOnce("badge-iris");
         assertThat(walletOf(reload(anna)).getId()).isEqualTo(holiday);
     }
 
@@ -156,7 +154,7 @@ public class WalletPagesTests extends SignedInPages {
     @DisplayName("A frozen wallet cannot become the main one")
     void whenAFrozenWalletIsMadeTheMainOne_thenThePageSaysWhyNot() throws Exception {
         anna = switchTo(SubscriptionType.PREMIUM, anna);
-        UUID holiday = walletService.open(anna, "Holiday").getId();
+        UUID holiday = walletService.open(anna, "Holiday", EUR).getId();
         walletService.setFrozen(anna, holiday, true);
 
         assertThat(sendAndFollow(patch("/wallets/" + holiday + "/main"), anna))
@@ -167,7 +165,7 @@ public class WalletPagesTests extends SignedInPages {
     @DisplayName("Sending from a wallet preselects it in the form")
     void whenSendIsChosenOnAWallet_thenTheFormStartsWithIt() throws Exception {
         anna = switchTo(SubscriptionType.PREMIUM, anna);
-        UUID holiday = walletService.open(anna, "Holiday").getId();
+        UUID holiday = walletService.open(anna, "Holiday", EUR).getId();
         forget();
 
         assertThat(page("/transfers?wallet=" + holiday, anna))

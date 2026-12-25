@@ -806,6 +806,22 @@ summary.chip .icon {
   color: var(--ink-2);
 }
 
+/* --------------------------------------------------------------- exchange */
+
+.swap {
+  justify-self: start;
+}
+
+/* What the exchange gives, between its form and its button */
+.quote {
+  display: grid;
+  gap: 12px;
+}
+
+.quote > .hint {
+  text-align: center;
+}
+
 /* ------------------------------------------------------- notices and empty */
 
 .notice {
@@ -822,6 +838,11 @@ summary.chip .icon {
 .notice-loss {
   background: var(--loss-soft);
   color: var(--loss);
+}
+
+.notice-plain {
+  background: var(--iris-soft);
+  color: var(--ink);
 }
 
 .empty {
@@ -921,6 +942,7 @@ summary.chip .icon {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--lift);
+  text-align: left;
 }
 
 .dialog::backdrop {

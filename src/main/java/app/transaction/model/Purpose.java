@@ -7,11 +7,13 @@ import lombok.Builder;
  *
  * @param counterparty who it went to or came from, if it was not the platform
  * @param note         what the sender wrote to go with it
+ * @param conversion   what it was on the other side, if that has another currency
  */
 @Builder
-public record Purpose(String description, TransactionCategory category, String counterparty, String note) {
+public record Purpose(String description, TransactionCategory category, String counterparty, String note,
+                      Conversion conversion) {
 
     public static Purpose of(String description) {
-        return new Purpose(description, null, null, null);
+        return new Purpose(description, null, null, null, null);
     }
 }

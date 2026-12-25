@@ -28,6 +28,11 @@ export function minor(amount, currency) {
   return money(amount, currency).slice(-3);
 }
 
+/** "1 EUR = 1.0695 USD", with five digits that count. */
+export function rateText(rate, from, to) {
+  return `1 ${from} = ${Number(rate.toPrecision(5))} ${to}`;
+}
+
 /** First and last name give one letter each, a single name its first two. */
 export function initials(name) {
   const words = (name || '').trim().split(/\s+/).filter(Boolean);

@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exception.RejectedException;
+import app.exchange.service.ExchangeRates;
 import app.security.UserData;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
@@ -26,11 +27,14 @@ public class SubscriptionController {
 
     private final UserService userService;
     private final SubscriptionService subscriptionService;
+    private final ExchangeRates exchangeRates;
 
     @Autowired
-    public SubscriptionController(UserService userService, SubscriptionService subscriptionService) {
+    public SubscriptionController(UserService userService, SubscriptionService subscriptionService,
+                                  ExchangeRates exchangeRates) {
         this.userService = userService;
         this.subscriptionService = subscriptionService;
+        this.exchangeRates = exchangeRates;
     }
 
     @GetMapping
@@ -51,6 +55,7 @@ public class SubscriptionController {
         modelAndView.addObject("period", upgradeRequest.getPeriod() == null
                 ? SubscriptionPeriod.MONTHLY : upgradeRequest.getPeriod());
         modelAndView.addObject("upgradeRequest", upgradeRequest);
+        modelAndView.addObject("rates", exchangeRates);
 
         return modelAndView;
     }
