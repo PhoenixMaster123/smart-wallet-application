@@ -1,0 +1,171 @@
+package app.pocket.service;
+
+import app.exception.NotFoundException;
+import app.exception.RejectedException;
+import app.exchange.service.ExchangeRates;
+import app.pocket.model.Pocket;
+import app.pocket.repository.PocketRepository;
+import app.transaction.model.Purpose;
+import app.transaction.model.TransactionCategory;
+import app.user.model.User;
+import app.wallet.model.Wallet;
+import app.wallet.service.WalletService;
+import app.web.dto.PocketRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Moves money between a wallet and the pockets that belong to it. The pocket is
+ * locked first and its wallet second, always, so two moves never block each other
+ * and what is in both together never changes.
+ */
+@Service
+public class PocketService {
+
+    private final PocketRepository pocketRepository;
+    private final WalletService walletService;
+    private final ExchangeRates exchangeRates;
+
+    @Autowired
+    public PocketService(PocketRepository pocketRepository, WalletService walletService,
+                         ExchangeRates exchangeRates) {
+        this.pocketRepository = pocketRepository;
+        this.walletService = walletService;
+        this.exchangeRates = exchangeRates;
+    }
+
+    /** In the order they were created. */
+    public List<Pocket> getAll(UUID ownerId) {
+        return pocketRepository.findAllByOwnerIdOrderByCreatedOn(ownerId);
+    }
+
+    /** What these pockets hold together, in euros. */
+    public BigDecimal totalInEuro(List<Pocket> pockets) {
+        return pockets.stream()
+                .map(pocket -> exchangeRates.inEuro(pocket.getBalance(), pocket.getWallet().getCurrency()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Transactional
+    public Pocket create(User user, PocketRequest request) {
+
+        if (request.getWallet() == null) {
+            throw new RejectedException("wallet", "Choose a wallet");
+        }
+
+        Wallet wallet = walletService.lockOwn(user, request.getWallet());
+        walletService.requireActive(wallet, "wallet");
+        requireFuture(request.getTargetDate());
+
+        return pocketRepository.save(Pocket.builder()
+                .owner(user)
+                .wallet(wallet)
+                .name(request.getName().strip())
+                .balance(BigDecimal.ZERO.setScale(2))
+                .targetAmount(request.getTargetAmount())
+                .targetDate(request.getTargetDate())
+                .createdOn(LocalDateTime.now())
+                .build());
+    }
+
+    /** Changes the name and the target. */
+    @Transactional
+    public Pocket edit(User user, UUID pocketId, PocketRequest request) {
+
+        Pocket pocket = lockOwn(user, pocketId);
+
+        // The date it already has may have passed since
+        if (request.getTargetDate() != null && !request.getTargetDate().equals(pocket.getTargetDate())) {
+            requireFuture(request.getTargetDate());
+        }
+
+        pocket.setName(request.getName().strip());
+        pocket.setTargetAmount(request.getTargetAmount());
+        pocket.setTargetDate(request.getTargetDate());
+
+        return pocketRepository.save(pocket);
+    }
+
+    @Transactional
+    public Pocket moveIn(User user, UUID pocketId, BigDecimal amount) {
+
+        Pocket pocket = lockOwn(user, pocketId);
+        Wallet wallet = lockWalletOf(pocket);
+
+        if (!walletService.hasSufficientFunds(wallet, amount)) {
+            throw new RejectedException("amount", "There is not that much in %s".formatted(wallet.getNickname()));
+        }
+
+        walletService.charge(user, wallet.getId(), amount, purpose(pocket, "To pocket %s"));
+        pocket.setBalance(pocket.getBalance().add(amount));
+
+        return pocketRepository.save(pocket);
+    }
+
+    @Transactional
+    public Pocket takeOut(User user, UUID pocketId, BigDecimal amount) {
+
+        Pocket pocket = lockOwn(user, pocketId);
+
+        if (pocket.getBalance().compareTo(amount) < 0) {
+            throw new RejectedException("amount", "There is not that much in %s".formatted(pocket.getName()));
+        }
+
+        returnMoney(pocket, amount);
+        pocket.setBalance(pocket.getBalance().subtract(amount));
+
+        return pocketRepository.save(pocket);
+    }
+
+    /** Removes the pocket and returns what is in it to its wallet. The result tells how much that was. */
+    @Transactional
+    public Pocket close(User user, UUID pocketId) {
+
+        Pocket pocket = lockOwn(user, pocketId);
+
+        if (pocket.getBalance().signum() > 0) {
+            returnMoney(pocket, pocket.getBalance());
+        }
+        pocketRepository.delete(pocket);
+
+        return pocket;
+    }
+
+    private void returnMoney(Pocket pocket, BigDecimal amount) {
+        Wallet wallet = lockWalletOf(pocket);
+        walletService.credit(wallet.getId(), amount, purpose(pocket, "From pocket %s"));
+    }
+
+    private Pocket lockOwn(User user, UUID pocketId) {
+        return pocketRepository.lockByIdAndOwnerId(pocketId, user.getId())
+                .orElseThrow(() -> new NotFoundException("Pocket by id " + pocketId + " not found"));
+    }
+
+    private Wallet lockWalletOf(Pocket pocket) {
+        Wallet wallet = walletService.lockOwn(pocket.getOwner(), pocket.getWallet().getId());
+        walletService.requireActive(wallet, "amount");
+
+        return wallet;
+    }
+
+    private static Purpose purpose(Pocket pocket, String description) {
+        return Purpose.builder()
+                .description(description.formatted(pocket.getName()))
+                .category(TransactionCategory.POCKET)
+                .counterparty(pocket.getName())
+                .build();
+    }
+
+    private static void requireFuture(LocalDate date) {
+        if (date != null && !date.isAfter(LocalDate.now())) {
+            throw new RejectedException("targetDate", "Choose a day in the future");
+        }
+    }
+}

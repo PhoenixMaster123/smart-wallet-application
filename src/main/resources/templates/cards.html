@@ -91,16 +91,7 @@
                 <div th:replace="~{fragments/forms :: dialog-head('new-card', 'Create a card')}"></div>
                 <form class="form" method="post" th:action="@{/cards}" novalidate>
                     <div th:replace="~{fragments/forms :: text('new-card', 'name', 'Name', '', 'Everyday, travel, online shops', 30)}"></div>
-                    <div class="field">
-                        <label for="new-card-wallet">Pays from</label>
-                        <select class="input" id="new-card-wallet" name="wallet" aria-describedby="new-card-wallet-error"
-                                th:aria-invalid="${rejected.has('new-card', 'wallet')} ? 'true'">
-                            <option th:each="wallet : ${wallets}" th:with="usable=${wallet.status.name() == 'ACTIVE'}" th:value="${wallet.id}" th:disabled="${!usable}"
-                                    th:selected="${usable and #strings.toString(wallet.id) == rejected.value('new-card', 'wallet', '')}"
-                                    th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${usable ? '' : ' (frozen)'}|">Vault Zero, €36.03</option>
-                        </select>
-                        <p class="error" id="new-card-wallet-error" th:if="${rejected.has('new-card', 'wallet')}" th:text="${rejected.error('new-card', 'wallet')}">Choose a wallet</p>
-                    </div>
+                    <div th:replace="~{fragments/forms :: wallet('new-card', 'wallet', 'Pays from', ${wallets})}"></div>
                     <fieldset class="field swatches" th:aria-describedby="new-card-colour-error">
                         <legend class="label">Colour</legend>
                         <label class="swatch" th:each="colour : ${colours}" th:classappend="|paycard-${#strings.toLowerCase(colour.name())}|" th:title="${colour.label}">

@@ -55,8 +55,8 @@ public class ExchangeService {
         List<Wallet> wallets = walletService.lockOwn(user, request.getFrom(), request.getTo());
         Wallet from = wallets.get(0);
         Wallet to = wallets.get(1);
-        requireActive(from, "from");
-        requireActive(to, "to");
+        walletService.requireActive(from, "from");
+        walletService.requireActive(to, "to");
 
         if (!walletService.hasSufficientFunds(from, request.getAmount())) {
             throw new RejectedException("amount", "There is not that much in %s".formatted(from.getNickname()));
@@ -76,12 +76,6 @@ public class ExchangeService {
         walletService.credit(to.getId(), quote.received(), purpose(quote, from, quote.amount(), quote.from()));
 
         return paid;
-    }
-
-    private void requireActive(Wallet wallet, String field) {
-        if (!walletService.isActiveWallet(wallet)) {
-            throw new RejectedException(field, "%s is frozen. Unfreeze it first.".formatted(wallet.getNickname()));
-        }
     }
 
     /** One side of the exchange, with what happened on the other one. */

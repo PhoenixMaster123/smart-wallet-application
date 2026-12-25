@@ -1,6 +1,8 @@
 package app.web.controller;
 
 import app.exchange.service.ExchangeRates;
+import app.pocket.model.Pocket;
+import app.pocket.service.PocketService;
 import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
@@ -29,10 +31,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/wallets")
@@ -44,17 +48,19 @@ public class WalletController {
 
     private final UserService userService;
     private final WalletService walletService;
+    private final PocketService pocketService;
     private final TransactionService transactionService;
     private final ExchangeRates exchangeRates;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
-    public WalletController(UserService userService, WalletService walletService,
+    public WalletController(UserService userService, WalletService walletService, PocketService pocketService,
                             TransactionService transactionService, ExchangeRates exchangeRates,
                             DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.walletService = walletService;
+        this.pocketService = pocketService;
         this.transactionService = transactionService;
         this.exchangeRates = exchangeRates;
         this.dialogForms = dialogForms;
@@ -77,6 +83,9 @@ public class WalletController {
         modelAndView.setViewName("wallets");
         modelAndView.addObject("wallets", user.getWallets());
         modelAndView.addObject("latest", latest);
+        modelAndView.addObject("inPockets", pocketService.getAll(user.getId()).stream()
+                .collect(Collectors.toMap(pocket -> pocket.getWallet().getId(), Pocket::getBalance,
+                        BigDecimal::add)));
         modelAndView.addObject("plan", user.getPlan());
         modelAndView.addObject("currencies", exchangeRates.getCurrencies());
         modelAndView.addObject("canExchange",

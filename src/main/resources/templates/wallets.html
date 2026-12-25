@@ -5,6 +5,8 @@
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
 
+    <nav th:replace="~{fragments/parts :: wallet-tabs('wallets')}"></nav>
+
     <div class="wallets">
         <section class="panel wallet" th:each="wallet : ${wallets}" th:classappend="${frozen} ? 'wallet-frozen'"
                  th:with="frozen=${wallet.status.name() == 'INACTIVE'}, add=|add-${wallet.id}|, rename=|rename-${wallet.id}|"
@@ -29,7 +31,10 @@
                 </details>
             </div>
 
-            <p class="wallet-balance num"><span th:text="${@format.major(wallet.balance, wallet.currency)}">€36</span><span class="minor" th:text="${@format.minor(wallet.balance, wallet.currency)}">.03</span></p>
+            <div th:with="aside=${inPockets.get(wallet.id)}">
+                <p class="wallet-balance num"><span th:text="${@format.major(wallet.balance, wallet.currency)}">€36</span><span class="minor" th:text="${@format.minor(wallet.balance, wallet.currency)}">.03</span></p>
+                <p th:if="${aside != null and aside.signum() > 0}"><a th:href="@{/pockets}" th:text="|${@format.money(aside, wallet.currency)} more in pockets|">€140.00 more in pockets</a></p>
+            </div>
 
             <div class="button-row" th:unless="${frozen}">
                 <button class="button button-small" type="button" th:data-open="${add}">Add money</button>
