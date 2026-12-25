@@ -3,7 +3,8 @@
 
 import {
   nowIso, persist, rows, spentSince, uuid, CATEGORIES,
-} from './store.js?v=2.8.0';
+} from './store.js?v=2.9.0';
+import { inEuro } from './rates.js?v=2.9.0';
 
 /** From how many percent on it is time to be careful. */
 const CLOSE_FROM = 80;
@@ -39,15 +40,41 @@ export function nameOf({ category }) {
   return category === null ? 'Everything' : CATEGORIES[category].label;
 }
 
+const firstOfMonth = (moment) => new Date(moment.getFullYear(), moment.getMonth(), 1);
+
+/** What of it counts for this budget. */
+function countFor({ category }, spent) {
+  const counted = category === null ? [...spent.values()] : [spent.get(category) ?? 0];
+  return counted.reduce((sum, amount) => sum + cents(amount), 0) / 100;
+}
+
+/** What a payment has done to the budgets that it counts for: how they stood before it, and how they stand with it. */
+export function budgetChanges(payment) {
+  const budgets = rows('budgets').filter(({ ownerId, category, createdOn }) => ownerId === payment.ownerId
+    && (category === null || category === payment.category) && createdOn <= payment.createdOn);
+  if (budgets.length === 0 || !SPENDING.includes(payment.category)) {
+    return [];
+  }
+
+  const moment = new Date(payment.createdOn);
+  const spent = spentSince(payment.ownerId, firstOfMonth(moment), payment);
+  const progress = (budget, used) => ({ spent: used, ...progressOf(budget.amount, used, moment) });
+
+  return budgets.map((budget) => {
+    const used = countFor(budget, spent);
+    const before = (cents(used) - cents(inEuro(payment.amount, payment.currency))) / 100;
+    return { budget, before: progress(budget, before), after: progress(budget, used) };
+  });
+}
+
 /** The budget for everything first, then the ones that are used the most. */
 export function budgetProgress(user) {
   const now = new Date();
-  const spent = spentSince(user.id, new Date(now.getFullYear(), now.getMonth(), 1));
-  const everything = [...spent.values()].reduce((sum, amount) => sum + cents(amount), 0) / 100;
+  const spent = spentSince(user.id, firstOfMonth(now));
 
   return budgetsOf(user)
     .map((budget) => {
-      const used = budget.category === null ? everything : spent.get(budget.category) ?? 0;
+      const used = countFor(budget, spent);
       return {
         id: budget.id,
         category: budget.category,

@@ -133,8 +133,19 @@ public class AnalyticsService {
 
     /** What was spent from that moment on, in euros. */
     public Map<TransactionCategory, BigDecimal> spentSince(UUID userId, LocalDateTime from) {
+        return spent(transactionService.getAllSince(userId, from));
+    }
+
+    /** What had been spent since then when this payment was made, together with it. */
+    public Map<TransactionCategory, BigDecimal> spentUpTo(Transaction payment, LocalDateTime from) {
+        return spent(transactionService.getAllSince(payment.getOwner().getId(), from).stream()
+                .filter(transaction -> !transaction.getCreatedOn().isAfter(payment.getCreatedOn()))
+                .toList());
+    }
+
+    private Map<TransactionCategory, BigDecimal> spent(List<Transaction> transactions) {
         Map<TransactionCategory, BigDecimal> spent = new EnumMap<>(TransactionCategory.class);
-        for (Transaction transaction : settled(transactionService.getAllSince(userId, from))) {
+        for (Transaction transaction : settled(transactions)) {
             if (transaction.getType() == TransactionType.WITHDRAWAL) {
                 spent.merge(TransactionCategory.of(transaction), inEuro(transaction), BigDecimal::add);
             }
@@ -166,7 +177,7 @@ public class AnalyticsService {
     }
 
     /** To the cent, so the parts of a total always add up to it. */
-    private BigDecimal inEuro(Transaction transaction) {
+    public BigDecimal inEuro(Transaction transaction) {
         return exchangeRates.inEuro(transaction.getAmount(), transaction.getCurrency());
     }
 

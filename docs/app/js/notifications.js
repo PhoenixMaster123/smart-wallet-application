@@ -1,0 +1,150 @@
+// Notifier and NotificationCentre of the application: what people are told
+// about what happened without them, and what of it they have seen.
+//
+// The application is told by events. The demo looks through what is new
+// whenever a page opens, which also covers the history it starts with.
+
+import { nowIso, persist, rows } from './store.js?v=2.9.0';
+import { SEEN_UNTIL } from './seed.js?v=2.9.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.9.0';
+import { money } from './format.js?v=2.9.0';
+
+const SHOWN = 50;
+
+/** NotificationKind: what stands for them. A warning says that something did not work, or that money runs out. */
+const KINDS = {
+  MONEY_RECEIVED: { icon: 'arrow-down-left' },
+  REQUEST_RECEIVED: { icon: 'hand-coins' },
+  REQUEST_DECLINED: { icon: 'hand-coins' },
+  CARD_DECLINED: { icon: 'credit-card', warning: true },
+  BUDGET_CLOSE: { icon: 'gauge' },
+  BUDGET_REACHED: { icon: 'gauge', warning: true },
+  SCHEDULE_PAID: { icon: 'calendar-clock' },
+  SCHEDULE_FAILED: { icon: 'calendar-clock', warning: true },
+};
+
+const userById = (userId) => rows('users').find(({ id }) => id === userId);
+const quote = (note) => (note ? `“${note}”` : null);
+const paymentPage = ({ id }) => `transaction.html?id=${encodeURIComponent(id)}`;
+
+/** Everybody is told once about the same thing. */
+function tell(ownerId, kind, about, { title, detail, link, createdOn }) {
+  const { told } = rows('news');
+  const id = `${kind}-${about}`;
+  if (!told.some((notification) => notification.id === id)) {
+    told.push({ id, ownerId, kind, title, detail, link, createdOn, readOn: createdOn < SEEN_UNTIL ? createdOn : null });
+  }
+}
+
+const newsOf = (state) => ({ CLOSE: 'BUDGET_CLOSE', USED_UP: 'BUDGET_REACHED', EXCEEDED: 'BUDGET_REACHED' })[state] ?? null;
+
+/** Only the payment that takes a budget to its next level is worth a word. */
+function tellAboutBudgets(payment) {
+  for (const { budget, before, after } of budgetChanges(payment)) {
+    const news = newsOf(after.state);
+    if (news !== null && news !== newsOf(before.state)) {
+      const name = nameOf(budget).toLowerCase();
+      const close = news === 'BUDGET_CLOSE';
+      tell(payment.ownerId, news, `${budget.id}-${payment.id}`, {
+        title: close ? `You have used ${after.percent}% of your budget for ${name}` : `Your budget for ${name} is used up`,
+        detail: close ? `${money(after.left)} of ${money(budget.amount)} left this month`
+          : `You have spent ${money(after.spent)} of ${money(budget.amount)} this month`,
+        link: 'budgets.html',
+        createdOn: payment.createdOn,
+      });
+    }
+  }
+}
+
+function tellAboutPayment(payment) {
+  const { ownerId, counterparty, note, createdOn } = payment;
+  const amount = money(payment.amount, payment.currency);
+  const succeeded = payment.status === 'SUCCEEDED';
+  const about = (kind, title, detail) => tell(ownerId, kind, payment.id, { title, detail, link: paymentPage(payment), createdOn });
+
+  if (payment.type === 'DEPOSIT') {
+    if (succeeded && payment.category === 'TRANSFER') {
+      about('MONEY_RECEIVED', `${counterparty} sent you ${amount}`, quote(note));
+    }
+    return;
+  }
+
+  if (payment.scheduled) {
+    if (succeeded) {
+      about('SCHEDULE_PAID', `${amount} went to ${counterparty} as scheduled`, quote(note));
+    } else {
+      about('SCHEDULE_FAILED', `${amount} to ${counterparty} could not be sent as scheduled`, payment.failureReason);
+    }
+  }
+  if (succeeded) {
+    tellAboutBudgets(payment);
+  } else if (payment.card) {
+    about('CARD_DECLINED', `Your card ${payment.card.name} was declined`, `${amount} at ${counterparty}. ${payment.failureReason}.`);
+  }
+}
+
+function tellAboutRequest(request) {
+  const [requester, payer] = [request.requesterId, request.payerId].map(userById);
+  const amount = money(request.amount, rows('wallets').find(({ id }) => id === request.walletId).currency);
+  const link = `requests.html#${request.id}`;
+  const detail = quote(request.note);
+
+  tell(payer.id, 'REQUEST_RECEIVED', request.id,
+    { title: `${requester.username} asks you for ${amount}`, detail, link, createdOn: request.createdOn });
+
+  if (request.status === 'DECLINED') {
+    tell(requester.id, 'REQUEST_DECLINED', request.id,
+      { title: `${payer.username} declined your request for ${amount}`, detail, link, createdOn: request.answeredOn });
+  }
+  if (request.status !== 'OPEN') {
+    // Nobody has to look at it any more
+    const asked = rows('news').told.find(({ id }) => id === `REQUEST_RECEIVED-${request.id}`);
+    asked.readOn ??= request.answeredOn;
+  }
+}
+
+/** Tells people about everything that has happened since the last time. */
+export function tellNews() {
+  const news = rows('news');
+  const payments = rows('transactions');
+  for (; news.payments < payments.length; news.payments += 1) {
+    tellAboutPayment(payments[news.payments]);
+  }
+  rows('requests').forEach(tellAboutRequest);
+  persist();
+}
+
+function notificationsOf(user) {
+  return rows('news').told.filter(({ ownerId }) => ownerId === user.id);
+}
+
+/** The latest first. The one told last wins if two are from the same second. */
+export function latestNotifications(user) {
+  return notificationsOf(user)
+    .reverse()
+    .sort((a, b) => b.createdOn.localeCompare(a.createdOn))
+    .slice(0, SHOWN)
+    .map((notification) => ({ ...notification, ...KINDS[notification.kind], unread: notification.readOn === null }));
+}
+
+export function countUnread(user) {
+  return notificationsOf(user).filter(({ readOn }) => readOn === null).length;
+}
+
+/** Marks one as read, and tells where it leads. Null if there is none like that. */
+export function markAsRead(user, notificationId) {
+  const notification = notificationsOf(user).find(({ id }) => id === notificationId);
+  if (!notification) {
+    return null;
+  }
+  notification.readOn ??= nowIso();
+  persist();
+  return notification.link;
+}
+
+export function markAllAsRead(user) {
+  notificationsOf(user).forEach((notification) => {
+    notification.readOn ??= nowIso();
+  });
+  persist();
+}

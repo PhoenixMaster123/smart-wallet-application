@@ -1,0 +1,54 @@
+package app.notification.service;
+
+import app.exception.NotFoundException;
+import app.notification.model.Notification;
+import app.notification.repository.NotificationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+/** What a person was told in the application, and what of it they have seen. */
+@Service
+public class NotificationCentre {
+
+    private static final int SHOWN = 50;
+
+    private final NotificationRepository notificationRepository;
+
+    @Autowired
+    public NotificationCentre(NotificationRepository notificationRepository) {
+        this.notificationRepository = notificationRepository;
+    }
+
+    /** The latest first. */
+    public List<Notification> getLatest(UUID ownerId) {
+        return notificationRepository.findByOwnerIdOrderByCreatedOnDescId(ownerId, Limit.of(SHOWN));
+    }
+
+    public int countUnread(UUID ownerId) {
+        return notificationRepository.countByOwnerIdAndReadOnIsNull(ownerId);
+    }
+
+    @Transactional
+    public Notification markAsRead(UUID ownerId, UUID id) {
+
+        Notification notification = notificationRepository.findByIdAndOwnerId(id, ownerId)
+                .orElseThrow(() -> new NotFoundException("Notification by id " + id + " not found"));
+
+        if (notification.isUnread()) {
+            notification.setReadOn(LocalDateTime.now());
+        }
+
+        return notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public void markAllAsRead(UUID ownerId) {
+        notificationRepository.markAllAsRead(ownerId, LocalDateTime.now());
+    }
+}

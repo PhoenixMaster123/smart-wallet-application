@@ -174,6 +174,16 @@ through, converted to euros, and nothing that stays with the same person. It war
 from 80% on and says how much is left for each day. It is there to look at and never
 stops a payment.
 
+## Notifications
+
+Services publish an event when money was moved or a request was sent or answered.
+`Notifier` turns those into notifications once the change is committed, in threads of
+its own. If that fails or takes long, the payment does not notice, and a payment that
+is rolled back tells nobody. A budget tells its owner once when it gets close to its
+limit, and once when it is used up.
+
+E-mails are separate from that. They follow the address in the profile.
+
 ## Layout
 
 Packages are organised by feature rather than by layer.
@@ -190,6 +200,7 @@ Packages are organised by feature rather than by layer.
 | `app.budget` | The most to spend in a month, compared with that summary |
 | `app.web` | Controllers, DTOs and mappers |
 | `app.security` | `UserDetails` implementation |
-| `app.notification`, `app.init` | OpenFeign clients for other services |
+| `app.notification` | What people are told in the application, and the client for the e-mail service |
+| `app.init` | A sample call to another service when the application starts |
 | `app.event`, `app.email`, `app.gift` | Application events and their listeners |
 | `app.job` | What runs by the clock |

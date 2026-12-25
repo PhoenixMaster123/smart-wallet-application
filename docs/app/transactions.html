@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Activity - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.8.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.8.0">
-  <link rel="stylesheet" href="css/base.css?v=2.8.0">
-  <link rel="stylesheet" href="css/components.css?v=2.8.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.8.0">
+  <script src="js/theme.js?v=2.9.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.9.0">
+  <link rel="stylesheet" href="css/base.css?v=2.9.0">
+  <link rel="stylesheet" href="css/components.css?v=2.9.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.9.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf } from './js/store.js?v=2.8.0';
-  import { page, html, icon, movement, empty } from './js/ui.js?v=2.8.0';
-  import { day, time } from './js/format.js?v=2.8.0';
-  import { filterFrom, linkWith, search, byDay, statement, TYPES, STATUSES, PERIOD_LABELS } from './js/activity.js?v=2.8.0';
+  import { walletsOf } from './js/store.js?v=2.9.0';
+  import { page, html, icon, movement, empty } from './js/ui.js?v=2.9.0';
+  import { day, time } from './js/format.js?v=2.9.0';
+  import { filterFrom, linkWith, search, byDay, statement, TYPES, STATUSES, PERIOD_LABELS } from './js/activity.js?v=2.9.0';
 
   const PAGE_SIZE = 25;
 
@@ -87,6 +87,6 @@
         : empty('history', 'No transactions yet', 'Money you send and receive shows up here.', html`<a class="button" href="transfers.html">Send money</a>`)}</section>`}`;
   });
 </script>
-<script src="js/app.js?v=2.8.0" defer></script>
+<script src="js/app.js?v=2.9.0" defer></script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 package app.request.service;
 
+import app.event.RequestAnswered;
+import app.event.RequestSent;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
@@ -18,6 +20,7 @@ import app.wallet.service.WalletService;
 import app.web.dto.AskRequest;
 import app.web.dto.SplitRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,14 +48,17 @@ public class PaymentRequestService {
     private final UserService userService;
     private final WalletService walletService;
     private final ExchangeRates exchangeRates;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
     public PaymentRequestService(PaymentRequestRepository requestRepository, UserService userService,
-                                 WalletService walletService, ExchangeRates exchangeRates) {
+                                 WalletService walletService, ExchangeRates exchangeRates,
+                                 ApplicationEventPublisher eventPublisher) {
         this.requestRepository = requestRepository;
         this.userService = userService;
         this.walletService = walletService;
         this.exchangeRates = exchangeRates;
+        this.eventPublisher = eventPublisher;
     }
 
     /** What this user is asked for and what they ask for, as long as nobody has answered. */
@@ -144,7 +150,8 @@ public class PaymentRequestService {
     }
 
     private PaymentRequest save(User requester, User payer, Wallet wallet, BigDecimal amount, String note) {
-        return requestRepository.save(PaymentRequest.builder()
+
+        PaymentRequest request = requestRepository.save(PaymentRequest.builder()
                 .requester(requester)
                 .payer(payer)
                 .wallet(wallet)
@@ -153,6 +160,9 @@ public class PaymentRequestService {
                 .status(PaymentRequestStatus.OPEN)
                 .createdOn(LocalDateTime.now())
                 .build());
+        eventPublisher.publishEvent(new RequestSent(request.getId()));
+
+        return request;
     }
 
     /** Sends exactly what was asked for. */
@@ -197,6 +207,7 @@ public class PaymentRequestService {
     private PaymentRequest answer(PaymentRequest request, PaymentRequestStatus status) {
         request.setStatus(status);
         request.setAnsweredOn(LocalDateTime.now());
+        eventPublisher.publishEvent(new RequestAnswered(request.getId()));
 
         return requestRepository.save(request);
     }

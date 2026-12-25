@@ -1,5 +1,6 @@
 package app.transaction;
 
+import app.event.TransactionRecorded;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
@@ -14,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -39,8 +41,27 @@ public class TransactionServiceUTest {
     @Mock
     private TransactionRepository transactionRepository;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private TransactionService transactionService;
+
+    @Test
+    @DisplayName("Whoever waits for transactions hears of every new one, by the id it was stored with")
+    void whenATransactionIsStored_thenItIsAnnounced() {
+
+        Transaction stored = Transaction.builder().id(UUID.randomUUID()).build();
+        Transaction another = Transaction.builder().id(UUID.randomUUID()).build();
+        when(transactionRepository.save(any(Transaction.class))).thenReturn(stored, another);
+
+        transactionService.createNewTransaction(User.builder().build(), "sender", "receiver", BigDecimal.ONE,
+                BigDecimal.TEN, EUR, TransactionType.DEPOSIT, TransactionStatus.SUCCEEDED, Purpose.of("Gift"), null);
+        transactionService.upsert(new Transaction());
+
+        verify(eventPublisher).publishEvent(new TransactionRecorded(stored.getId()));
+        verify(eventPublisher).publishEvent(new TransactionRecorded(another.getId()));
+    }
 
     @Test
     @DisplayName("createNewTransaction persists every field it was handed and stamps createdOn")
