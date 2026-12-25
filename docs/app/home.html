@@ -5,21 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Home - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.6.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
-  <link rel="stylesheet" href="css/base.css?v=2.6.0">
-  <link rel="stylesheet" href="css/components.css?v=2.6.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.6.0">
+  <script src="js/theme.js?v=2.7.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.7.0">
+  <link rel="stylesheet" href="css/base.css?v=2.7.0">
+  <link rel="stylesheet" href="css/components.css?v=2.7.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.7.0">
 </head>
 <body>
 <script type="module">
   import {
     walletsOf, mainWalletOf, balanceOf, isMultiCurrency, activeSubscriptionOf, transactionsOf, analyticsOf, PLANS,
-  } from './js/store.js?v=2.6.0';
-  import { page, html, icon, avatar, iconAvatar, movement, movementOf, capsules, key, empty } from './js/ui.js?v=2.6.0';
-  import { money, major, minor, date } from './js/format.js?v=2.6.0';
-  import { inPockets } from './js/pockets.js?v=2.6.0';
-  import { openRequests } from './js/requests.js?v=2.6.0';
+  } from './js/store.js?v=2.7.0';
+  import {
+    page, html, icon, avatar, iconAvatar, movement, movementOf, capsules, key, empty, budgetBar,
+  } from './js/ui.js?v=2.7.0';
+  import { money, major, minor, date } from './js/format.js?v=2.7.0';
+  import { inPockets } from './js/pockets.js?v=2.7.0';
+  import { openRequests } from './js/requests.js?v=2.7.0';
+  import { budgetProgress } from './js/budgets.js?v=2.7.0';
 
   /** What others ask the user for, in one sentence. */
   function waiting(requests) {
@@ -33,6 +36,24 @@
           ${alone && first.note && html`<span>“${first.note}”</span>`}
         </p>
         <a class="button button-small" href="requests.html">${alone ? 'Answer' : 'Answer them'}</a>
+      </section>`;
+  }
+
+  /** The ones that are used the most. */
+  function budgets(progress) {
+    return progress.length > 0 && html`
+      <section class="panel">
+        <div class="panel-head"><h2>Budgets</h2><a href="budgets.html">See all</a></div>
+        <ul class="ranked">
+          ${progress.slice(0, 3).map((budget) => html`
+            <li>
+              ${iconAvatar(budget.icon)}
+              <span class="ranked-name">${budget.name}</span>
+              <span class="num">${money(Math.abs(budget.left))} ${budget.left < 0 ? 'over' : 'left'}</span>
+              ${budgetBar(budget)}
+              <span class="ranked-share">${budget.percent}%</span>
+            </li>`)}
+        </ul>
       </section>`;
   }
 
@@ -80,6 +101,7 @@
               <div class="figure"><dt>Money in</dt><dd class="num">${money(summary.moneyIn)}</dd></div>
             </dl>
           </section>
+          ${budgets(budgetProgress(user))}
           <section class="panel">
             <div class="panel-head"><h2>${plan.name} plan</h2><a href="subscriptions.html">Change</a></div>
             <p class="muted">${subscription.price === 0
@@ -90,6 +112,6 @@
       </div>`;
   });
 </script>
-<script src="js/app.js?v=2.6.0" defer></script>
+<script src="js/app.js?v=2.7.0" defer></script>
 </body>
 </html>

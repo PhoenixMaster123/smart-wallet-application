@@ -61,6 +61,22 @@
                 </dl>
             </section>
 
+            <section class="panel" th:unless="${budgets.empty}">
+                <div class="panel-head">
+                    <h2>Budgets</h2>
+                    <a th:href="@{/budgets}">See all</a>
+                </div>
+                <ul class="ranked">
+                    <li th:each="budget : ${budgets}" th:with="left=${@format.euro(budget.left.abs())}">
+                        <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon(${budget.icon})}"></svg></span>
+                        <span class="ranked-name" th:text="${budget.name}">Groceries</span>
+                        <span class="num" th:text="|${left} ${budget.left.signum() < 0 ? 'over' : 'left'}|">€115.80 left</span>
+                        <span th:replace="~{fragments/parts :: budget-bar(${budget})}"></span>
+                        <span class="ranked-share" th:text="|${budget.percent}%|">42%</span>
+                    </li>
+                </ul>
+            </section>
+
             <section class="panel" th:if="${!user.subscriptions.isEmpty()}" th:with="plan=${user.subscriptions[0]}">
                 <div class="panel-head">
                     <h2 th:text="|${plan.type.displayName} plan|">Premium plan</h2>
