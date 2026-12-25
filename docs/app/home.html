@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Home - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
-  <link rel="stylesheet" href="css/base.css?v=2.1.0">
-  <link rel="stylesheet" href="css/components.css?v=2.1.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
+  <script src="js/theme.js?v=2.2.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
+  <link rel="stylesheet" href="css/base.css?v=2.2.0">
+  <link rel="stylesheet" href="css/components.css?v=2.2.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, mainWalletOf, activeSubscriptionOf, transactionsOf, analyticsOf, PLANS } from './js/store.js?v=2.1.0';
-  import { page, html, icon, movement, movementOf, capsules, key, empty } from './js/ui.js?v=2.1.0';
-  import { money, major, minor, date } from './js/format.js?v=2.1.0';
+  import { walletsOf, mainWalletOf, activeSubscriptionOf, transactionsOf, analyticsOf, PLANS } from './js/store.js?v=2.2.0';
+  import { page, html, icon, movement, movementOf, capsules, key, empty } from './js/ui.js?v=2.2.0';
+  import { money, major, minor, date } from './js/format.js?v=2.2.0';
 
   page('Home', 'home', (user) => {
     const wallets = walletsOf(user.id);
     const main = mainWalletOf(user.id);
     const balance = wallets.reduce((sum, wallet) => sum + wallet.balance, 0);
     const summary = analyticsOf(user.id, 30);
-    const latest = transactionsOf(user.id).slice(0, 6).map((transaction) => movementOf(transaction, user.username));
+    const latest = transactionsOf(user.id).slice(0, 6).map((transaction) => movementOf(transaction));
     const subscription = activeSubscriptionOf(user.id);
     const plan = PLANS.find(({ type }) => type === subscription.type);
 
@@ -68,6 +68,6 @@
       </div>`;
   });
 </script>
-<script src="js/app.js?v=2.1.0" defer></script>
+<script src="js/app.js?v=2.2.0" defer></script>
 </body>
 </html>
