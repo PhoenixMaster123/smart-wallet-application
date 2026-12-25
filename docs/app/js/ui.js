@@ -3,10 +3,10 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, PLANS, CATEGORIES,
-} from './store.js?v=2.3.0';
-import { initials, money, tone } from './format.js?v=2.3.0';
+} from './store.js?v=2.4.0';
+import { initials, money, tone } from './format.js?v=2.4.0';
 
-const ICONS = 'images/icons.svg?v=2.3.0';
+const ICONS = 'images/icons.svg?v=2.4.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -78,6 +78,7 @@ export function movementOf(transaction) {
     failed: transaction.status === 'FAILED',
     person: false,
     icon: category.icon,
+    card: transaction.card ? `${transaction.card.name} •• ${transaction.card.lastFour}` : null,
     conversion: transaction.conversion ?? null,
     // The currencies that were given and taken in a conversion.
     paidIn: incoming ? transaction.conversion?.currency : transaction.currency,
@@ -110,6 +111,9 @@ export function movementOf(transaction) {
         otherSide: incoming ? 'You exchanged' : 'You got',
       };
     default:
+      if (category.shop) {
+        return { ...row, title: transaction.counterparty, action: category.wording };
+      }
       return { ...row, title: transaction.description, action: incoming ? 'Received' : 'Paid' };
   }
 }
@@ -185,6 +189,7 @@ export function walletOptions(wallets, wanted, remark = () => null) {
 const PAGES = [
   ['home', 'house', 'Home'],
   ['wallets', 'wallet', 'Wallets'],
+  ['cards', 'credit-card', 'Cards'],
   ['transfers', 'send', 'Send money'],
   ['exchange', 'repeat', 'Exchange'],
   ['transactions', 'history', 'Activity'],

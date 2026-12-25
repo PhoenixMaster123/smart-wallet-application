@@ -46,6 +46,9 @@ public class Movement {
     /** What the sender wrote to go with it. */
     String note;
 
+    /** "Everyday •• 0421", only if a card was used. */
+    String card;
+
     /** Only if the other side has another currency. */
     Conversion conversion;
 

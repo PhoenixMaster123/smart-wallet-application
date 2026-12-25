@@ -2,6 +2,7 @@ package app.mapper;
 
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
+import app.transaction.model.CardUsed;
 import app.transaction.model.Conversion;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -122,6 +123,24 @@ public class DtoMapperUTest {
         assertThat(row.isFailed()).isTrue();
         assertThat(row.getFailureReason()).isEqualTo("Not enough funds");
         assertThat(row.getTitle()).isEqualTo("Yearly check");
+    }
+
+    @Test
+    @DisplayName("A card payment is titled with the shop and says which card it was")
+    void whenToMovement_andACardPaid_thenShopCategoryAndCardAreShown() {
+        Transaction payment = transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
+                "Card payment at Corner Market");
+        payment.setCategory(TransactionCategory.GROCERIES);
+        payment.setCounterparty("Corner Market");
+        payment.setCard(new CardUsed(UUID.randomUUID(), "Everyday", "0421"));
+
+        Movement row = DtoMapper.toMovement(payment, "Vik1234");
+
+        assertThat(row.getTitle()).isEqualTo("Corner Market");
+        assertThat(row.getAction()).isEqualTo("Groceries");
+        assertThat(row.getIcon()).isEqualTo("shopping-cart");
+        assertThat(row.getCard()).isEqualTo("Everyday •• 0421");
+        assertThat(row.isPerson()).isFalse();
     }
 
     private static Transaction converted(TransactionType type, TransactionCategory category) {

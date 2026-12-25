@@ -8,12 +8,12 @@
 // application would.
 
 import {
-  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS,
+  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=2.3.0';
-import { convert, inEuro, priceIn, rateOf } from './rates.js?v=2.3.0';
+} from './seed.js?v=2.4.0';
+import { convert, inEuro, priceIn, rateOf } from './rates.js?v=2.4.0';
 
-const KEY = 'smart-wallet-demo-v5';
+const KEY = 'smart-wallet-demo-v6';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -34,6 +34,7 @@ function freshState() {
     wallets: structuredClone(SEED_WALLETS),
     subscriptions: structuredClone(SEED_SUBSCRIPTIONS),
     transactions: structuredClone(SEED_TRANSACTIONS),
+    cards: structuredClone(SEED_CARDS),
   };
 }
 
@@ -74,12 +75,17 @@ function read() {
 
 let state = read();
 
-function persist() {
+export function persist() {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     // Nothing to do - the demo still works, it just will not survive a reload.
   }
+}
+
+/** The stored rows of one kind, for the module of a feature. It calls persist() after a change. */
+export function rows(kind) {
+  return state[kind];
 }
 
 /**
@@ -147,7 +153,7 @@ if (isBrowserReload() && !wasSelfReload()) {
   }
 }
 
-function uuid() {
+export function uuid() {
   if (crypto.randomUUID) {
     return crypto.randomUUID();
   }
@@ -157,7 +163,7 @@ function uuid() {
   });
 }
 
-function nowIso() {
+export function nowIso() {
   return localIso(new Date());
 }
 
@@ -348,9 +354,9 @@ export function isMultiCurrency(userId) {
 
 /** SubscriptionType: what the plans are called, cost and allow. The fee is in thousandths. */
 export const PLANS = [
-  { type: 'DEFAULT', name: 'Standard', walletLimit: 1, exchangeFee: 10, price: SUBSCRIPTION_PRICES.DEFAULT },
-  { type: 'PREMIUM', name: 'Premium', walletLimit: 2, exchangeFee: 5, price: SUBSCRIPTION_PRICES.PREMIUM },
-  { type: 'ULTIMATE', name: 'Ultimate', walletLimit: 5, exchangeFee: 0, price: SUBSCRIPTION_PRICES.ULTIMATE },
+  { type: 'DEFAULT', name: 'Standard', walletLimit: 1, cardLimit: 1, exchangeFee: 10, price: SUBSCRIPTION_PRICES.DEFAULT },
+  { type: 'PREMIUM', name: 'Premium', walletLimit: 2, cardLimit: 3, exchangeFee: 5, price: SUBSCRIPTION_PRICES.PREMIUM },
+  { type: 'ULTIMATE', name: 'Ultimate', walletLimit: 5, cardLimit: 10, exchangeFee: 0, price: SUBSCRIPTION_PRICES.ULTIMATE },
 ];
 
 export function planOf(userId) {
@@ -370,6 +376,7 @@ export function exchangeFeeLabel(plan) {
 /**
  * TransactionCategory: what kinds of movements there are, and what stands for them.
  * With an internal one the money stays with the same person, so it was not spent.
+ * The ones of a shop are what was bought with a card.
  */
 export const CATEGORIES = {
   TRANSFER: { label: 'Transfers', icon: 'send' },
@@ -377,6 +384,14 @@ export const CATEGORIES = {
   TOP_UP: { label: 'Top-ups', icon: 'plus', wording: 'Money added' },
   EXCHANGE: { label: 'Exchanges', icon: 'repeat', wording: 'Exchange', internal: true },
   OWN_WALLETS: { label: 'Own wallets', icon: 'arrow-left-right', wording: 'Between your wallets', internal: true },
+  GROCERIES: { label: 'Groceries', icon: 'shopping-cart', wording: 'Groceries', shop: true },
+  RESTAURANTS: { label: 'Restaurants', icon: 'utensils', wording: 'Restaurants', shop: true },
+  TRANSPORT: { label: 'Transport', icon: 'train-front', wording: 'Transport', shop: true },
+  SHOPPING: { label: 'Shopping', icon: 'shopping-bag', wording: 'Shopping', shop: true },
+  ENTERTAINMENT: { label: 'Entertainment', icon: 'clapperboard', wording: 'Entertainment', shop: true },
+  HEALTH: { label: 'Health', icon: 'heart-pulse', wording: 'Health', shop: true },
+  TRAVEL: { label: 'Travel', icon: 'plane', wording: 'Travel', shop: true },
+  BILLS: { label: 'Bills', icon: 'zap', wording: 'Bills', shop: true },
   OTHER: { label: 'Other', icon: 'receipt-text' },
 };
 
@@ -518,7 +533,7 @@ function recordTransaction(tx) {
  * does, and a rejected charge is still recorded as a FAILED transaction.
  *
  * `purpose` says what the money was moved for, like Purpose does:
- * { description, category, counterparty, note, conversion }
+ * { description, category, counterparty, note, conversion, card }
  */
 export function charge(user, walletId, amount, purpose) {
   const wallet = state.wallets.find((w) => w.id === walletId);
@@ -554,6 +569,25 @@ export function charge(user, walletId, amount, purpose) {
 
   tx.balanceLeft = wallet ? wallet.balance : 0;
   return recordTransaction(tx);
+}
+
+/** WalletService.decline: a payment that was turned down before it came to the wallet. */
+export function decline(user, walletId, amount, purpose, reason) {
+  const wallet = ownWallet(user, walletId);
+  return recordTransaction({
+    id: uuid(),
+    ownerId: user.id,
+    sender: wallet.id,
+    receiver: SMART_WALLET_IDENTIFIER,
+    amount,
+    currency: wallet.currency,
+    type: 'WITHDRAWAL',
+    ...purpose,
+    failureReason: reason,
+    status: 'FAILED',
+    createdOn: nowIso(),
+    balanceLeft: wallet.balance,
+  });
 }
 
 /** WalletService.credit. */

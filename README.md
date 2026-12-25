@@ -125,6 +125,15 @@ Money that arrives in another currency is rounded down to whole cents and prices
 are rounded up, so exchanging there and back never creates money. Totals and
 analytics are in euros.
 
+## Cards
+
+Cards are made up: no card network is connected, and only the last four digits of a
+number exist. They can be tried out at the made-up shops in `app.card.model.Shop`.
+Each shop has a category, which is where the spending categories in analytics come
+from. A payment is declined if the card is frozen or used up, if it would go over
+the card's monthly limit, or if its wallet cannot pay. Declined payments stay in the
+activity with the reason.
+
 ## Layout
 
 Packages are organised by feature rather than by layer.
@@ -132,6 +141,7 @@ Packages are organised by feature rather than by layer.
 | Package | Holds |
 | --- | --- |
 | `app.user`, `app.wallet`, `app.transaction`, `app.subscription` | Model, repository and service per feature |
+| `app.card` | Virtual cards that pay from a wallet |
 | `app.exchange` | Exchange rates, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
 | `app.web` | Controllers, DTOs and mappers |
