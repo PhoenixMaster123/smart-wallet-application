@@ -27,7 +27,7 @@
             <div><dt>Balance after</dt><dd class="num" th:text="${@format.money(movement.balanceLeft, movement.currency)}">€7.25</dd></div>
             <div>
                 <dt>Transaction ID</dt>
-                <dd><button type="button" class="id" th:data-copy="*{id}" aria-label="Copy the transaction ID"><span th:text="*{id}">0642dd9b-bd24-48c6-b874-87d02be410ec</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg><span role="status"></span></button></dd>
+                <dd><button type="button" class="id" th:data-copy="*{id}" aria-label="Copy the transaction ID"><span th:text="*{id}">0642dd9b-bd24-48c6-b874-87d02be410ec</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span></dd>
             </div>
         </dl>
     </section>

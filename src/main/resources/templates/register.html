@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Create an account')}"></head>
+<head th:replace="~{fragments/head :: head('Create an account', 'hero')}"></head>
 <body class="sign">
 <div class="sign-side">
-    <a class="brand" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+    <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
     <svg th:replace="~{fragments/parts :: mark}"></svg>
 </div>
 <main class="sign-main">
@@ -19,7 +19,7 @@
             </div>
             <div class="field">
                 <label for="password">Password</label>
-                <input class="input" type="password" autocomplete="new-password" maxlength="6" th:field="*{password}"
+                <input class="input" type="password" autocomplete="new-password" th:field="*{password}"
                        th:aria-invalid="${#fields.hasErrors('password')} ? 'true'" aria-describedby="password-hint password-error">
                 <p class="hint" id="password-hint">Exactly 6 characters.</p>
                 <p class="error" id="password-error" th:if="${#fields.hasErrors('password')}" th:text="${#fields.errors('password')[0]}">Use exactly 6 characters</p>

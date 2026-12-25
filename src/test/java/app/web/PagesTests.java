@@ -9,9 +9,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -85,6 +88,35 @@ public class PagesTests extends SignedInPages {
         assertThat(page(path, UserRole.ADMIN)).contains("href=\"/users\"", "href=\"/reports\"");
 
         mockMvc.perform(get(path).with(user(as(anna, UserRole.USER)))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("The same two buttons follow every user, so they say whom they are about")
+    void whenAnAdminOpensTheUsers_thenEveryButtonNamesThePerson() throws Exception {
+        assertThat(page("/users", UserRole.ADMIN)).contains("aria-label=\"Make admin: boris99\"",
+                "aria-label=\"Deactivate boris99\"");
+
+        userService.switchRole(boris.getId());
+        userService.switchStatus(boris.getId());
+        forget();
+
+        assertThat(page("/users", UserRole.ADMIN)).contains("aria-label=\"Remove admin: boris99\"",
+                "aria-label=\"Activate boris99\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/, hero", "/login, hero", "/register, hero", "/home, canvas", "/transactions, canvas"})
+    @DisplayName("The browser of a phone gets the colour that is at the top of the page, for both themes")
+    void whenAPageRenders_thenItTellsTheBrowserItsColour(String path, String colour) throws Exception {
+        String html = mockMvc.perform(get(path).with(user(as(anna, UserRole.USER))))
+                .andReturn().getResponse().getContentAsString();
+        String styles = Files.readString(Path.of("src/main/resources/static/css/tokens.css"));
+        List<String> values = Pattern.compile("--" + colour + ": (#\\w+);").matcher(styles).results()
+                .map(found -> found.group(1)).toList();
+
+        assertThat(values).as("light and dark").hasSize(2);
+        assertThat(html).containsOnlyOnce("name=\"theme-color\"")
+                .contains("content=\"%s\" data-dark=\"%s\"".formatted(values.get(0), values.get(1)));
     }
 
     @ParameterizedTest
@@ -170,6 +202,17 @@ public class PagesTests extends SignedInPages {
         mockMvc.perform(post("/register").with(csrf())
                         .param("username", username).param("password", "123123").param("country", "GERMANY"))
                 .andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    @DisplayName("A password that is too long is refused. A field that cuts it off would let nobody in later")
+    void whenRegister_andThePasswordIsTooLong_thenTheFormSaysSo() throws Exception {
+        mockMvc.perform(get("/register")).andExpect(content().string(not(containsString("maxlength"))));
+
+        mockMvc.perform(post("/register").with(csrf())
+                        .param("username", "carla77").param("password", "1231234").param("country", "BULGARIA"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("must be exactly 6 characters")));
     }
 
     @Test
