@@ -60,8 +60,10 @@ export function label(value) {
   return words.charAt(0) + words.slice(1).toLowerCase();
 }
 
-export function date(iso) {
-  const d = new Date(iso);
+/** @param moment a Date, or its text with or without a time */
+export function date(moment) {
+  // Without a time it would be midnight in London, which is the day before in New York
+  const d = new Date(/^\d{4}-\d\d-\d\d$/.test(moment) ? `${moment}T00:00` : moment);
   return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
 }
 

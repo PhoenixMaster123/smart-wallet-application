@@ -211,6 +211,7 @@ button {
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   min-width: 0;
 }
@@ -269,6 +270,14 @@ select.input {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 18px;
+}
+
+/* Two short fields that belong together, side by side if a date fits into half the width. */
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 18px 12px;
+  align-items: start;
 }
 
 .hint {
