@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Plans - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.8.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.8.0">
-  <link rel="stylesheet" href="css/base.css?v=2.8.0">
-  <link rel="stylesheet" href="css/components.css?v=2.8.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.8.0">
+  <script src="js/theme.js?v=2.9.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.9.0">
+  <link rel="stylesheet" href="css/base.css?v=2.9.0">
+  <link rel="stylesheet" href="css/components.css?v=2.9.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.9.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, activeSubscriptionOf, exchangeFeeLabel, upgrade, currentUser, PLANS } from './js/store.js?v=2.8.0';
-  import { page, html, icon, walletOptions, onSubmit, open } from './js/ui.js?v=2.8.0';
-  import { money } from './js/format.js?v=2.8.0';
-  import { priceIn } from './js/rates.js?v=2.8.0';
+  import { walletsOf, activeSubscriptionOf, exchangeFeeLabel, upgrade, currentUser, PLANS } from './js/store.js?v=2.9.0';
+  import { page, html, icon, walletOptions, onSubmit, open } from './js/ui.js?v=2.9.0';
+  import { money } from './js/format.js?v=2.9.0';
+  import { priceIn } from './js/rates.js?v=2.9.0';
 
   const period = new URLSearchParams(window.location.search).get('period') === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
   const every = period === 'YEARLY' ? 'a year' : 'a month';
@@ -82,6 +82,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.8.0" defer></script>
+<script src="js/app.js?v=2.9.0" defer></script>
 </body>
 </html>

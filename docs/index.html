@@ -225,11 +225,11 @@
 <div class="grid">
   <div class="card">
     <h3>What works</h3>
-    <p>Sign in, register new accounts, send money with a note, now or on a schedule, request it, split a bill, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, put money aside in pockets, search and filter your activity, download it as CSV, change your plan, edit your profile, read your analytics and set budgets. In light and dark.</p>
+    <p>Sign in, register new accounts, send money with a note, now or on a schedule, request it, split a bill, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, put money aside in pockets, search and filter your activity, download it as CSV, change your plan, edit your profile, read your analytics, set budgets and see what happened while you were away. In light and dark.</p>
   </div>
   <div class="card">
     <h3>Seeded state</h3>
-    <p><code>example</code> on the Premium plan, with a wallet in euros, one in dollars, three cards, two pockets, three budgets, a request to answer, scheduled transfers and two months of payments behind them. An admin account, <code>admin</code>, also exists to manage users.</p>
+    <p><code>example</code> on the Premium plan, with a wallet in euros, one in dollars, three cards, two pockets, three budgets, a request to answer, scheduled transfers, unread notifications and two months of payments behind them. An admin account, <code>admin</code>, also exists to manage users.</p>
   </div>
   <div class="card">
     <h3>Where state lives</h3>
@@ -286,7 +286,7 @@
   </div>
   <div class="card">
     <h3>Notifications</h3>
-    <p>Preferences are pushed to a separate notification service over an OpenFeign client. The call degrades to a logged warning when that service is down.</p>
+    <p>The bell counts what happened while somebody was away: money received, requests, declined card payments, budgets that run out and scheduled transfers. They are written after the payment is committed, so nothing that goes wrong there can affect it. E-mails follow the address in the profile, which is passed on to a separate service over an OpenFeign client.</p>
   </div>
 </div>
 
@@ -393,6 +393,7 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/budgets</code></td><td>User</td><td>Set, change and remove monthly budgets</td></tr>
     <tr><td><span class="method">GET</span> <code>/subscriptions</code></td><td>User</td><td>Compare and buy a tier</td></tr>
     <tr><td><span class="method">GET</span> <code>/subscriptions/history</code></td><td>User</td><td>Past subscriptions</td></tr>
+    <tr><td><span class="method">GET</span> <code>/notifications</code></td><td>User</td><td>What happened, by day. Opening one marks it as read</td></tr>
     <tr><td><span class="method">GET</span> <code>/users/{id}/profile</code></td><td>Self or admin</td><td>View and edit a profile</td></tr>
     <tr><td><span class="method">GET</span> <code>/users</code></td><td>Admin</td><td>User administration</td></tr>
     <tr><td><span class="method">GET</span> <code>/reports</code></td><td>Admin</td><td>Reporting</td></tr>
@@ -408,7 +409,7 @@ java -jar target/smart-wallet-application-*.jar \
   <li><strong>Persistence</strong> — Spring Data JPA over MySQL, schema managed by Hibernate.</li>
   <li><strong>Security</strong> — form login backed by <code>UserDetailsService</code>, with method-level <code>@PreAuthorize</code> guarding admin and per-user routes.</li>
   <li><strong>Views</strong> — Thymeleaf templates with the Spring Security dialect. Every page shares one frame, in <code>templates/fragments</code>.</li>
-  <li><strong>Events</strong> — a successful charge publishes an application event that the email and gift listeners handle asynchronously.</li>
+  <li><strong>Events</strong> — services publish application events, and the notification, email and gift listeners handle them asynchronously. Notifications wait for the commit first.</li>
   <li><strong>Service calls</strong> — OpenFeign clients for the notification service, written to tolerate it being unavailable.</li>
 </ul>
 

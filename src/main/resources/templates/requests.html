@@ -29,7 +29,7 @@
     <section class="panel" aria-labelledby="to-pay" th:unless="${toPay.empty}">
         <div class="panel-head"><h2 id="to-pay">Waiting for you</h2></div>
         <div class="rows">
-            <div class="row row-ask" th:each="request : ${toPay}">
+            <div class="row row-ask" th:each="request : ${toPay}" th:id="${request.id}">
                 <span th:replace="~{fragments/parts :: avatar(${request.person}, null)}"></span>
                 <span class="row-text"><strong th:text="${request.person}">maria_k</strong><span th:text="|Asked on ${@format.date(request.createdOn)}${request.note == null ? '' : ' “' + request.note + '”'}|">Asked on 24 Dec 2026 “Pizza night”</span></span>
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€12.50</strong></span>
@@ -44,7 +44,7 @@
     <section class="panel" aria-labelledby="asked" th:unless="${asked.empty}">
         <div class="panel-head"><h2 id="asked">Waiting for others</h2></div>
         <div class="rows">
-            <div class="row row-ask" th:each="request : ${asked}">
+            <div class="row row-ask" th:each="request : ${asked}" th:id="${request.id}">
                 <span th:replace="~{fragments/parts :: avatar(${request.person}, null)}"></span>
                 <span class="row-text"><strong th:text="${request.person}">ivan123</strong><span th:text="|Asked on ${@format.date(request.createdOn)}${request.note == null ? '' : ' “' + request.note + '”'}|">Asked on 24 Dec 2026 “Concert”</span></span>
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€8.00</strong></span>
@@ -58,7 +58,7 @@
     <section class="panel" aria-labelledby="answered" th:unless="${answered.empty}">
         <div class="panel-head"><h2 id="answered">Earlier</h2></div>
         <div class="rows">
-            <div class="row" th:each="request : ${answered}" th:classappend="${request.status.name() != 'PAID'} ? 'row-failed'">
+            <div class="row" th:each="request : ${answered}" th:id="${request.id}" th:classappend="${request.status.name() != 'PAID'} ? 'row-failed'">
                 <span th:replace="~{fragments/parts :: avatar(${request.person}, null)}"></span>
                 <span class="row-text"><strong th:text="${request.person}">ivan123</strong><span th:text="|${request.outcome}, ${@format.date(request.answeredOn)}${request.note == null ? '' : ' “' + request.note + '”'}|">Paid, 20 Dec 2026 “Concert”</span></span>
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€8.00</strong></span>

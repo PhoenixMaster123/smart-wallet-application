@@ -1,11 +1,13 @@
 package app.schedule.service;
 
+import app.event.ScheduledTransferMade;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.schedule.model.ScheduleEntry;
 import app.schedule.model.ScheduledTransfer;
 import app.schedule.repository.ScheduledTransferRepository;
 import app.transaction.model.Purpose;
+import app.transaction.model.Transaction;
 import app.user.model.User;
 import app.user.service.UserService;
 import app.wallet.model.Wallet;
@@ -13,6 +15,7 @@ import app.wallet.service.WalletService;
 import app.web.dto.ScheduleRequest;
 import app.web.dto.TransferRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,13 +34,15 @@ public class ScheduledTransferService {
     private final ScheduledTransferRepository scheduleRepository;
     private final UserService userService;
     private final WalletService walletService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
     public ScheduledTransferService(ScheduledTransferRepository scheduleRepository, UserService userService,
-                                    WalletService walletService) {
+                                    WalletService walletService, ApplicationEventPublisher eventPublisher) {
         this.scheduleRepository = scheduleRepository;
         this.userService = userService;
         this.walletService = walletService;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<ScheduleEntry> getComingUp(UUID ownerId) {
@@ -120,12 +125,15 @@ public class ScheduledTransferService {
             return false;
         }
 
-        transfer.setLastPayment(walletService.transferUnattended(transfer.getOwner(), TransferRequest.builder()
+        Transaction payment = walletService.transferUnattended(transfer.getOwner(), TransferRequest.builder()
                 .walletId(transfer.getWallet().getId())
                 .recipientUsername(transfer.getRecipient().getUsername())
                 .amount(transfer.getAmount())
                 .note(transfer.getNote())
-                .build()));
+                .build());
+        eventPublisher.publishEvent(new ScheduledTransferMade(payment.getId()));
+
+        transfer.setLastPayment(payment);
         transfer.setNextDate(transfer.getFrequency().after(transfer.getFirstDay(), transfer.getNextDate()));
         scheduleRepository.save(transfer);
 

@@ -1,0 +1,26 @@
+package app.notification.model;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+/** What a notification is about. */
+@Getter
+@AllArgsConstructor
+public enum NotificationKind {
+    MONEY_RECEIVED("arrow-down-left"),
+    REQUEST_RECEIVED("hand-coins"),
+    REQUEST_DECLINED("hand-coins"),
+    CARD_DECLINED("credit-card"),
+    BUDGET_CLOSE("gauge"),
+    BUDGET_REACHED("gauge"),
+    SCHEDULE_PAID("calendar-clock"),
+    SCHEDULE_FAILED("calendar-clock");
+
+    /** A symbol in images/icons.svg. */
+    private final String icon;
+
+    /** Something did not work, or money is running out. */
+    public boolean isWarning() {
+        return this == CARD_DECLINED || this == BUDGET_REACHED || this == SCHEDULE_FAILED;
+    }
+}

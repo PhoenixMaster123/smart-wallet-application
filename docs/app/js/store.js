@@ -10,13 +10,13 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.8.0';
-import { localIso } from './dates.js?v=2.8.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.8.0';
+} from './seed.js?v=2.9.0';
+import { localIso } from './dates.js?v=2.9.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.9.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v10';
+const KEY = 'smart-wallet-demo-v11';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -42,6 +42,8 @@ function freshState() {
     requests: structuredClone(SEED_REQUESTS),
     budgets: structuredClone(SEED_BUDGETS),
     schedules: structuredClone(SEED_SCHEDULES),
+    // What people were told, and how many of the transactions they were told about
+    news: { told: [], payments: 0 },
   };
 }
 
@@ -461,10 +463,11 @@ function settledOf(userId) {
   return transactionsOf(userId).filter((t) => t.status === 'SUCCEEDED' && !CATEGORIES[t.category].internal);
 }
 
-/** What was spent from that moment on, by category and in euros. */
-export function spentSince(userId, from) {
-  return sumBy(settledOf(userId).filter((t) => t.type === 'WITHDRAWAL' && new Date(t.createdOn) >= from),
-    (t) => t.category);
+/** What was spent from that moment on, by category and in euros. If there is a last payment, nothing after it counts. */
+export function spentSince(userId, from, last = null) {
+  const settled = settledOf(userId);
+  return sumBy(settled.slice(Math.max(settled.indexOf(last), 0))
+    .filter((t) => t.type === 'WITHDRAWAL' && new Date(t.createdOn) >= from), (t) => t.category);
 }
 
 /**

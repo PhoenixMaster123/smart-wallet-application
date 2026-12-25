@@ -1,0 +1,406 @@
+package app.notification;
+
+import app.CommittedChanges;
+import app.budget.service.BudgetService;
+import app.card.model.Card;
+import app.card.model.CardColour;
+import app.card.model.Shop;
+import app.card.service.CardService;
+import app.job.ScheduledTransferJob;
+import app.notification.model.Notification;
+import app.notification.model.NotificationKind;
+import app.notification.service.NotificationCentre;
+import app.pocket.model.Pocket;
+import app.pocket.service.PocketService;
+import app.request.model.PaymentRequest;
+import app.request.service.PaymentRequestService;
+import app.schedule.model.Frequency;
+import app.schedule.service.ScheduledTransferService;
+import app.transaction.model.Purpose;
+import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
+import app.transaction.model.TransactionStatus;
+import app.transaction.service.TransactionService;
+import app.user.model.User;
+import app.web.dto.AskRequest;
+import app.web.dto.BudgetRequest;
+import app.web.dto.CardRequest;
+import app.web.dto.PocketRequest;
+import app.web.dto.ScheduleRequest;
+import app.web.dto.SplitRequest;
+import app.web.dto.TransferRequest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+/** What people are told about, after it has happened. Everybody has €20.00. */
+@ExtendWith(OutputCaptureExtension.class)
+public class NotifierTests extends CommittedChanges {
+
+    @Autowired
+    private NotificationCentre notificationCentre;
+
+    @Autowired
+    private TransactionService transactionService;
+
+    @Autowired
+    private PaymentRequestService requestService;
+
+    @Autowired
+    private CardService cardService;
+
+    @Autowired
+    private BudgetService budgetService;
+
+    @Autowired
+    private ScheduledTransferService scheduleService;
+
+    @Autowired
+    private ScheduledTransferJob job;
+
+    @Autowired
+    private PocketService pocketService;
+
+    @Autowired
+    private TransactionTemplate inTransaction;
+
+    private User dora;
+
+    private User emil;
+
+    /** How many listeners are meant to fail. */
+    private int errors;
+
+    @BeforeEach
+    void setUp() {
+        dora = register("dora2026");
+        emil = register("emil2026");
+    }
+
+    /** They run in threads of their own, so what they throw only shows in the log. */
+    @AfterEach
+    void nothingElseWentWrong(CapturedOutput output) {
+        waitForNotifications();
+        assertThat(output.getAll().split("Unexpected exception occurred invoking async method", -1))
+                .hasSize(1 + errors);
+    }
+
+    private Transaction send(User from, User to, String amount, String note) {
+        return walletService.transfer(from, TransferRequest.builder()
+                .walletId(walletOf(from)).recipientUsername(to.getUsername()).amount(new BigDecimal(amount)).note(note).build());
+    }
+
+    private Card cardOf(User user) {
+        return cardService.create(user, CardRequest.builder()
+                .name("Online").wallet(walletOf(user)).colour(CardColour.IRIS).build());
+    }
+
+    private Transaction buy(User user, Card card, Shop shop, String amount) {
+        return cardService.pay(user, card.getId(), shop, new BigDecimal(amount));
+    }
+
+    /** What this person was told so far, the latest first. */
+    private List<Notification> toldTo(User user) {
+        waitForNotifications();
+        return notificationCentre.getLatest(user.getId());
+    }
+
+    private Transaction latestOf(User user) {
+        return transactionService.getLatestByUserId(user.getId(), 1).get(0);
+    }
+
+    @Test
+    @DisplayName("Whoever gets money is told, and the notification leads to the payment")
+    void whenMoneyArrives_thenTheOneWhoGotItIsTold() {
+        send(dora, emil, "5", "Pizza night");
+
+        assertThat(toldTo(emil)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.MONEY_RECEIVED);
+            assertThat(notification.getTitle()).isEqualTo("dora2026 sent you €5.00");
+            assertThat(notification.getDetail()).isEqualTo("“Pizza night”");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(emil).getId());
+            assertThat(notification.getReadOn()).isNull();
+        });
+        assertThat(toldTo(dora)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("What somebody does alone, and what the page already says, is no news")
+    void whenNobodyElseIsInvolved_thenNobodyIsTold() {
+        walletService.topUp(dora, walletOf(dora), new BigDecimal("10"));
+        assertThat(send(dora, emil, "500", null).getStatus()).isEqualTo(TransactionStatus.FAILED);
+
+        assertThat(toldTo(dora)).isEmpty();
+        assertThat(toldTo(emil)).isEmpty();
+    }
+
+    @Test
+    void whenMoneyDoesNotArrive_thenNobodyIsTold() {
+        walletService.setFrozen(emil, walletOf(emil), true);
+
+        Transaction refused = walletService.credit(walletOf(emil), new BigDecimal("5"),
+                new Purpose("Transfer", TransactionCategory.TRANSFER, "dora2026", null, null, null));
+
+        assertThat(refused.getStatus()).isEqualTo(TransactionStatus.FAILED);
+        assertThat(toldTo(emil)).isEmpty();
+    }
+
+    @Test
+    void whenSomebodyAsksForMoney_andItIsDeclined_thenBothAreTold() {
+        PaymentRequest request = ask(dora, emil, "12.50", "Concert");
+
+        assertThat(toldTo(emil)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.REQUEST_RECEIVED);
+            assertThat(notification.getTitle()).isEqualTo("dora2026 asks you for €12.50");
+            assertThat(notification.getDetail()).isEqualTo("“Concert”");
+            assertThat(notification.getLink()).isEqualTo("/requests#" + request.getId());
+        });
+        assertThat(toldTo(dora)).isEmpty();
+
+        requestService.decline(emil, request.getId());
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.REQUEST_DECLINED);
+            assertThat(notification.getTitle()).isEqualTo("emil2026 declined your request for €12.50");
+            assertThat(notification.getDetail()).isEqualTo("“Concert”");
+            assertThat(notification.getLink()).isEqualTo("/requests#" + request.getId());
+            assertThat(notification.isUnread()).isTrue();
+        });
+        assertThat(toldTo(emil)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Nobody has to look at a request any more once it is paid, declined or taken back")
+    void whenARequestIsAnswered_thenItIsNoLongerUnread() {
+        PaymentRequest paid = ask(dora, emil, "7", "Taxi");
+        PaymentRequest declined = ask(dora, emil, "8", null);
+        PaymentRequest cancelled = ask(dora, emil, "9", null);
+        ask(dora, emil, "10", null);
+        assertThat(toldTo(emil)).hasSize(4).allMatch(Notification::isUnread);
+
+        requestService.pay(emil, paid.getId(), walletOf(emil));
+        requestService.decline(emil, declined.getId());
+        requestService.cancel(dora, cancelled.getId());
+
+        assertThat(toldTo(emil)).extracting(Notification::getTitle, Notification::getDetail, Notification::isUnread)
+                .containsExactly(
+                        tuple("dora2026 asks you for €10.00", null, true),
+                        tuple("dora2026 asks you for €9.00", null, false),
+                        tuple("dora2026 asks you for €8.00", null, false),
+                        tuple("dora2026 asks you for €7.00", "“Taxi”", false));
+        assertThat(toldTo(dora)).extracting(Notification::getTitle, Notification::isUnread).containsExactly(
+                tuple("emil2026 declined your request for €8.00", true), tuple("emil2026 sent you €7.00", true));
+    }
+
+    @Test
+    void whenABillIsSplit_thenEverybodyIsToldTheirShare() {
+        User fani = register("fani2026");
+        requestService.split(dora, SplitRequest.builder().amount(new BigDecimal("30")).people("emil2026, fani2026")
+                .sharing(true).wallet(walletOf(dora)).note("Dinner").build());
+
+        assertThat(toldTo(emil)).extracting(Notification::getTitle).containsExactly("dora2026 asks you for €10.00");
+        assertThat(toldTo(fani)).extracting(Notification::getTitle).containsExactly("dora2026 asks you for €10.00");
+    }
+
+    @Test
+    @DisplayName("A shop does not say why a card was declined, so the notification does")
+    void whenACardIsDeclined_thenItsOwnerIsToldWhy() {
+        Card card = cardOf(dora);
+        buy(dora, card, Shop.CORNER_MARKET, "4");
+        assertThat(toldTo(dora)).isEmpty();
+
+        buy(dora, card, Shop.CORNER_MARKET, "400");
+        cardService.setFrozen(dora, card.getId(), true);
+        buy(dora, card, Shop.CORNER_MARKET, "3");
+
+        assertThat(toldTo(dora)).extracting(Notification::getKind, Notification::getTitle, Notification::getDetail)
+                .containsExactly(
+                        tuple(NotificationKind.CARD_DECLINED,
+                                "Your card Online was declined", "€3.00 at Corner Market. Card is frozen."),
+                        tuple(NotificationKind.CARD_DECLINED,
+                                "Your card Online was declined", "€400.00 at Corner Market. Not enough funds."));
+        assertThat(toldTo(dora).get(0).getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
+    }
+
+    @Test
+    @DisplayName("Once when a budget gets close, and once when it is used up")
+    void whenPaymentsReachABudget_thenItsOwnerIsToldOnceForEachLevel() {
+        budget(dora, TransactionCategory.GROCERIES, "10");
+        Card card = cardOf(dora);
+
+        buy(dora, card, Shop.CORNER_MARKET, "7.99");
+        assertThat(toldTo(dora)).isEmpty();
+
+        buy(dora, card, Shop.CORNER_MARKET, "0.51");
+        buy(dora, card, Shop.CORNER_MARKET, "0.50");
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.BUDGET_CLOSE);
+            assertThat(notification.getTitle()).isEqualTo("You have used 85% of your budget for groceries");
+            assertThat(notification.getDetail()).isEqualTo("€1.50 of €10.00 left this month");
+            assertThat(notification.getLink()).isEqualTo("/budgets");
+        });
+
+        buy(dora, card, Shop.CORNER_MARKET, "1.00");
+        buy(dora, card, Shop.CORNER_MARKET, "2.00");
+        assertThat(toldTo(dora)).hasSize(2).first().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.BUDGET_REACHED);
+            assertThat(notification.getTitle()).isEqualTo("Your budget for groceries is used up");
+            assertThat(notification.getDetail()).isEqualTo("You have spent €10.00 of €10.00 this month");
+        });
+    }
+
+    @Test
+    @DisplayName("One payment can reach several budgets, and skip a level")
+    void whenOnePaymentReachesTwoBudgets_thenBothAreTold() {
+        budget(dora, null, "15");
+        budget(dora, TransactionCategory.GROCERIES, "10");
+        budget(dora, TransactionCategory.TRAVEL, "1");
+
+        buy(dora, cardOf(dora), Shop.CORNER_MARKET, "12");
+
+        assertThat(toldTo(dora)).extracting(Notification::getTitle).containsExactlyInAnyOrder(
+                "You have used 80% of your budget for everything", "Your budget for groceries is used up");
+        assertThat(toldTo(dora)).extracting(Notification::getDetail).containsExactlyInAnyOrder(
+                "€3.00 of €15.00 left this month", "You have spent €12.00 of €10.00 this month");
+    }
+
+    @Test
+    @DisplayName("A budget that is close to its limit is not mentioned again because of money that went elsewhere")
+    void whenAPaymentDoesNotCountForABudget_thenItsOwnerIsNotToldAgain() {
+        budget(dora, null, "10");
+        budget(dora, TransactionCategory.TRAVEL, "2");
+        Card card = cardOf(dora);
+
+        buy(dora, card, Shop.SKYLINE_TRAVEL, "1.80");
+        buy(dora, card, Shop.CORNER_MARKET, "6.50");
+        assertThat(toldTo(dora)).extracting(Notification::getTitle).containsExactly(
+                "You have used 83% of your budget for everything", "You have used 90% of your budget for travel");
+
+        Pocket pocket = pocketService.create(dora, PocketRequest.builder()
+                .name("Holiday").wallet(walletOf(dora)).build());
+        pocketService.moveIn(dora, pocket.getId(), new BigDecimal("5"));
+
+        assertThat(toldTo(dora)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Money that is only moved, and payments that fail, do not count for a budget")
+    void whenNothingIsSpent_thenNoBudgetIsReached() {
+        budget(dora, null, "10");
+
+        send(dora, emil, "500", null);
+        send(emil, dora, "9", null);
+
+        assertThat(toldTo(dora)).extracting(Notification::getKind).containsExactly(NotificationKind.MONEY_RECEIVED);
+    }
+
+    @Test
+    void whenAScheduledTransferIsMade_orFails_thenTheOneWhoPlannedItIsTold() {
+        LocalDate day = LocalDate.now().plusDays(1);
+        for (String amount : List.of("15", "6")) {
+            scheduleService.create(dora, ScheduleRequest.builder().wallet(walletOf(dora)).username("emil2026")
+                    .amount(new BigDecimal(amount)).frequency(Frequency.ONCE)
+                    .firstDay(amount.equals("15") ? day : day.plusDays(1)).note("Rent").build());
+        }
+
+        job.run(day);
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.SCHEDULE_PAID);
+            assertThat(notification.getTitle()).isEqualTo("€15.00 went to emil2026 as scheduled");
+            assertThat(notification.getDetail()).isEqualTo("“Rent”");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
+        });
+        assertThat(toldTo(emil)).extracting(Notification::getTitle).containsExactly("dora2026 sent you €15.00");
+
+        job.run(day.plusDays(1));
+        assertThat(toldTo(dora)).hasSize(2).first().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.SCHEDULE_FAILED);
+            assertThat(notification.getTitle()).isEqualTo("€6.00 to emil2026 could not be sent as scheduled");
+            assertThat(notification.getDetail()).isEqualTo("Not enough funds");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
+        });
+        assertThat(toldTo(emil)).hasSize(1);
+    }
+
+    @Test
+    void whenThePaymentIsTakenBack_thenNobodyIsTold() {
+        inTransaction.executeWithoutResult(status -> {
+            send(dora, emil, "5", null);
+            status.setRollbackOnly();
+        });
+
+        assertThat(toldTo(emil)).isEmpty();
+        assertThat(balanceOf(emil)).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    @DisplayName("A notification that cannot be written changes nothing about the payment")
+    void whenTheNotificationFails_thenThePaymentIsMade() {
+        errors = 1;
+        jdbcTemplate.execute("alter table notification rename to notification_gone");
+        try {
+            Transaction payment = send(dora, emil, "5", null);
+            waitForNotifications();
+
+            assertThat(payment.getStatus()).isEqualTo(TransactionStatus.SUCCEEDED);
+            assertThat(balanceOf(dora)).isEqualByComparingTo("15.00");
+            assertThat(balanceOf(emil)).isEqualByComparingTo("25.00");
+        } finally {
+            jdbcTemplate.execute("alter table notification_gone rename to notification");
+        }
+
+        assertThat(toldTo(emil)).isEmpty();
+        send(dora, emil, "1", null);
+        assertThat(toldTo(emil)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("A payment does not wait until its notification is written")
+    void whenNotificationsAreSlow_thenThePaymentIsNot() {
+        CountDownLatch busy = new CountDownLatch(1);
+        for (int thread = 0; thread < taskExecutor.getCorePoolSize(); thread++) {
+            taskExecutor.execute(() -> await(busy));
+        }
+        try {
+            assertThat(send(dora, emil, "5", null).getStatus()).isEqualTo(TransactionStatus.SUCCEEDED);
+            assertThat(balanceOf(emil)).isEqualByComparingTo("25.00");
+            assertThat(notificationCentre.getLatest(emil.getId())).isEmpty();
+        } finally {
+            busy.countDown();
+        }
+        assertThat(toldTo(emil)).hasSize(1);
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private PaymentRequest ask(User requester, User payer, String amount, String note) {
+        return requestService.ask(requester, AskRequest.builder().username(payer.getUsername())
+                .amount(new BigDecimal(amount)).wallet(walletOf(requester)).note(note).build());
+    }
+
+    private UUID budget(User user, TransactionCategory category, String amount) {
+        return budgetService.create(user, BudgetRequest.builder()
+                .category(category).amount(new BigDecimal(amount)).build()).getId();
+    }
+}

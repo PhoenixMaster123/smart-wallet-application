@@ -38,9 +38,10 @@
         <svg th:replace="~{fragments/parts :: icon('search')}"></svg>
         <input class="input" type="search" name="q" autocomplete="off" aria-label="Search your activity" placeholder="Search your activity">
     </form>
-    <a class="icon-button" th:href="@{/notifications}" aria-label="Notifications"
+    <a class="icon-button" th:href="@{/notifications}" th:aria-label="${unread > 0} ? |Notifications, ${unread} unread| : 'Notifications'"
        th:aria-current="${active == 'notifications'} ? 'page'">
         <svg th:replace="~{fragments/parts :: icon('bell')}"></svg>
+        <span class="count" aria-hidden="true" th:if="${unread > 0}" th:text="${unread > 99} ? '99+' : ${unread}">2</span>
     </a>
     <details class="menu">
         <summary aria-label="Your account"><span th:replace="~{fragments/parts :: avatar(${me.displayName}, ${me.picture})}"></span></summary>
