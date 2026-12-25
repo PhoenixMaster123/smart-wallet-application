@@ -15,10 +15,11 @@
     <a th:href="@{/pockets}" th:aria-current="${current == 'pockets'} ? 'page'">Pockets</a>
 </nav>
 
-<!--/* Sending money and asking for it. `waiting` counts the requests that wait for this person. */-->
+<!--/* Sending money, asking for it and doing it later. `waiting` counts the requests that wait for this person. */-->
 <nav th:fragment="payment-tabs(current, waiting)" class="segments" aria-label="Payments">
     <a th:href="@{/transfers}" th:aria-current="${current == 'send'} ? 'page'">Send</a>
     <a th:href="@{/requests}" th:aria-current="${current == 'requests'} ? 'page'">Requests<th:block th:if="${waiting > 0}"> <span class="count" th:text="${waiting}">2</span></th:block></a>
+    <a th:href="@{/scheduled}" th:aria-current="${current == 'scheduled'} ? 'page'">Scheduled</a>
 </nav>
 
 <!--/* Where the money went, and where it was meant to stop. */-->

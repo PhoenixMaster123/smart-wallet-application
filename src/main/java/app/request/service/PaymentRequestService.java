@@ -12,7 +12,7 @@ import app.request.repository.PaymentRequestRepository;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.user.model.User;
-import app.user.repository.UserRepository;
+import app.user.service.UserService;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.AskRequest;
@@ -42,15 +42,15 @@ public class PaymentRequestService {
     private static final int PEOPLE_PER_BILL = 20;
 
     private final PaymentRequestRepository requestRepository;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final WalletService walletService;
     private final ExchangeRates exchangeRates;
 
     @Autowired
-    public PaymentRequestService(PaymentRequestRepository requestRepository, UserRepository userRepository,
+    public PaymentRequestService(PaymentRequestRepository requestRepository, UserService userService,
                                  WalletService walletService, ExchangeRates exchangeRates) {
         this.requestRepository = requestRepository;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.walletService = walletService;
         this.exchangeRates = exchangeRates;
     }
@@ -93,11 +93,7 @@ public class PaymentRequestService {
     public PaymentRequest ask(User requester, AskRequest form) {
 
         Wallet wallet = getReceivingWallet(requester, form.getWallet());
-        User payer = getByUsername(form.getUsername().strip(), "username");
-
-        if (payer.getId().equals(requester.getId())) {
-            throw new RejectedException("username", "This is your own username. Enter somebody else's.");
-        }
+        User payer = userService.getOther(requester, form.getUsername().strip(), "username");
 
         return save(requester, payer, wallet, form.getAmount(), form.getNote());
     }
@@ -115,7 +111,7 @@ public class PaymentRequestService {
         }
 
         Wallet wallet = getReceivingWallet(requester, form.getWallet());
-        List<User> payers = names.stream().map(name -> getByUsername(name, "people")).toList();
+        List<User> payers = names.stream().map(name -> userService.getByUsername(name, "people")).toList();
 
         if (payers.stream().anyMatch(payer -> payer.getId().equals(requester.getId()))) {
             throw new RejectedException("people", "Leave out your own username.");
@@ -145,12 +141,6 @@ public class PaymentRequestService {
         walletService.requireActive(wallet, "wallet");
 
         return wallet;
-    }
-
-    private User getByUsername(String username, String field) {
-        return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RejectedException(field,
-                        "Nobody here is called %s. Check the spelling.".formatted(username)));
     }
 
     private PaymentRequest save(User requester, User payer, Wallet wallet, BigDecimal amount, String note) {
