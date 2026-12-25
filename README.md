@@ -154,6 +154,14 @@ A bill that is split becomes one request for each person. The shares are whole c
 and add up to the total. Cents that are left over go to the first ones, beginning
 with the person who splits the bill.
 
+## Budgets
+
+A budget is the most somebody wants to spend in a calendar month, on everything or
+on one category. It uses the same totals as analytics: only payments that went
+through, converted to euros, and nothing that stays with the same person. It warns
+from 80% on and says how much is left for each day. It is there to look at and never
+stops a payment.
+
 ## Layout
 
 Packages are organised by feature rather than by layer.
@@ -166,6 +174,7 @@ Packages are organised by feature rather than by layer.
 | `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.exchange` | Exchange rates, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
+| `app.budget` | The most to spend in a month, compared with that summary |
 | `app.web` | Controllers, DTOs and mappers |
 | `app.security` | `UserDetails` implementation |
 | `app.notification`, `app.init` | OpenFeign clients for other services |
