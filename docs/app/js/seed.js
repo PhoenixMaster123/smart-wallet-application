@@ -9,7 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { convert, quote, rateOf } from './rates.js?v=2.7.0';
+import { dayOf, localIso, nextAfter } from './dates.js?v=2.8.0';
+import { convert, quote, rateOf } from './rates.js?v=2.8.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -19,18 +20,6 @@ export const SUBSCRIPTION_PRICES = {
   PREMIUM: { MONTHLY: 19.99, YEARLY: 199.99 },
   ULTIMATE: { MONTHLY: 49.99, YEARLY: 499.99 },
 };
-
-/**
- * A LocalDateTime, the way the entities store one: no zone, no offset.
- *
- * toISOString() would convert to UTC, and the pages parse these strings back as
- * local time, so every stored timestamp would come out shifted by the offset.
- */
-export function localIso(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-       + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
 
 /** Midnight-anchored so a page opened at any hour tells the same story. */
 function at(daysAgo, hour, minute) {
@@ -265,13 +254,13 @@ const SEED_LEDGER = [
   { daysAgo: 20, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
   { daysAgo: 17, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
-  { daysAgo: 15, hour: 19, minute: 6, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum' },
+  { daysAgo: 15, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum' },
   { daysAgo: 13, hour: 12, minute: 15, kind: 'EXCHANGE', from: 'example', to: 'USD', amount: 80.00, feePerMille: 5 },
   { daysAgo: 12, hour: 8, minute: 5, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00 },
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 120.00 },
   { daysAgo: 11, hour: 10, minute: 50, kind: 'POCKET', pocket: 'Holiday', amount: 60.00 },
   { daysAgo: 10, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
-  { daysAgo: 8, hour: 13, minute: 27, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30 },
+  { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill' },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
   { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
@@ -429,6 +418,30 @@ export const SEED_BUDGETS = [
   ownerId: SEED_USERS.find(({ username }) => username === 'example').id,
   createdOn: localIso(at(38 - index, 9, 0)),
 }));
+
+// Transfers that are made later. The two that have already been paid are in the
+// ledger as well, sent shortly after midnight.
+export const SEED_SCHEDULES = [
+  { to: 'ivan123', amount: 21.30, note: 'Phone bill', frequency: 'MONTHLY', first: at(8, 0, 0), paid: true },
+  { to: 'Vik1234', amount: 15.00, note: 'Guitar lesson', frequency: 'WEEKLY', first: at(-3, 0, 0) },
+  { to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum', frequency: 'ONCE', first: at(15, 0, 0), paid: true },
+].map(({ to, first, paid = false, ...transfer }, index) => {
+  const owner = SEED_USERS.find(({ username }) => username === 'example');
+  const firstDay = dayOf(first);
+  return {
+    ...transfer,
+    id: `5eed0000-0000-4000-b000-${String(index + 1).padStart(12, '0')}`,
+    ownerId: owner.id,
+    walletId: SEED_WALLETS.find((wallet) => wallet.ownerId === owner.id && wallet.main).id,
+    recipientId: SEED_USERS.find(({ username }) => username === to).id,
+    firstDay,
+    nextDate: paid ? nextAfter(transfer.frequency, firstDay, firstDay) : firstDay,
+    paused: false,
+    paymentId: paid ? SEED_TRANSACTIONS.find((t) => t.ownerId === owner.id && t.counterparty === to
+      && t.amount === transfer.amount && t.createdOn.startsWith(firstDay)).id : null,
+    createdOn: localIso(at(30 - index, 9, 0)),
+  };
+});
 
 // Dated off today so the dashboard never opens on a subscription that ran out
 // months ago. The completed rows are the tiers the ledger's charges paid for.

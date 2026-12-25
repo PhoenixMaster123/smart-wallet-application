@@ -117,6 +117,25 @@ public class UserService implements UserDetailsService {
         return  userRepository.findById(id).orElseThrow(() -> new RuntimeException("User by id " + id + " not found"));
     }
 
+    /** @param field where the form that asks for the person shows the problem */
+    public User getByUsername(String username, String field) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new RejectedException(field,
+                        "Nobody here is called %s. Check the spelling.".formatted(username)));
+    }
+
+    /** The same for something that nobody does with themselves. */
+    public User getOther(User user, String username, String field) {
+
+        User other = getByUsername(username, field);
+
+        if (other.getId().equals(user.getId())) {
+            throw new RejectedException(field, "This is your own username. Enter somebody else's.");
+        }
+
+        return other;
+    }
+
 //    public User getDefaultUser() {
 //        return getByUsername(userProperties.getDefaultUser().getUsername());
 //    }

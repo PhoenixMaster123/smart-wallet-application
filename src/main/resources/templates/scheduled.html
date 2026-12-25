@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Scheduled', 'transfers', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <nav th:replace="~{fragments/parts :: payment-tabs('scheduled', ${waiting})}"></nav>
+
+    <th:block th:with="none=${comingUp.empty and done.empty}">
+        <section class="panel" th:if="${none}">
+            <div class="empty">
+                <svg th:replace="~{fragments/parts :: icon('calendar-clock')}"></svg>
+                <h2>Nothing scheduled</h2>
+                <p>Rent, pocket money, a birthday: choose the day, and the money is sent by itself. Once, every week or every month.</p>
+                <button class="button" type="button" data-open="new-schedule">Schedule a transfer</button>
+            </div>
+        </section>
+
+        <div class="button-row" th:unless="${none}">
+            <button class="button" type="button" data-open="new-schedule">Schedule a transfer</button>
+        </div>
+    </th:block>
+
+    <section class="panel" aria-labelledby="coming-up" th:unless="${comingUp.empty}">
+        <div class="panel-head"><h2 id="coming-up">Coming up</h2></div>
+        <div class="rows">
+            <div class="row row-ask" th:each="transfer : ${comingUp}">
+                <span th:replace="~{fragments/parts :: avatar(${transfer.recipient}, null)}"></span>
+                <span class="row-text">
+                    <strong th:text="${transfer.recipient}">maria_k</strong>
+                    <span th:text="|${transfer.frequency.label}${transfer.paused ? '' : (transfer.repeating ? ', next on ' : ', on ') + @format.date(transfer.nextDate)}${transfer.note == null ? '' : ' “' + transfer.note + '”'}|">Every month, next on 31 Jan 2027 “Rent”</span>
+                    <a th:if="${transfer.paymentId != null}" th:href="@{/transactions/{id}(id=${transfer.paymentId})}" th:classappend="${transfer.failed} ? 'loss'"
+                       th:text="|Last one ${transfer.failed ? 'failed' : 'sent'} on ${@format.date(transfer.paidOn)}${transfer.failed ? ': ' + transfer.failureReason : ''}|">Last one sent on 31 Dec 2026</a>
+                </span>
+                <span class="row-end">
+                    <strong class="num" th:text="${@format.money(transfer.amount, transfer.currency)}">€12.50</strong>
+                    <span th:if="${transfer.paused}">Paused</span>
+                </span>
+                <div class="row-actions">
+                    <form th:if="${transfer.repeating}" th:action="@{/scheduled/{id}/paused(id=${transfer.id})}" th:method="patch">
+                        <input type="hidden" name="paused" th:value="${!transfer.paused}">
+                        <button class="button button-soft button-small" type="submit" th:aria-label="|${transfer.paused ? 'Resume' : 'Pause'} the transfers to ${transfer.recipient}|" th:text="${transfer.paused} ? 'Resume' : 'Pause'">Pause</button>
+                    </form>
+                    <button class="button button-soft button-small" type="button" th:data-open="|delete-${transfer.id}|" th:aria-label="|Delete the transfer to ${transfer.recipient}|">Delete</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="done" th:unless="${done.empty}">
+        <div class="panel-head"><h2 id="done">Earlier</h2></div>
+        <div class="rows">
+            <a class="row" th:each="transfer : ${done}" th:classappend="${transfer.failed} ? 'row-failed'" th:href="@{/transactions/{id}(id=${transfer.paymentId})}">
+                <span th:replace="~{fragments/parts :: avatar(${transfer.recipient}, null)}"></span>
+                <span class="row-text">
+                    <strong th:text="${transfer.recipient}">ivan123</strong>
+                    <span th:text="|${transfer.failed ? transfer.failureReason + ', ' : 'Sent on '}${@format.date(transfer.paidOn)}${transfer.note == null ? '' : ' “' + transfer.note + '”'}|">Sent on 20 Dec 2026 “Birthday”</span>
+                </span>
+                <span class="row-end">
+                    <strong class="num" th:text="${@format.money(transfer.amount, transfer.currency)}">€20.00</strong>
+                    <span th:if="${transfer.failed}">Failed</span>
+                </span>
+            </a>
+        </div>
+    </section>
+
+    <dialog class="dialog" th:each="transfer : ${comingUp}" th:with="delete=|delete-${transfer.id}|" th:id="${delete}" th:aria-labelledby="|${delete}-title|">
+        <div th:replace="~{fragments/forms :: dialog-head(${delete}, |Delete the transfer to ${transfer.recipient}?|)}"></div>
+        <p class="muted" th:text="|${@format.money(transfer.amount, transfer.currency)} will not be sent${transfer.repeating ? ' anymore' : ''}.${transfer.paymentId == null ? '' : ' What was sent before stays in your activity.'}|">€12.50 will not be sent anymore. What was sent before stays in your activity.</p>
+        <form th:action="@{/scheduled/{id}(id=${transfer.id})}" th:method="delete">
+            <button class="button button-danger button-wide" type="submit">Delete transfer</button>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" id="new-schedule" aria-labelledby="new-schedule-title" th:data-open-now="${rejected.isFor('new-schedule')} ? 'true'">
+        <div th:replace="~{fragments/forms :: dialog-head('new-schedule', 'Schedule a transfer')}"></div>
+        <form class="form" method="post" th:action="@{/scheduled}" novalidate>
+            <div th:replace="~{fragments/forms :: amount('new-schedule', 'amount', 'Amount')}"></div>
+            <div th:replace="~{fragments/forms :: person('new-schedule', 'username', 'To', ${suggestions})}"></div>
+            <div th:replace="~{fragments/forms :: wallet('new-schedule', 'wallet', 'From', ${wallets})}"></div>
+            <div class="field-pair">
+                <div class="field" th:with="chosen=${rejected.value('new-schedule', 'frequency', '')}">
+                    <label for="new-schedule-frequency">How often</label>
+                    <select class="input" id="new-schedule-frequency" name="frequency" aria-describedby="new-schedule-frequency-error" th:aria-invalid="${rejected.has('new-schedule', 'frequency')} ? 'true'">
+                        <option th:each="frequency : ${frequencies}" th:value="${frequency.name()}" th:selected="${frequency.name() == chosen}" th:text="${frequency.label}">Every month</option>
+                    </select>
+                    <p class="error" id="new-schedule-frequency-error" th:if="${rejected.has('new-schedule', 'frequency')}" th:text="${rejected.error('new-schedule', 'frequency')}">Choose how often</p>
+                </div>
+                <div th:replace="~{fragments/forms :: date('new-schedule', 'firstDay', 'Date', ${tomorrow}, ${tomorrow})}"></div>
+            </div>
+            <div th:replace="~{fragments/forms :: text('new-schedule', 'note', 'Note (optional)', '', 'What it is for', 140)}"></div>
+            <p class="hint">It is sent shortly after midnight. The money has to be in the wallet by then.</p>
+            <button class="button button-wide" type="submit">Schedule transfer</button>
+        </form>
+    </dialog>
+</main>
+</body>
+</html>
