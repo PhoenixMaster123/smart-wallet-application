@@ -1,0 +1,59 @@
+// ExchangeRates of the application in JavaScript. Amounts are converted as whole
+// cents and with whole numbers as rates, so no part of a cent gets lost on the way.
+
+/** The day the rates are from. */
+export const RATES_DATE = '2026-12-24T00:00:00';
+
+/** What 100,000 euros buy: exchange.rates in application.properties. */
+const RATES = {
+  EUR: 100000n, USD: 106950n, GBP: 83718n, CHF: 92490n, PLN: 442430n, SEK: 1123800n, RON: 534890n,
+};
+
+const NAMES = {
+  EUR: 'Euro', USD: 'US Dollar', GBP: 'British Pound', CHF: 'Swiss Franc',
+  PLN: 'Polish Zloty', SEK: 'Swedish Krona', RON: 'Romanian Leu',
+};
+
+export const CURRENCIES = Object.keys(RATES);
+
+export function currencyName(currency) {
+  return `${NAMES[currency]} (${currency})`;
+}
+
+/** What one unit of the first currency buys of the second. */
+export function rateOf(from, to) {
+  return Number(RATES[to]) / Number(RATES[from]);
+}
+
+function exchange(amount, from, to, roundUp) {
+  const product = BigInt(Math.round(amount * 100)) * RATES[to];
+  return Number((product + roundUp(RATES[from])) / RATES[from]) / 100;
+}
+
+/**
+ * What arrives when an amount changes its currency. Anything less than a cent is
+ * lost, so going back and forth never makes more money than there was.
+ */
+export function convert(amount, from, to) {
+  return exchange(amount, from, to, () => 0n);
+}
+
+/** What has to be paid in a currency for something that has a price in euros. */
+export function priceIn(euros, currency) {
+  return exchange(euros, 'EUR', currency, (divisor) => divisor - 1n);
+}
+
+/** What an amount is worth in euros, for totals. */
+export function inEuro(amount, currency) {
+  return exchange(amount, currency, 'EUR', (divisor) => divisor / 2n);
+}
+
+/** ExchangeService.quote. The fee is in thousandths of the amount. */
+export function quote(feePerMille, amount, from, to) {
+  const cents = Math.round(amount * 100);
+  const fee = from === to ? 0 : Math.round((cents * feePerMille) / 1000);
+  return {
+    amount, from, to, fee: fee / 100, rate: rateOf(from, to), converted: from !== to,
+    received: convert((cents - fee) / 100, from, to),
+  };
+}

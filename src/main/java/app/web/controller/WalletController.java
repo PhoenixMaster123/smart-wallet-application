@@ -1,5 +1,6 @@
 package app.web.controller;
 
+import app.exchange.service.ExchangeRates;
 import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
@@ -44,15 +45,18 @@ public class WalletController {
     private final UserService userService;
     private final WalletService walletService;
     private final TransactionService transactionService;
+    private final ExchangeRates exchangeRates;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
     public WalletController(UserService userService, WalletService walletService,
-                            TransactionService transactionService, DialogForms dialogForms, ViewFormat format) {
+                            TransactionService transactionService, ExchangeRates exchangeRates,
+                            DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.walletService = walletService;
         this.transactionService = transactionService;
+        this.exchangeRates = exchangeRates;
         this.dialogForms = dialogForms;
         this.format = format;
     }
@@ -74,6 +78,9 @@ public class WalletController {
         modelAndView.addObject("wallets", user.getWallets());
         modelAndView.addObject("latest", latest);
         modelAndView.addObject("plan", user.getPlan());
+        modelAndView.addObject("currencies", exchangeRates.getCurrencies());
+        modelAndView.addObject("canExchange",
+                user.getWallets().stream().filter(walletService::isActiveWallet).count() > 1);
         modelAndView.addObject("canOpen", WalletUtils.isEligibleToUnlockNewWallet(user));
 
         return modelAndView;
@@ -84,7 +91,9 @@ public class WalletController {
                        @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submit("open-wallet", bindingResult, redirectAttributes, PAGE, () ->
                 "%s is open.".formatted(
-                        walletService.open(signedIn(userData), walletRequest.getNickname().strip()).getNickname()));
+                        walletService.open(signedIn(userData), walletRequest.getNickname().strip(),
+                                walletRequest.getCurrency() == null ? ExchangeRates.EURO : walletRequest.getCurrency())
+                                .getNickname()));
     }
 
     @PostMapping("/{id}/top-ups")
@@ -119,7 +128,8 @@ public class WalletController {
     public String makeMain(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                            RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () ->
-                "Money sent to you now arrives in %s.".formatted(
+                ("%s is your main wallet now. Money sent to you arrives there, "
+                        + "unless you have a wallet in its currency.").formatted(
                         walletService.makeMain(signedIn(userData), id).getNickname()));
     }
 

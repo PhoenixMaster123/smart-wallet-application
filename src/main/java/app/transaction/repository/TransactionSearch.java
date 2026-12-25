@@ -75,7 +75,10 @@ public final class TransactionSearch {
         // Some rows are called something else than what is stored
         for (TransactionCategory category : TransactionCategory.values()) {
             if (contains(category.getWording(), text)) {
-                places.add(builder.like(description, category.getDescriptionStart() + "%"));
+                places.add(builder.equal(transaction.get("category"), category));
+                if (category.getDescriptionStart() != null) {
+                    places.add(builder.like(description, category.getDescriptionStart() + "%"));
+                }
             }
         }
         for (SubscriptionType plan : SubscriptionType.values()) {

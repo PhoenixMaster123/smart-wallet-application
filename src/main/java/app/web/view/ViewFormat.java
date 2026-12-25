@@ -4,6 +4,7 @@ import app.transaction.model.TransactionCategory;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,6 +23,8 @@ public class ViewFormat {
     private static final int TONES = 6;
 
     private static final Currency EURO = Currency.getInstance("EUR");
+
+    private static final MathContext RATE_DIGITS = new MathContext(5);
 
     private static final DateTimeFormatter TIME = pattern("HH:mm");
     private static final DateTimeFormatter DATE = pattern("d MMM yyyy");
@@ -56,10 +59,30 @@ public class ViewFormat {
         return currency.getCurrencyCode();
     }
 
+    /** "US Dollar (USD)" */
+    public String name(Currency currency) {
+        return "%s (%s)".formatted(currency.getDisplayName(Locale.ENGLISH), currency.getCurrencyCode());
+    }
+
+    /** "1 EUR = 1.0695 USD" */
+    public String rate(BigDecimal rate, Currency from, Currency to) {
+        String shortened = rate.round(RATE_DIGITS).stripTrailingZeros().toPlainString();
+
+        return "1 %s = %s %s".formatted(from, shortened, to);
+    }
+
     /** The amount up to the decimal point, for a balance set in two sizes. */
     public String major(BigDecimal amount, Currency currency) {
         String full = money(amount, currency);
         return full.substring(0, full.lastIndexOf('.'));
+    }
+
+    public String major(BigDecimal euros) {
+        return major(euros, EURO);
+    }
+
+    public String minor(BigDecimal euros) {
+        return minor(euros, EURO);
     }
 
     /** The decimal point and what follows it. */
@@ -117,6 +140,10 @@ public class ViewFormat {
 
     public String date(LocalDateTime moment) {
         return moment.format(DATE);
+    }
+
+    public String date(LocalDate day) {
+        return day.format(DATE);
     }
 
     public String time(LocalDateTime moment) {
