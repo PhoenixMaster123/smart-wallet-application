@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Budgets - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.9.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.9.0">
-  <link rel="stylesheet" href="css/base.css?v=2.9.0">
-  <link rel="stylesheet" href="css/components.css?v=2.9.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.9.0">
+  <script src="js/theme.js?v=2.10.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.10.0">
+  <link rel="stylesheet" href="css/base.css?v=2.10.0">
+  <link rel="stylesheet" href="css/components.css?v=2.10.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.10.0">
 </head>
 <body>
 <script type="module">
-  import { currentUser, refresh, CATEGORIES } from './js/store.js?v=2.9.0';
+  import { currentUser, refresh, CATEGORIES } from './js/store.js?v=2.10.0';
   import {
     page, html, icon, iconAvatar, dialog, amountField, smallAmountField, amountProblem, toAmount, empty, onSubmit,
     analyticsTabs, budgetBar,
-  } from './js/ui.js?v=2.9.0';
-  import { money, month } from './js/format.js?v=2.9.0';
+  } from './js/ui.js?v=2.10.0';
+  import { money, month } from './js/format.js?v=2.10.0';
   import {
     budgetProgress, withoutBudget, createBudget, changeBudget, removeBudget, nameOf,
-  } from './js/budgets.js?v=2.9.0';
+  } from './js/budgets.js?v=2.10.0';
 
   const LIMIT = 'Most to spend in a month';
 
@@ -110,6 +110,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.9.0" defer></script>
+<script src="js/app.js?v=2.10.0" defer></script>
 </body>
 </html>

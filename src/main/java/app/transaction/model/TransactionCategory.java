@@ -47,14 +47,19 @@ public enum TransactionCategory {
     }
 
     public static TransactionCategory of(Transaction transaction) {
-        if (transaction.getCategory() != null) {
-            return transaction.getCategory();
+        return of(transaction.getCategory(), transaction.getDescription());
+    }
+
+    /** @param category null in older transactions, which are recognised by their description */
+    public static TransactionCategory of(TransactionCategory category, String description) {
+        if (category != null) {
+            return category;
         }
 
-        for (TransactionCategory category : values()) {
-            if (category.descriptionStart != null && transaction.getDescription() != null
-                    && transaction.getDescription().startsWith(category.descriptionStart)) {
-                return category;
+        for (TransactionCategory known : values()) {
+            if (known.descriptionStart != null && description != null
+                    && description.startsWith(known.descriptionStart)) {
+                return known;
             }
         }
         return OTHER;

@@ -5,25 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Scheduled - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.9.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.9.0">
-  <link rel="stylesheet" href="css/base.css?v=2.9.0">
-  <link rel="stylesheet" href="css/components.css?v=2.9.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.9.0">
+  <script src="js/theme.js?v=2.10.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.10.0">
+  <link rel="stylesheet" href="css/base.css?v=2.10.0">
+  <link rel="stylesheet" href="css/components.css?v=2.10.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.10.0">
 </head>
 <body>
 <script type="module">
-  import { currentUser, otherUsers, refresh, walletsOf } from './js/store.js?v=2.9.0';
+  import { currentUser, otherUsers, refresh, walletsOf } from './js/store.js?v=2.10.0';
   import {
     page, html, avatar, dialog, amountField, personField, dateField, textField, amountProblem, toAmount, walletOptions,
     paymentTabs, accountsHint, empty, onSubmit,
-  } from './js/ui.js?v=2.9.0';
-  import { money, date } from './js/format.js?v=2.9.0';
-  import { peoplePaidBy } from './js/activity.js?v=2.9.0';
-  import { countToPay } from './js/requests.js?v=2.9.0';
+  } from './js/ui.js?v=2.10.0';
+  import { money, date } from './js/format.js?v=2.10.0';
+  import { peoplePaidBy } from './js/activity.js?v=2.10.0';
+  import { countToPay } from './js/requests.js?v=2.10.0';
   import {
     FREQUENCIES, comingUp, createSchedule, done, removeSchedule, setPaused, tomorrow,
-  } from './js/schedules.js?v=2.9.0';
+  } from './js/schedules.js?v=2.10.0';
 
   const own = ({ id }) => html`<input type="hidden" name="schedule" value="${id}">`;
   const remark = ({ note }) => note && ` “${note}”`;
@@ -146,6 +146,6 @@
     remove: ({ schedule }) => refresh(`The transfer to ${removeSchedule(currentUser(), schedule).recipient} is no longer scheduled.`),
   });
 </script>
-<script src="js/app.js?v=2.9.0" defer></script>
+<script src="js/app.js?v=2.10.0" defer></script>
 </body>
 </html>

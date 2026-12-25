@@ -25,28 +25,7 @@
            th:text="|Nothing went out in the ${period} days before, so there is nothing to compare with.|">Nothing went out in the 30 days before, so there is nothing to compare with.</p>
     </section>
 
-    <section class="panel">
-        <div class="panel-head">
-            <h2>Last 8 weeks</h2>
-            <p th:replace="~{fragments/parts :: key}"></p>
-        </div>
-        <div th:replace="~{fragments/parts :: capsules(${summary}, true)}"></div>
-        <details class="more">
-            <summary>Show as a table</summary>
-            <div class="table-wrap">
-                <table class="table">
-                    <thead><tr><th scope="col">Week of</th><th scope="col" class="num">Money in</th><th scope="col" class="num">Money out</th></tr></thead>
-                    <tbody>
-                    <tr th:each="week : ${summary.weeks}">
-                        <td th:text="${week.label}">21 Dec</td>
-                        <td class="num" th:text="${@format.euro(week.moneyIn)}">€80.00</td>
-                        <td class="num" th:text="${@format.euro(week.moneyOut)}">€33.20</td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-        </details>
-    </section>
+    <section th:replace="~{fragments/parts :: weeks(${summary}, null)}"></section>
 
     <div class="halves">
         <section class="panel">

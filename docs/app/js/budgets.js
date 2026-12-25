@@ -3,14 +3,14 @@
 
 import {
   nowIso, persist, rows, spentSince, uuid, CATEGORIES,
-} from './store.js?v=2.9.0';
-import { inEuro } from './rates.js?v=2.9.0';
+} from './store.js?v=2.10.0';
+import { inEuro } from './rates.js?v=2.10.0';
 
 /** From how many percent on it is time to be careful. */
 const CLOSE_FROM = 80;
 
 /** TransactionCategory.isSpending: what can cost money. */
-const SPENDING = Object.keys(CATEGORIES).filter((name) => !CATEGORIES[name].internal && name !== 'TOP_UP');
+export const SPENDING = Object.keys(CATEGORIES).filter((name) => !CATEGORIES[name].internal && name !== 'TOP_UP');
 
 const cents = (amount) => Math.round(amount * 100);
 

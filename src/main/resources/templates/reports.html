@@ -3,14 +3,61 @@
       th:replace="~{fragments/layout :: page('Reports', 'reports', ~{::main})}">
 <body>
 <main class="main" id="main">
-    <section class="panel">
-        <div class="panel-head"><h2>Users</h2><a th:href="@{/users}">Manage</a></div>
-        <dl class="figures">
-            <div class="figure figure-main"><dt>Registered</dt><dd class="num" th:text="${#lists.size(users)}">12</dd></div>
-            <div class="figure"><dt>Active</dt><dd class="num" th:text="${#lists.size(users.?[active])}">11</dd></div>
-            <div class="figure"><dt>Admins</dt><dd class="num" th:text="${#lists.size(users.?[role.name() == 'ADMIN'])}">2</dd></div>
-        </dl>
-    </section>
+    <div class="columns">
+        <div class="stack">
+            <section class="panel">
+                <div class="panel-head"><h2>Money held</h2></div>
+                <dl class="figures">
+                    <div class="figure figure-main"><dt>In euros</dt><dd class="num" th:text="${@format.euro(report.held)}">€3,215.44</dd></div>
+                    <div class="figure"><dt>Wallets</dt><dd class="num" th:text="${report.wallets}">9</dd></div>
+                    <div class="figure"><dt>Pockets</dt><dd class="num" th:text="${report.pockets}">4</dd></div>
+                </dl>
+                <ul class="ranked ranked-plain after" th:unless="${report.currencies.isEmpty()}">
+                    <li th:each="entry : ${report.currencies}">
+                        <span class="ranked-name" th:text="${@format.name(entry.currency)}">US Dollar (USD)</span>
+                        <span class="num" th:text="${@format.money(entry.amount, entry.currency)}">$1,250.40</span>
+                        <span class="bar" aria-hidden="true"><span th:styleappend="|width: ${entry.share * 100}%|"></span></span>
+                        <span class="ranked-share" th:text="|${#numbers.formatInteger(entry.share * 100, 1)}%|">35%</span>
+                    </li>
+                </ul>
+            </section>
+
+            <section th:replace="~{fragments/parts :: weeks(${report.chart}, 'Top-ups come in, card payments and plans go out. What people send each other stays here and is not counted.')}"></section>
+
+            <section class="panel">
+                <div class="panel-head"><h2>Payments</h2><p class="muted">Last 30 days</p></div>
+                <dl class="figures">
+                    <div class="figure figure-main"><dt>Paid</dt><dd class="num" th:text="${@format.euro(report.paid)}">€1,480.20</dd></div>
+                    <div class="figure"><dt>Payments</dt><dd class="num" th:text="${report.payments}">41</dd></div>
+                    <div class="figure"><dt>Failed</dt><dd class="num" th:text="|${report.failed} (${#numbers.formatInteger(report.failedShare * 100, 1)}%)|">3 (7%)</dd></div>
+                </dl>
+                <th:block th:unless="${report.categories.isEmpty()}"><div class="after"><ul th:replace="~{fragments/parts :: ranked(${report.categories}, false)}"></ul></div></th:block>
+            </section>
+        </div>
+
+        <div class="stack">
+            <section class="panel">
+                <div class="panel-head"><h2>People</h2><a th:href="@{/users}">Manage</a></div>
+                <dl class="figures">
+                    <div class="figure"><dt>Registered</dt><dd class="num" th:text="${report.people.registered}">12</dd></div>
+                    <div class="figure"><dt>Active</dt><dd class="num" th:text="${report.people.active}">11</dd></div>
+                    <div class="figure"><dt>New in 30 days</dt><dd class="num" th:text="${report.people.recent}">3</dd></div>
+                    <div class="figure"><dt>Admins</dt><dd class="num" th:text="${report.people.admins}">2</dd></div>
+                </dl>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head"><h2>Plans</h2></div>
+                <ul th:replace="~{fragments/parts :: counted(${report.plans})}"></ul>
+                <dl class="facts after"><div><dt>Paid for plans in 30 days</dt><dd class="num" th:text="${@format.euro(report.paidForPlans)}">€69.98</dd></div></dl>
+            </section>
+
+            <section class="panel" th:unless="${report.reasons.isEmpty()}">
+                <div class="panel-head"><h2>Failed payments</h2><p class="muted">Last 30 days</p></div>
+                <ul th:replace="~{fragments/parts :: counted(${report.reasons})}"></ul>
+            </section>
+        </div>
+    </div>
 </main>
 </body>
 </html>
