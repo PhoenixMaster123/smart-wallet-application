@@ -4,6 +4,7 @@
 //   data-open="id"     opens the <dialog> with that id
 //   data-close         closes the dialog it is in
 //   data-fill="id"     puts the button's value into the field with that id
+//   data-add="id"      adds the button's value to the list in that field, or removes it
 //   data-theme-toggle  switches between the light and the dark theme
 //   data-copy="text"   copies the text and says so
 //   data-swap="a b"    exchanges the values of the fields with these two ids
@@ -17,6 +18,17 @@
 function label(button) {
   const dark = document.documentElement.dataset.theme === 'dark';
   button.querySelector('span').textContent = dark ? 'Use light theme' : 'Use dark theme';
+}
+
+function names(field) {
+  return field.value.split(/[,;\s]+/).filter(Boolean);
+}
+
+/** Shows which of the buttons for a list are already in it. */
+function mark(field) {
+  document.querySelectorAll(`[data-add="${CSS.escape(field.id)}"]`).forEach((button) => {
+    button.setAttribute('aria-pressed', names(field).includes(button.value));
+  });
 }
 
 document.addEventListener('click', async (event) => {
@@ -37,6 +49,16 @@ document.addEventListener('click', async (event) => {
     const field = document.getElementById(filler.dataset.fill);
     field.value = filler.value;
     field.focus();
+    return;
+  }
+
+  const adder = event.target.closest('[data-add]');
+  if (adder) {
+    const field = document.getElementById(adder.dataset.add);
+    const listed = names(field);
+    field.value = (listed.includes(adder.value)
+      ? listed.filter((name) => name !== adder.value) : [...listed, adder.value]).join(', ');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
 
@@ -81,6 +103,12 @@ document.addEventListener('click', async (event) => {
       menu.open = false;
     }
   });
+});
+
+document.addEventListener('input', (event) => {
+  if (event.target.id) {
+    mark(event.target);
+  }
 });
 
 document.addEventListener('keydown', (event) => {
@@ -154,6 +182,7 @@ document.querySelectorAll('form[data-live]').forEach((form) => {
 });
 
 document.querySelectorAll('[data-theme-toggle]').forEach(label);
+document.querySelectorAll('[data-add]').forEach((button) => mark(document.getElementById(button.dataset.add)));
 document.querySelectorAll('dialog[data-open-now]').forEach((dialog) => dialog.showModal());
 
 const asked = new URLSearchParams(location.search).get('open');

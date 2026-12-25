@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exception.RejectedException;
+import app.request.service.PaymentRequestService;
 import app.security.UserData;
 import app.transaction.model.Transaction;
 import app.transaction.service.TransactionService;
@@ -9,6 +10,7 @@ import app.user.service.UserService;
 import app.wallet.service.WalletService;
 import app.web.dto.TransferRequest;
 import app.web.mapper.DtoMapper;
+import app.web.view.RecentPeople;
 import app.web.view.Movement;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,28 +23,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
-import java.util.List;
 import java.util.UUID;
 
 @Controller
 @RequestMapping("/transfers")
 public class TransferController {
 
-    private static final int RECIPIENTS_SUGGESTED = 5;
-
-    /** How many of the latest movements are searched for them. */
-    private static final int MOVEMENTS_SEARCHED = 100;
-
     private final UserService userService;
     private final WalletService walletService;
     private final TransactionService transactionService;
+    private final PaymentRequestService requestService;
+    private final RecentPeople recentPeople;
 
     @Autowired
     public TransferController(UserService userService, WalletService walletService,
-                              TransactionService transactionService) {
+                              TransactionService transactionService, PaymentRequestService requestService,
+                              RecentPeople recentPeople) {
         this.userService = userService;
         this.walletService = walletService;
         this.transactionService = transactionService;
+        this.requestService = requestService;
+        this.recentPeople = recentPeople;
     }
 
     /**
@@ -78,18 +79,11 @@ public class TransferController {
     }
 
     private ModelAndView getForm(User user) {
-        List<String> recipients = transactionService.getLatestByUserId(user.getId(), MOVEMENTS_SEARCHED).stream()
-                .map(transaction -> DtoMapper.toMovement(transaction, user.getUsername()))
-                .filter(movement -> movement.isPerson() && !movement.isIncoming() && !movement.isFailed())
-                .map(Movement::getTitle)
-                .distinct()
-                .limit(RECIPIENTS_SUGGESTED)
-                .toList();
-
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("transfer");
         modelAndView.addObject("user", user);
-        modelAndView.addObject("recipients", recipients);
+        modelAndView.addObject("recipients", recentPeople.paidBy(user));
+        modelAndView.addObject("waiting", requestService.countToPay(user.getId()));
 
         return modelAndView;
     }

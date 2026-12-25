@@ -5,20 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Home - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.5.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.5.0">
-  <link rel="stylesheet" href="css/base.css?v=2.5.0">
-  <link rel="stylesheet" href="css/components.css?v=2.5.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.5.0">
+  <script src="js/theme.js?v=2.6.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+  <link rel="stylesheet" href="css/base.css?v=2.6.0">
+  <link rel="stylesheet" href="css/components.css?v=2.6.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.6.0">
 </head>
 <body>
 <script type="module">
   import {
     walletsOf, mainWalletOf, balanceOf, isMultiCurrency, activeSubscriptionOf, transactionsOf, analyticsOf, PLANS,
-  } from './js/store.js?v=2.5.0';
-  import { page, html, icon, movement, movementOf, capsules, key, empty } from './js/ui.js?v=2.5.0';
-  import { money, major, minor, date } from './js/format.js?v=2.5.0';
-  import { inPockets } from './js/pockets.js?v=2.5.0';
+  } from './js/store.js?v=2.6.0';
+  import { page, html, icon, avatar, iconAvatar, movement, movementOf, capsules, key, empty } from './js/ui.js?v=2.6.0';
+  import { money, major, minor, date } from './js/format.js?v=2.6.0';
+  import { inPockets } from './js/pockets.js?v=2.6.0';
+  import { openRequests } from './js/requests.js?v=2.6.0';
+
+  /** What others ask the user for, in one sentence. */
+  function waiting(requests) {
+    const [first] = requests;
+    const alone = requests.length === 1;
+    return requests.length > 0 && html`
+      <section class="panel ask" aria-label="Requests">
+        ${alone ? avatar(first.person) : iconAvatar('hand-coins')}
+        <p class="row-text">
+          <strong>${alone ? `${first.person} asks for ${money(first.amount, first.currency)}` : `${requests.length} requests are waiting for you`}</strong>
+          ${alone && first.note && html`<span>“${first.note}”</span>`}
+        </p>
+        <a class="button button-small" href="requests.html">${alone ? 'Answer' : 'Answer them'}</a>
+      </section>`;
+  }
 
   page('Home', 'home', (user) => {
     const wallets = walletsOf(user.id);
@@ -38,13 +54,15 @@
           <p class="hero-note"><span>${wallets.length === 1 ? `In ${main.nickname}` : `Across ${wallets.length} wallets${isMultiCurrency(user.id) ? ', in euros' : ''}`}</span>${aside > 0 && html`. <a href="pockets.html">${money(aside)} more in pockets</a>`}</p>
           <div class="actions">
             <a class="action" href="transfers.html"><span class="action-dot">${icon('send')}</span>Send</a>
+            <a class="action" href="requests.html?open=new-request"><span class="action-dot">${icon('hand-coins')}</span>Request</a>
             <a class="action" href="wallets.html?open=add-${main.id}"><span class="action-dot">${icon('plus')}</span>Add money</a>
             <a class="action" href="exchange.html"><span class="action-dot">${icon('repeat')}</span>Exchange</a>
-            <a class="action" href="subscriptions.html"><span class="action-dot">${icon('crown')}</span>Plans</a>
           </div>
         </div>
         <div>${capsules(summary, false)}${key}</div>
       </section>
+
+      ${waiting(openRequests(user).filter(({ toPay }) => toPay))}
 
       <div class="columns">
         <section class="panel">
@@ -72,6 +90,6 @@
       </div>`;
   });
 </script>
-<script src="js/app.js?v=2.5.0" defer></script>
+<script src="js/app.js?v=2.6.0" defer></script>
 </body>
 </html>

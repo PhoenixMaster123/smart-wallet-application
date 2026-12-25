@@ -38,9 +38,14 @@ export function convert(amount, from, to) {
   return exchange(amount, from, to, () => 0n);
 }
 
+/** What has to be paid in one currency so that an amount arrives in full in another one. */
+export function price(arriving, arrivesIn, paidIn) {
+  return exchange(arriving, arrivesIn, paidIn, (divisor) => divisor - 1n);
+}
+
 /** What has to be paid in a currency for something that has a price in euros. */
 export function priceIn(euros, currency) {
-  return exchange(euros, 'EUR', currency, (divisor) => divisor - 1n);
+  return price(euros, 'EUR', currency);
 }
 
 /** What an amount is worth in euros, for totals. */

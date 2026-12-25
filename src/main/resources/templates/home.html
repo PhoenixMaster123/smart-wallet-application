@@ -11,15 +11,25 @@
             <p class="hero-note"><span th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</span><th:block th:if="${inPockets.signum() > 0}">. <a th:href="@{/pockets}" th:text="|${@format.euro(inPockets)} more in pockets|">€140.00 more in pockets</a></th:block></p>
             <div class="actions">
                 <a class="action" th:href="@{/transfers}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('send')}"></svg></span>Send</a>
+                <a class="action" th:href="@{/requests(open='new-request')}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg></span>Request</a>
                 <a class="action" th:href="@{/wallets(open=|add-${primaryWallet.id}|)}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('plus')}"></svg></span>Add money</a>
                 <a class="action" th:href="@{/exchange}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('repeat')}"></svg></span>Exchange</a>
-                <a class="action" th:href="@{/subscriptions}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg></span>Plans</a>
             </div>
         </div>
         <div>
             <div th:replace="~{fragments/parts :: capsules(${summary}, false)}"></div>
             <p th:replace="~{fragments/parts :: key}"></p>
         </div>
+    </section>
+
+    <section class="panel ask" aria-label="Requests" th:unless="${toPay.empty}" th:with="first=${toPay[0]}, count=${#lists.size(toPay)}">
+        <th:block th:if="${count == 1}"><span th:replace="~{fragments/parts :: avatar(${first.person}, null)}"></span></th:block>
+        <span class="avatar" aria-hidden="true" th:if="${count > 1}"><svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg></span>
+        <p class="row-text">
+            <strong th:text="${count == 1} ? |${first.person} asks for ${@format.money(first.amount, first.currency)}| : |${count} requests are waiting for you|">maria_k asks for €12.50</strong>
+            <span th:if="${count == 1 and first.note != null}" th:text="|“${first.note}”|">“Pizza night”</span>
+        </p>
+        <a class="button button-small" th:href="@{/requests}" th:text="${count == 1} ? 'Answer' : 'Answer them'">Answer</a>
     </section>
 
     <div class="columns">

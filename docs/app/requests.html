@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Requests - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.6.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+  <link rel="stylesheet" href="css/base.css?v=2.6.0">
+  <link rel="stylesheet" href="css/components.css?v=2.6.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.6.0">
+</head>
+<body>
+<script type="module">
+  import { currentUser, otherUsers, refresh, walletsOf } from './js/store.js?v=2.6.0';
+  import {
+    page, html, avatar, dialog, amountField, personField, textField, amountProblem, toAmount, walletOptions,
+    paymentTabs, accountsHint, empty, problemWith, onSubmit, open,
+  } from './js/ui.js?v=2.6.0';
+  import { money, date } from './js/format.js?v=2.6.0';
+  import { peopleAround } from './js/activity.js?v=2.6.0';
+  import {
+    openRequests, answeredRequests, priceFrom, suggestedWallet, ask, pay, decline, cancel,
+  } from './js/requests.js?v=2.6.0';
+
+  const own = (request) => html`<input type="hidden" name="request" value="${request.id}">`;
+
+  function row(request, text, actions) {
+    return html`
+      <div class="row${actions && ' row-ask'}${!actions && request.status !== 'PAID' && ' row-failed'}">
+        ${avatar(request.person)}
+        <span class="row-text"><strong>${request.person}</strong><span>${text}${request.note && ` “${request.note}”`}</span></span>
+        <span class="row-end"><strong class="num">${money(request.amount, request.currency)}</strong></span>
+        ${actions && html`<div class="row-actions">${actions}</div>`}
+      </div>`;
+  }
+
+  function panel(id, title, rows) {
+    return rows.length > 0 && html`
+      <section class="panel" aria-labelledby="${id}">
+        <div class="panel-head"><h2 id="${id}">${title}</h2></div>
+        <div class="rows">${rows}</div>
+      </section>`;
+  }
+
+  /** From any wallet: with another currency it says what that takes. */
+  function payDialog(request, wallets) {
+    const amount = money(request.amount, request.currency);
+    return dialog(`pay-${request.id}`, `Pay ${request.person}`, html`
+      <form class="form" data-do="pay" novalidate>
+        ${own(request)}
+        <div class="outcome">
+          <p class="outcome-amount num">${amount}</p>
+          ${request.note && html`<p class="muted">“${request.note}”</p>`}
+        </div>
+        <div class="field">
+          <label for="pay-${request.id}-wallet">From</label>
+          <select class="input" id="pay-${request.id}-wallet" name="wallet">${walletOptions(wallets, suggestedWallet(request, wallets)?.id,
+            (wallet) => (wallet.currency === request.currency ? null : `, you pay ${money(priceFrom(wallet, request), wallet.currency)}`))}</select>
+        </div>
+        <button class="button button-wide" type="submit">Pay ${amount}</button>
+      </form>`);
+  }
+
+  page('Requests', 'transfers', (user) => {
+    const wallets = walletsOf(user.id);
+    const all = openRequests(user);
+    const toPay = all.filter((request) => request.toPay);
+    const asked = all.filter((request) => !request.toPay);
+    const answered = answeredRequests(user);
+    const actions = html`
+      <div class="button-row">
+        <button class="button" type="button" data-open="new-request">Request money</button>
+        <a class="button button-soft" href="split.html">Split a bill</a>
+      </div>`;
+
+    return html`
+      ${paymentTabs('requests', toPay.length)}
+      ${all.length + answered.length > 0 ? actions : html`<section class="panel">${empty('hand-coins', 'No requests yet',
+        'Ask somebody for money, or split a bill between several people. They pay with one tap, or decline.', actions)}</section>`}
+
+      ${panel('to-pay', 'Waiting for you', toPay.map((request) => row(request, `Asked on ${date(request.createdOn)}`, html`
+        <button class="button button-small" type="button" data-open="pay-${request.id}" aria-label="Pay ${request.person}">Pay</button>
+        <form data-do="decline">${own(request)}<button class="button button-soft button-small" type="submit" aria-label="Decline the request from ${request.person}">Decline</button></form>`)))}
+      ${panel('asked', 'Waiting for others', asked.map((request) => row(request, `Asked on ${date(request.createdOn)}`, html`
+        <form data-do="cancel">${own(request)}<button class="button button-soft button-small" type="submit" aria-label="Cancel the request to ${request.person}">Cancel</button></form>`)))}
+      ${panel('answered', 'Earlier', answered.map((request) => row(request, `${request.outcome}, ${date(request.answeredOn)}`)))}
+
+      ${toPay.map((request) => payDialog(request, wallets))}
+      ${dialog('new-request', 'Request money', html`
+        <form class="form" data-do="ask" novalidate>
+          ${amountField('new-request', 'amount', 'Amount')}
+          ${personField('new-request', 'username', 'From', peopleAround(user), accountsHint(otherUsers(user.id)))}
+          <div class="field">
+            <label for="new-request-wallet">Into</label>
+            <select class="input" id="new-request-wallet" name="wallet">${walletOptions(wallets)}</select>
+          </div>
+          ${textField('new-request', 'note', 'Note (optional)', '', 'What it is for', 140)}
+          <button class="button button-wide" type="submit">Request money</button>
+        </form>`)}`;
+  });
+
+  /** The page again with what was done, or the reason why it was not possible. */
+  const answered = ({ request, error }, text) => (error ? problemWith(error) : refresh(text(request.person)));
+
+  onSubmit({
+    // The checks of AskRequest, then PaymentRequestService.ask.
+    ask({ amount, username, wallet, note }) {
+      const errors = {};
+      if (amountProblem(amount)) {
+        errors.amount = amountProblem(amount);
+      }
+      if (username === '') {
+        errors.username = 'Enter the username of the person you are asking';
+      }
+      if (note.length > 140) {
+        errors.note = 'Use at most 140 characters';
+      }
+      if (Object.keys(errors).length > 0) {
+        return errors;
+      }
+      const { request, field, error } = ask(currentUser(), { amount: toAmount(amount), username, wallet, note });
+      return error ? { [field]: error }
+        : refresh(`You requested ${money(request.amount, request.currency)} from ${request.person}.`);
+    },
+    pay({ request, wallet }) {
+      if (!wallet) {
+        return { wallet: 'Choose a wallet' };
+      }
+      const { transaction, field, error } = pay(currentUser(), request, wallet);
+      if (error) {
+        return field ? { [field]: error } : problemWith(error);
+      }
+      return open(`transaction.html?id=${encodeURIComponent(transaction.id)}`);
+    },
+    decline: ({ request }) => answered(decline(currentUser(), request), (person) => `You declined the request from ${person}.`),
+    cancel: ({ request }) => answered(cancel(currentUser(), request), (person) => `Your request to ${person} is cancelled.`),
+  });
+</script>
+<script src="js/app.js?v=2.6.0" defer></script>
+</body>
+</html>

@@ -135,10 +135,14 @@
   border-radius: var(--pill);
 }
 
-.count {
+.icon-button .count {
   position: absolute;
   top: 2px;
   right: 0;
+}
+
+.count {
+  display: inline-block;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
