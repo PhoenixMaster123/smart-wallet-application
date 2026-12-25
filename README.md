@@ -117,6 +117,11 @@ their fields. `app.web.DialogForms` handles what they send: it redirects back to
 the page, which then shows what was done or opens the dialog again with the
 problem at its field.
 
+Browsers keep stylesheets, scripts, fonts and icons for a year, because their
+addresses change with their content: `@{/css/base.css}` in a template becomes
+`/css/base-<hash>.css`, and `url(...)` in a stylesheet works the same way. An address
+that is written in any other way would show the old file after a change.
+
 The demo in `docs/app` uses copies of the stylesheets, scripts, fonts and icons.
 A test fails when a copy is out of date and says which file to copy.
 
