@@ -10,9 +10,10 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=2.2.0';
+} from './seed.js?v=2.3.0';
+import { convert, inEuro, priceIn, rateOf } from './rates.js?v=2.3.0';
 
-const KEY = 'smart-wallet-demo-v4';
+const KEY = 'smart-wallet-demo-v5';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -25,7 +26,6 @@ const INSUFFICIENT_FUNDS_FAILURE_REASON = 'Not enough funds';
 const WALLET_NOT_OWNED_BY_USER_FAILURE_REASON = 'Wallet not owned by user';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
                 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const TRANSFER_DESCRIPTION_FORMAT = 'Transfer %s <> %s (%s EUR)';
 
 function freshState() {
   return {
@@ -337,11 +337,20 @@ export function transactionById(id) {
   return state.transactions.find((t) => t.id === id) ?? null;
 }
 
-/** SubscriptionType: what the plans are called, cost and allow. */
+/** The total of all wallets, in euros. */
+export function balanceOf(userId) {
+  return round(walletsOf(userId).reduce((sum, wallet) => sum + inEuro(wallet.balance, wallet.currency), 0));
+}
+
+export function isMultiCurrency(userId) {
+  return new Set(walletsOf(userId).map((wallet) => wallet.currency)).size > 1;
+}
+
+/** SubscriptionType: what the plans are called, cost and allow. The fee is in thousandths. */
 export const PLANS = [
-  { type: 'DEFAULT', name: 'Standard', walletLimit: 1, price: SUBSCRIPTION_PRICES.DEFAULT },
-  { type: 'PREMIUM', name: 'Premium', walletLimit: 2, price: SUBSCRIPTION_PRICES.PREMIUM },
-  { type: 'ULTIMATE', name: 'Ultimate', walletLimit: 5, price: SUBSCRIPTION_PRICES.ULTIMATE },
+  { type: 'DEFAULT', name: 'Standard', walletLimit: 1, exchangeFee: 10, price: SUBSCRIPTION_PRICES.DEFAULT },
+  { type: 'PREMIUM', name: 'Premium', walletLimit: 2, exchangeFee: 5, price: SUBSCRIPTION_PRICES.PREMIUM },
+  { type: 'ULTIMATE', name: 'Ultimate', walletLimit: 5, exchangeFee: 0, price: SUBSCRIPTION_PRICES.ULTIMATE },
 ];
 
 export function planOf(userId) {
@@ -352,13 +361,22 @@ export function walletLimitLabel(plan) {
   return plan.walletLimit === 1 ? '1 wallet' : `${plan.walletLimit} wallets`;
 }
 
+export function exchangeFeeLabel(plan) {
+  return `${plan.exchangeFee / 10}%`;
+}
+
 /* --------------------------------------------------------------- analytics */
 
-/** TransactionCategory: what kinds of movements there are, and what stands for them. */
+/**
+ * TransactionCategory: what kinds of movements there are, and what stands for them.
+ * With an internal one the money stays with the same person, so it was not spent.
+ */
 export const CATEGORIES = {
   TRANSFER: { label: 'Transfers', icon: 'send' },
   SUBSCRIPTION: { label: 'Subscriptions', icon: 'crown', wording: 'Plan payment' },
   TOP_UP: { label: 'Top-ups', icon: 'plus', wording: 'Money added' },
+  EXCHANGE: { label: 'Exchanges', icon: 'repeat', wording: 'Exchange', internal: true },
+  OWN_WALLETS: { label: 'Own wallets', icon: 'arrow-left-right', wording: 'Between your wallets', internal: true },
   OTHER: { label: 'Other', icon: 'receipt-text' },
 };
 
@@ -397,7 +415,7 @@ function sumBy(rows, pick) {
   const totals = new Map();
   for (const row of rows) {
     const key = pick(row);
-    totals.set(key, (totals.get(key) ?? 0) + row.amount);
+    totals.set(key, (totals.get(key) ?? 0) + inEuro(row.amount, row.currency));
   }
   return totals;
 }
@@ -410,7 +428,8 @@ function sumBy(rows, pick) {
  * of the last two months stays comparable whichever window is selected.
  */
 export function analyticsOf(userId, days) {
-  const settled = transactionsOf(userId).filter((t) => t.status === 'SUCCEEDED');
+  const settled = transactionsOf(userId)
+    .filter((t) => t.status === 'SUCCEEDED' && !CATEGORIES[t.category].internal);
 
   const now = new Date();
   const from = days === null ? null : new Date(now.getTime() - days * 86400000);
@@ -426,7 +445,7 @@ export function analyticsOf(userId, days) {
 
   const totalOf = (rows, type) => round(rows
     .filter((t) => t.type === type)
-    .reduce((sum, t) => sum + t.amount, 0));
+    .reduce((sum, t) => sum + inEuro(t.amount, t.currency), 0));
 
   const moneyIn = totalOf(current, 'DEPOSIT');
   const moneyOut = totalOf(current, 'WITHDRAWAL');
@@ -495,13 +514,13 @@ function recordTransaction(tx) {
 }
 
 /**
- * WalletService.withdrawal. Ownership is checked first, exactly as the service
- * does, and a rejected withdrawal is still recorded as a FAILED transaction.
+ * WalletService.charge. Ownership is checked first, exactly as the service
+ * does, and a rejected charge is still recorded as a FAILED transaction.
  *
  * `purpose` says what the money was moved for, like Purpose does:
- * { description, category, counterparty, note }
+ * { description, category, counterparty, note, conversion }
  */
-function withdrawal(user, walletId, amount, purpose) {
+export function charge(user, walletId, amount, purpose) {
   const wallet = state.wallets.find((w) => w.id === walletId);
 
   const tx = {
@@ -537,8 +556,8 @@ function withdrawal(user, walletId, amount, purpose) {
   return recordTransaction(tx);
 }
 
-/** WalletService.deposit. */
-function deposit(walletId, amount, purpose) {
+/** WalletService.credit. */
+export function credit(walletId, amount, purpose) {
   const wallet = state.wallets.find((w) => w.id === walletId);
   if (!wallet) {
     return null;
@@ -586,9 +605,10 @@ function round(n) {
 
 /**
  * WalletService.transfer: a withdrawal from the sender paired with a deposit to
- * the recipient's main wallet, or the oldest one that is not frozen. The deposit
- * only runs if the withdrawal succeeded. Returns the withdrawal, which is what
- * the controller redirects to.
+ * the recipient. It arrives in a wallet with the same currency if there is one,
+ * and is converted for the main wallet otherwise. The deposit only runs if the
+ * withdrawal succeeded. Returns the withdrawal, which is what the controller
+ * redirects to.
  */
 export function transfer(sender, walletId, recipientUsername, amount, note = null) {
   const recipient = state.users.find((u) => u.username === recipientUsername);
@@ -596,7 +616,9 @@ export function transfer(sender, walletId, recipientUsername, amount, note = nul
     return { error: `Nobody here is called ${recipientUsername}. Check the spelling.` };
   }
 
-  const recipientWallet = walletsOf(recipient.id).find((w) => w.status === 'ACTIVE');
+  const wallet = ownWallet(sender, walletId);
+  const usable = walletsOf(recipient.id).filter((w) => w.status === 'ACTIVE');
+  const recipientWallet = usable.find((w) => w.currency === wallet.currency) ?? usable[0];
   if (!recipientWallet) {
     return { error: `${recipientUsername} cannot receive money at the moment.` };
   }
@@ -604,16 +626,23 @@ export function transfer(sender, walletId, recipientUsername, amount, note = nul
     return { error: "This is your own username. Enter somebody else's." };
   }
 
-  const description = TRANSFER_DESCRIPTION_FORMAT
-    .replace('%s', sender.username)
-    .replace('%s', recipient.username)
-    .replace('%s', amount.toFixed(2));
+  const arriving = convert(amount, wallet.currency, recipientWallet.currency);
+  if (arriving === 0) {
+    return { field: 'amount', error: `This is too little to convert it for ${recipient.username}` };
+  }
 
+  // Each side keeps what the other one was, if that has another currency.
+  const conversion = (side, otherAmount) => (wallet.currency === recipientWallet.currency ? null : {
+    amount: otherAmount, currency: side.currency, rate: rateOf(wallet.currency, recipientWallet.currency), fee: 0,
+  });
+  const description = `Transfer ${sender.username} <> ${recipient.username} (${amount.toFixed(2)} ${wallet.currency})`;
   const purpose = { description, category: 'TRANSFER', note };
-  const withdrawalTx = withdrawal(sender, walletId, amount, { ...purpose, counterparty: recipient.username });
+  const withdrawalTx = charge(sender, walletId, amount,
+    { ...purpose, counterparty: recipient.username, conversion: conversion(recipientWallet, arriving) });
 
   if (withdrawalTx.status === 'SUCCEEDED') {
-    deposit(recipientWallet.id, amount, { ...purpose, counterparty: sender.username });
+    credit(recipientWallet.id, arriving,
+      { ...purpose, counterparty: sender.username, conversion: conversion(wallet, amount) });
   }
 
   return { transaction: withdrawalTx };
@@ -635,7 +664,10 @@ export function upgrade(user, type, period, walletId) {
   }
 
   const description = `Upgrade request for ${period} ${type}`;
-  const chargeTx = withdrawal(user, walletId, price, { description, category: 'SUBSCRIPTION' });
+  const currency = ownWallet(user, walletId)?.currency ?? 'EUR';
+  const conversion = currency === 'EUR' || price === 0
+    ? null : { amount: price, currency: 'EUR', rate: rateOf(currency, 'EUR'), fee: 0 };
+  const chargeTx = charge(user, walletId, priceIn(price, currency), { description, category: 'SUBSCRIPTION', conversion });
 
   if (chargeTx.status === 'FAILED') {
     return { transaction: chargeTx };
@@ -678,7 +710,7 @@ export function topUp(user, walletId, amount) {
   if (wallet.status !== 'ACTIVE') {
     return { error: `${wallet.nickname} is frozen. Unfreeze it before you add money.` };
   }
-  deposit(walletId, amount, { description: `Top-up ${amount.toFixed(2)} EUR`, category: 'TOP_UP' });
+  credit(walletId, amount, { description: `Top-up ${amount.toFixed(2)} ${wallet.currency}`, category: 'TOP_UP' });
   return { wallet };
 }
 
@@ -689,7 +721,7 @@ export function canOpenWallet(userId) {
 }
 
 /** WalletService.open: another, empty wallet if the plan still allows one. */
-export function openWallet(user, nickname) {
+export function openWallet(user, nickname, currency) {
   if (!canOpenWallet(user.id)) {
     const plan = planOf(user.id);
     return { error: `Your ${plan.name} plan includes ${walletLimitLabel(plan)}. Switch to a larger plan to open more.` };
@@ -701,7 +733,7 @@ export function openWallet(user, nickname) {
     nickname,
     status: 'ACTIVE',
     balance: 0.00,
-    currency: 'EUR',
+    currency,
     main: false,
     createdOn: now,
     updatedOn: now,

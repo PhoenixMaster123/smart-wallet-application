@@ -9,6 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
+import { convert, quote, rateOf } from './rates.js?v=2.3.0';
+
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
 // SubscriptionService.getUpgradePrice, kept in the same shape.
@@ -118,6 +120,17 @@ const BASE_WALLETS = [
     updatedOn: '2025-01-08T21:39:00',
   },
   {
+    id: '6d0f2b95-7c1e-4a38-91d4-0e5b8a3c7f26',
+    ownerId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    nickname: 'New York',
+    status: 'ACTIVE',
+    balance: 0.00,
+    currency: 'USD',
+    main: false,
+    createdOn: '2025-10-02T18:20:00',
+    updatedOn: '2025-10-02T18:20:00',
+  },
+  {
     id: 'f3b8c1d7-49a2-4e60-b5c3-7a1d8e2f9b04',
     ownerId: 'b7e2d0a4-6c19-4f53-8a7b-2e9f4c6d1a85',
     nickname: 'Vault Zero',
@@ -157,7 +170,8 @@ const BASE_WALLETS = [
  *
  * A transfer is one entry and becomes two transactions, the way
  * WalletService.transfer books it: a withdrawal from the sender paired with a
- * deposit to the recipient, both carrying the same description.
+ * deposit to the recipient, both carrying the same description. An exchange is
+ * one as well, between the two wallets of the same person.
  */
 const SEED_LEDGER = [
   { daysAgo: 56, hour: 9, minute: 12, kind: 'TOP_UP', to: 'example', amount: 250.00 },
@@ -181,16 +195,16 @@ const SEED_LEDGER = [
   { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
   { daysAgo: 17, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 15, hour: 19, minute: 6, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum' },
+  { daysAgo: 13, hour: 12, minute: 15, kind: 'EXCHANGE', from: 'example', to: 'USD', amount: 80.00, feePerMille: 5 },
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 60.00 },
   { daysAgo: 10, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 8, hour: 13, minute: 27, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
+  { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
   { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00, note: 'Taxi' },
   { daysAgo: 2, hour: 16, minute: 21, kind: 'TRANSFER', from: 'admin', to: 'Vik1234', amount: 35.00 },
   { daysAgo: 1, hour: 20, minute: 58, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 9.90, note: 'Pizza night' },
 ];
-
-const TRANSFER_DESCRIPTION_FORMAT = 'Transfer %s <> %s (%s EUR)';
 
 function round(n) {
   return Math.round(n * 100) / 100;
@@ -205,9 +219,9 @@ function buildRegistry() {
   const wallets = structuredClone(BASE_WALLETS);
   const transactions = [];
 
-  const walletFor = (username) => {
+  const walletFor = (username, currency = 'EUR') => {
     const user = SEED_USERS.find((u) => u.username === username);
-    return wallets.find((w) => w.ownerId === user.id);
+    return wallets.find((w) => w.ownerId === user.id && w.currency === currency);
   };
 
   const record = (wallet, moment, type, amount, purpose) => {
@@ -247,14 +261,33 @@ function buildRegistry() {
       continue;
     }
 
-    const description = TRANSFER_DESCRIPTION_FORMAT
-      .replace('%s', event.from)
-      .replace('%s', event.to)
-      .replace('%s', event.amount.toFixed(2));
+    if (event.kind === 'EXCHANGE') {
+      const [from, to] = [walletFor(event.from), walletFor(event.from, event.to)];
+      const { rate, fee, received } = quote(event.feePerMille, event.amount, from.currency, to.currency);
+      const purpose = {
+        description: `Exchange ${event.amount.toFixed(2)} ${from.currency} to ${received.toFixed(2)} ${to.currency}`,
+        category: 'EXCHANGE',
+      };
+      record(from, moment, 'WITHDRAWAL', event.amount, { ...purpose, counterparty: to.nickname,
+        conversion: { amount: received, currency: to.currency, rate, fee } });
+      record(to, moment, 'DEPOSIT', received, { ...purpose, counterparty: from.nickname,
+        conversion: { amount: event.amount, currency: from.currency, rate, fee } });
+      continue;
+    }
 
-    const purpose = { description, category: 'TRANSFER', note: event.note };
-    record(walletFor(event.from), moment, 'WITHDRAWAL', event.amount, { ...purpose, counterparty: event.to });
-    record(walletFor(event.to), moment, 'DEPOSIT', event.amount, { ...purpose, counterparty: event.from });
+    const currency = event.currency ?? 'EUR';
+    const arriving = convert(event.amount, currency, 'EUR');
+    const conversion = (amount, other) => (currency === 'EUR'
+      ? null : { amount, currency: other, rate: rateOf(currency, 'EUR'), fee: 0 });
+    const purpose = {
+      description: `Transfer ${event.from} <> ${event.to} (${event.amount.toFixed(2)} ${currency})`,
+      category: 'TRANSFER',
+      note: event.note,
+    };
+    record(walletFor(event.from, currency), moment, 'WITHDRAWAL', event.amount,
+      { ...purpose, counterparty: event.to, conversion: conversion(arriving, 'EUR') });
+    record(walletFor(event.to), moment, 'DEPOSIT', arriving,
+      { ...purpose, counterparty: event.from, conversion: conversion(event.amount, currency) });
   }
 
   return { wallets, transactions };

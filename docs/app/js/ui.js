@@ -3,10 +3,10 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, PLANS, CATEGORIES,
-} from './store.js?v=2.2.0';
-import { initials, money, tone } from './format.js?v=2.2.0';
+} from './store.js?v=2.3.0';
+import { initials, money, tone } from './format.js?v=2.3.0';
 
-const ICONS = 'images/icons.svg?v=2.2.0';
+const ICONS = 'images/icons.svg?v=2.3.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -78,17 +78,37 @@ export function movementOf(transaction) {
     failed: transaction.status === 'FAILED',
     person: false,
     icon: category.icon,
+    conversion: transaction.conversion ?? null,
+    // The currencies that were given and taken in a conversion.
+    paidIn: incoming ? transaction.conversion?.currency : transaction.currency,
+    arrivedIn: incoming ? transaction.currency : transaction.conversion?.currency,
   };
 
   switch (category) {
     case CATEGORIES.TRANSFER:
-      return { ...row, title: transaction.counterparty, action: incoming ? 'Received' : 'Sent', person: true };
+      return {
+        ...row,
+        title: transaction.counterparty,
+        action: incoming ? 'Received' : 'Sent',
+        person: true,
+        // Nothing arrives anywhere if the payment failed.
+        conversion: row.failed ? null : row.conversion,
+        otherSide: `${transaction.counterparty} ${incoming ? 'sent' : 'got'}`,
+      };
     case CATEGORIES.SUBSCRIPTION: {
       const plan = PLANS.find(({ type }) => transaction.description.endsWith(` ${type}`));
-      return { ...row, title: `${plan.name} plan`, action: category.wording };
+      return { ...row, title: `${plan.name} plan`, action: category.wording, otherSide: 'Plan price' };
     }
     case CATEGORIES.TOP_UP:
       return { ...row, title: category.wording, action: 'Top-up' };
+    case CATEGORIES.EXCHANGE:
+    case CATEGORIES.OWN_WALLETS:
+      return {
+        ...row,
+        title: `${incoming ? 'From' : 'To'} ${transaction.counterparty}`,
+        action: category.wording,
+        otherSide: incoming ? 'You exchanged' : 'You got',
+      };
     default:
       return { ...row, title: transaction.description, action: incoming ? 'Received' : 'Paid' };
   }
@@ -148,13 +168,16 @@ export function empty(name, title, text, action) {
   return html`<div class="empty">${icon(name)}<h2>${title}</h2><p>${text}</p>${action}</div>`;
 }
 
-/** The options of a wallet field. A frozen wallet is listed but cannot be chosen. */
-export function walletOptions(wallets, wanted) {
+/**
+ * The options of a wallet field. A frozen wallet is listed but cannot be chosen.
+ * `remark` can add something about each of them.
+ */
+export function walletOptions(wallets, wanted, remark = () => null) {
   const usable = wallets.filter((wallet) => wallet.status === 'ACTIVE');
   const chosen = usable.find((wallet) => wallet.id === wanted) ?? usable[0];
   return wallets.map((wallet) => html`
     <option value="${wallet.id}" ${wallet.status !== 'ACTIVE' && 'disabled'} ${wallet === chosen && 'selected'}>${
-      wallet.nickname}, ${money(wallet.balance, wallet.currency)}${wallet.status !== 'ACTIVE' && ' (frozen)'}</option>`);
+      wallet.nickname}, ${money(wallet.balance, wallet.currency)}${wallet.status !== 'ACTIVE' && ' (frozen)'}${remark(wallet)}</option>`);
 }
 
 /* ------------------------------------------------------------------- frame */
@@ -163,9 +186,12 @@ const PAGES = [
   ['home', 'house', 'Home'],
   ['wallets', 'wallet', 'Wallets'],
   ['transfers', 'send', 'Send money'],
+  ['exchange', 'repeat', 'Exchange'],
   ['transactions', 'history', 'Activity'],
   ['analytics', 'chart-no-axes-column', 'Analytics'],
 ];
+// On a phone these are one tap away on the home page.
+const NOT_IN_TABS = ['transfers', 'exchange'];
 const ADMIN_PAGES = [
   ['users', 'users', 'Users'],
   ['reports', 'gauge', 'Reports'],
@@ -212,7 +238,7 @@ function frame(title, active, user, content) {
     </header>
     <main class="main" id="main">${notice && html`<p class="notice" role="status">${icon('circle-check')}<span>${notice}</span></p>`}${content}</main>
     <footer class="foot">© 2026 Smart Wallet</footer>
-    <nav class="tabs" aria-label="Main">${links(PAGES.filter(([page]) => page !== 'transfers'), active)}</nav>`;
+    <nav class="tabs" aria-label="Main">${links(PAGES.filter(([page]) => !NOT_IN_TABS.includes(page)), active)}</nav>`;
 }
 
 /**
