@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Log in - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.7.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.7.0">
-  <link rel="stylesheet" href="css/base.css?v=2.7.0">
-  <link rel="stylesheet" href="css/components.css?v=2.7.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.7.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.7.0">
+  <script src="js/theme.js?v=2.8.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.8.0">
+  <link rel="stylesheet" href="css/base.css?v=2.8.0">
+  <link rel="stylesheet" href="css/components.css?v=2.8.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.8.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.8.0">
 </head>
 <body class="sign">
 <div class="sign-side">
-  <a class="brand" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.7.0#mark"></use></svg>Smart Wallet</a>
+  <a class="brand" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.8.0#mark"></use></svg>Smart Wallet</a>
   <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
     <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
     <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
@@ -50,8 +50,8 @@
   </div>
 </main>
 <script type="module">
-  import { signIn, signOut, currentUser } from './js/store.js?v=2.7.0';
-  import { onSubmit, open } from './js/ui.js?v=2.7.0';
+  import { signIn, signOut, currentUser } from './js/store.js?v=2.8.0';
+  import { onSubmit, open } from './js/ui.js?v=2.8.0';
 
   if (new URLSearchParams(window.location.search).has('logout')) {
     signOut();
@@ -79,6 +79,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.7.0" defer></script>
+<script src="js/app.js?v=2.8.0" defer></script>
 </body>
 </html>

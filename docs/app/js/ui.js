@@ -3,10 +3,11 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.7.0';
-import { initials, money, tone } from './format.js?v=2.7.0';
+} from './store.js?v=2.8.0';
+import { initials, money, tone } from './format.js?v=2.8.0';
+import { runDue } from './schedules.js?v=2.8.0';
 
-const ICONS = 'images/icons.svg?v=2.7.0';
+const ICONS = 'images/icons.svg?v=2.8.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -200,6 +201,7 @@ export function paymentTabs(current, waiting) {
     <nav class="segments" aria-label="Payments">
       <a href="transfers.html" ${current === 'send' && html`aria-current="page"`}>Send</a>
       <a href="requests.html" ${current === 'requests' && html`aria-current="page"`}>Requests${waiting > 0 && html` <span class="count">${waiting}</span>`}</a>
+      <a href="scheduled.html" ${current === 'scheduled' && html`aria-current="page"`}>Scheduled</a>
     </nav>`;
 }
 
@@ -293,6 +295,7 @@ export function page(title, active, content, { adminOnly = false } = {}) {
     window.location.replace('home.html');
     return;
   }
+  runDue();
   document.title = `${title} - Smart Wallet`;
   document.body.className = 'app';
   document.body.insertAdjacentHTML('afterbegin', frame(title, active, user, content(user)));

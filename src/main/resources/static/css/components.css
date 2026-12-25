@@ -352,13 +352,18 @@ a.row:hover {
   font-weight: 600;
 }
 
-.row-text span {
+.row-text span,
+.row-text a {
   color: var(--ink-2);
   font-size: var(--text-s);
 }
 
+.row-text .loss {
+  color: var(--loss);
+}
+
 /* A row that leads nowhere is the only place for what it says. */
-.row:not(a) .row-text span {
+.row:not(a) .row-text > :not(strong) {
   overflow-wrap: anywhere;
   white-space: normal;
 }

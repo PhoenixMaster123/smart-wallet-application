@@ -38,6 +38,7 @@ public class WalletService {
     private static final String SMART_WALLET_IDENTIFIER = "SMART WALLET PLATFORM";
     private static final String INACTIVE_WALLET_FAILURE_REASON = "Inactive wallet";
     private static final String INSUFFICIENT_FUNDS_FAILURE_REASON = "Not enough funds";
+    private static final String DEACTIVATED_ACCOUNT_FAILURE_REASON = "The account was deactivated";
     private static final String TRANSFER_DESCRIPTION_FORMAT = "Transfer %s <> %s (%s %s)";
     private static final String TOP_UP_DESCRIPTION_FORMAT = "Top-up %s %s";
     private static final String WALLET_NOT_OWNED_BY_USER_FAILURE_REASON = "Wallet not owned by user";
@@ -426,6 +427,37 @@ public class WalletService {
         }
 
         return send(sender, senderWallet, receiverWallet, amount, arriving, note);
+    }
+
+    /** A transfer that nobody waits for, so whatever is wrong with it is recorded as the reason why it failed. */
+    @Transactional
+    public Transaction transferUnattended(User sender, TransferRequest transferRequest) {
+
+        if (!sender.isActive()) {
+            return declineTransfer(sender, transferRequest, DEACTIVATED_ACCOUNT_FAILURE_REASON);
+        }
+
+        try {
+            return transfer(sender, transferRequest);
+        } catch (RejectedException e) {
+            // Turned down before any money was moved, so there is nothing to take back
+            return declineTransfer(sender, transferRequest, e.getMessage());
+        }
+    }
+
+    private Transaction declineTransfer(User sender, TransferRequest transferRequest, String reason) {
+
+        UUID walletId = transferRequest.getWalletId();
+        String receiver = transferRequest.getRecipientUsername();
+        BigDecimal amount = transferRequest.getAmount();
+
+        return decline(sender, walletId, amount, Purpose.builder()
+                .category(TransactionCategory.TRANSFER)
+                .counterparty(receiver)
+                .note(Purpose.noteOf(transferRequest.getNote()))
+                .description(TRANSFER_DESCRIPTION_FORMAT.formatted(
+                        sender.getUsername(), receiver, amount, getOwn(sender, walletId).getCurrency()))
+                .build(), reason);
     }
 
     /**

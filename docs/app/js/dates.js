@@ -1,0 +1,42 @@
+// Dates and times, kept the way the entities store them.
+
+/**
+ * A LocalDateTime, the way the entities store one: no zone, no offset.
+ *
+ * toISOString() would convert to UTC, and the pages parse these strings back as
+ * local time, so every stored timestamp would come out shifted by the offset.
+ */
+export function localIso(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+       + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+/** A LocalDate like 2027-01-31. As text they compare in the order of time. */
+export function dayOf(date) {
+  return localIso(date).slice(0, 10);
+}
+
+/** The same day some months later, or the last one if that month is shorter. */
+function plusMonths(year, month, day, months) {
+  const lastDay = new Date(year, month + months, 0).getDate();
+  return new Date(year, month - 1 + months, Math.min(day, lastDay));
+}
+
+/**
+ * Frequency.after: the next date after a certain day, or null if there is none.
+ * It is always counted from the first one, so the 31st becomes the last day of
+ * a shorter month and the 31st again after it.
+ */
+export function nextAfter(frequency, firstDay, day) {
+  if (frequency === 'ONCE') {
+    return null;
+  }
+  const [year, month, date] = firstDay.split('-').map(Number);
+  let next = firstDay;
+  for (let count = 1; next <= day; count += 1) {
+    next = dayOf(frequency === 'WEEKLY'
+      ? new Date(year, month - 1, date + 7 * count) : plusMonths(year, month, date, count));
+  }
+  return next;
+}
