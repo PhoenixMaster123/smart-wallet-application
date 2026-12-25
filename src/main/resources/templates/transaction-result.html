@@ -15,9 +15,10 @@
 
         <dl class="facts">
             <div th:if="*{failed}"><dt>Reason</dt><dd th:text="*{failureReason}">Not enough funds</dd></div>
+            <div th:if="*{note}"><dt>Note</dt><dd th:text="*{note}">Pizza night</dd></div>
             <div><dt>Date</dt><dd th:text="${@format.dateTime(movement.createdOn)}">24 Dec 2026, 18:30</dd></div>
+            <div th:if="${wallet}"><dt>Wallet</dt><dd th:text="${wallet}">Vault Zero</dd></div>
             <div><dt>Balance after</dt><dd class="num" th:text="${@format.money(movement.balanceLeft, movement.currency)}">€7.25</dd></div>
-            <div><dt>Description</dt><dd th:text="${transaction.description}">Transfer Vik1234 &lt;&gt; ivan123 (12.75 EUR)</dd></div>
             <div>
                 <dt>Transaction ID</dt>
                 <dd><button type="button" class="id" th:data-copy="*{id}" aria-label="Copy the transaction ID"><span th:text="*{id}">0642dd9b-bd24-48c6-b874-87d02be410ec</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg><span role="status"></span></button></dd>
@@ -26,7 +27,8 @@
     </section>
     <div class="button-row">
         <a class="button" th:href="@{/home}">Done</a>
-        <a class="button button-soft" th:href="@{/transfers}" th:if="${movement.person}" th:text="${movement.failed} ? 'Try again' : 'Send money'">Send money</a>
+        <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person}"
+           th:text="${movement.failed} ? 'Try again' : (${movement.incoming} ? 'Send money' : 'Send again')">Send again</a>
     </div>
 </main>
 </body>

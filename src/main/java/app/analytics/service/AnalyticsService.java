@@ -4,6 +4,7 @@ import app.analytics.model.AmountShare;
 import app.analytics.model.SpendingSummary;
 import app.analytics.model.WeeklyTotal;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.service.TransactionService;
@@ -28,16 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * Reads a user's transactions back as a picture of where their money goes.
- *
- * Nothing new is stored for this. A movement only knows whether it was a
- * deposit or a withdrawal, so the shape of it - a transfer, a subscription
- * charge, a top-up - is read out of the description the services write, and
- * the other party to a transfer out of the same string: the withdrawal half of
- * a transfer books its receiver as the platform, so the recipient's name
- * survives nowhere else.
- */
+/** Reads a user's transactions back as a picture of where their money goes. */
 @Service
 public class AnalyticsService {
 
@@ -46,10 +38,6 @@ public class AnalyticsService {
     public static final String CATEGORY_TOP_UPS = "Top-ups";
     public static final String CATEGORY_OTHER = "Other";
     public static final String PLATFORM_COUNTERPARTY = "Smart Wallet";
-
-    private static final String SUBSCRIPTION_DESCRIPTION = "Upgrade request for";
-    private static final String TRANSFER_DESCRIPTION = "Transfer ";
-    private static final String TOP_UP_DESCRIPTION = "Top-up";
 
     private static final Pattern TRANSFER_PARTIES = Pattern.compile("^Transfer (.+?) <> (.+?) \\(");
     private static final DateTimeFormatter WEEK_LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
@@ -64,24 +52,17 @@ public class AnalyticsService {
         this.transactionService = transactionService;
     }
 
-    /** What kind of movement a transaction is, read back out of its description. */
+    /** What kind of movement a transaction is, as the pages call it. */
     public static String categoryOf(Transaction transaction) {
-        String description = transaction.getDescription() == null ? "" : transaction.getDescription();
-
-        if (description.startsWith(SUBSCRIPTION_DESCRIPTION)) {
-            return CATEGORY_SUBSCRIPTIONS;
-        }
-        if (description.startsWith(TRANSFER_DESCRIPTION)) {
-            return CATEGORY_TRANSFERS;
-        }
-        if (description.startsWith(TOP_UP_DESCRIPTION)) {
-            return CATEGORY_TOP_UPS;
-        }
-        return CATEGORY_OTHER;
+        return TransactionCategory.of(transaction).getLabel();
     }
 
-    /** Who the money moved to or from, as far as the description records it. */
+    /** Who the money moved to or from. Older transactions only have it in their description. */
     public static String counterpartyOf(Transaction transaction, String username) {
+        if (transaction.getCounterparty() != null) {
+            return transaction.getCounterparty();
+        }
+
         Matcher parties = TRANSFER_PARTIES.matcher(
                 transaction.getDescription() == null ? "" : transaction.getDescription());
 

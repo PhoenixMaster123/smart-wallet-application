@@ -16,6 +16,9 @@
                 <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username"
                        th:field="*{recipientUsername}" th:aria-invalid="${#fields.hasErrors('recipientUsername')} ? 'true'" aria-describedby="recipient-error">
                 <p class="error" id="recipient-error" th:if="${#fields.hasErrors('recipientUsername')}" th:text="${#fields.errors('recipientUsername')[0]}">Enter a username</p>
+                <div class="people" role="group" aria-label="People you paid lately" th:unless="${recipients.isEmpty()}">
+                    <button class="person" type="button" th:each="name : ${recipients}" data-fill="recipientUsername" th:value="${name}"><span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span><span th:text="${name}">ivan123</span></button>
+                </div>
             </div>
             <div class="field">
                 <label for="walletId">From</label>
@@ -24,6 +27,13 @@
                             th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
                 </select>
                 <p class="error" id="wallet-error" th:if="${#fields.hasErrors('walletId')}" th:text="${#fields.errors('walletId')[0]}">Choose a wallet</p>
+            </div>
+            <div class="field">
+                <label for="note">Note (optional)</label>
+                <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for"
+                       th:field="*{note}" th:aria-invalid="${#fields.hasErrors('note')} ? 'true'" aria-describedby="note-hint note-error">
+                <p class="hint" id="note-hint">The other person sees it too.</p>
+                <p class="error" id="note-error" th:if="${#fields.hasErrors('note')}" th:text="${#fields.errors('note')[0]}">Use at most 140 characters</p>
             </div>
             <button class="button button-wide" type="submit">Send money</button>
         </form>

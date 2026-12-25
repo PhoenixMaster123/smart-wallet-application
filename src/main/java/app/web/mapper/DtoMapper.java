@@ -3,6 +3,7 @@ package app.web.mapper;
 import app.analytics.service.AnalyticsService;
 import app.subscription.model.SubscriptionType;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.user.model.User;
@@ -45,34 +46,35 @@ public class DtoMapper {
     /** @param username whose list the row is in, since a transfer has two sides */
     public static Movement toMovement(Transaction transaction, String username) {
         boolean incoming = transaction.getType() == TransactionType.DEPOSIT;
+        TransactionCategory category = TransactionCategory.of(transaction);
 
         Movement.MovementBuilder row = Movement.builder()
                 .id(transaction.getId())
+                .walletId(incoming ? transaction.getReceiver() : transaction.getSender())
                 .amount(transaction.getAmount())
                 .balanceLeft(transaction.getBalanceLeft())
                 .currency(transaction.getCurrency())
                 .incoming(incoming)
                 .failed(transaction.getStatus() == TransactionStatus.FAILED)
                 .failureReason(transaction.getFailureReason())
+                .note(transaction.getNote())
+                .icon(category.getIcon())
                 .createdOn(transaction.getCreatedOn());
 
-        switch (AnalyticsService.categoryOf(transaction)) {
-            case AnalyticsService.CATEGORY_TRANSFERS -> row
+        switch (category) {
+            case TRANSFER -> row
                     .title(AnalyticsService.counterpartyOf(transaction, username))
                     .action(incoming ? "Received" : "Sent")
                     .person(true);
-            case AnalyticsService.CATEGORY_SUBSCRIPTIONS -> row
+            case SUBSCRIPTION -> row
                     .title(planIn(transaction.getDescription()))
-                    .action("Plan payment")
-                    .icon("crown");
-            case AnalyticsService.CATEGORY_TOP_UPS -> row
-                    .title("Money added")
-                    .action("Top-up")
-                    .icon("plus");
+                    .action(category.getWording());
+            case TOP_UP -> row
+                    .title(category.getWording())
+                    .action("Top-up");
             default -> row
                     .title(transaction.getDescription())
-                    .action(incoming ? "Received" : "Paid")
-                    .icon("receipt-text");
+                    .action(incoming ? "Received" : "Paid");
         }
         return row.build();
     }
