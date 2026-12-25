@@ -2,171 +2,59 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="css/common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/nav-side-bar.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home-common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/wallets.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/demo.css?v=1.0.5">
-  <title>Wallets &middot; Smart Wallet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wallets - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.0.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
 </head>
 <body>
-<main>
-  <div class="nav-bar"></div>
-  <div class="home-section" id="wallets"></div>
-</main>
-<div class="footer"></div>
-
-<template id="wallet-template">
-  <div class="wallet-block">
-    <div class="default-label-box">
-      <p class="nickname"></p>
-      <p class="active-wallet-status" hidden>ACTIVE</p>
-      <p class="inactive-wallet-status" hidden>INACTIVE</p>
-    </div>
-
-    <div class="wallet-balance">
-      <p class="balance"></p>
-      <p class="available-balance-text">Available Balance</p>
-    </div>
-
-    <div class="wallet-actions">
-      <button type="button" class="profile-actions-button top-up">
-        <p>20.00</p>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-arrow-up" viewBox="0 0 16 16">
-          <path fill-rule="evenodd" d="M8 15a.5.5 0 0 0 .5-.5V2.707l3.146 3.147a.5.5 0 0 0 .708-.708l-4-4a.5.5 0 0 0-.708 0l-4 4a.5.5 0 1 0 .708.708L7.5 2.707V14.5a.5.5 0 0 0 .5.5"></path>
-        </svg>
-      </button>
-      <button type="button" class="profile-actions-button switch-status">
-        <p>Switch</p>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-toggle-on" viewBox="0 0 16 16">
-          <path d="M5 3a5 5 0 0 0 0 10h6a5 5 0 0 0 0-10zm6 9a4 4 0 1 1 0-8 4 4 0 0 1 0 8"></path>
-        </svg>
-      </button>
-    </div>
-
-    <div class="details-section">
-      <div class="details-section-container">
-        <strong>Id: </strong>
-        <p class="wallet-id"></p>
-      </div>
-      <div class="details-section-container">
-        <strong>Created on: </strong>
-        <p class="created-on"></p>
-      </div>
-    </div>
-
-    <div class="wallet-activity"></div>
-  </div>
-</template>
-
 <script type="module">
-  import {
-    requireUser, walletsOf, transactionsOf, topUp, switchWalletStatus,
-    isEligibleToUnlockNewWallet, unlockNewWallet, refresh
-  } from './js/store.js?v=1.0.5';
-  import { initPage, formatDateTime, money } from './js/ui.js?v=1.0.5';
+  import { walletsOf, topUp, switchWalletStatus, isEligibleToUnlockNewWallet, unlockNewWallet, currentUser, refresh } from './js/store.js?v=2.0.0';
+  import { page, html, icon, onSubmit } from './js/ui.js?v=2.0.0';
+  import { major, minor, dateTime, tone } from './js/format.js?v=2.0.0';
 
-  const ARROW_UP = 'M8 15a.5.5 0 0 0 .5-.5V2.707l3.146 3.147a.5.5 0 0 0 .708-.708l-4-4a.5.5 0 0 0-.708 0l-4 4a.5.5 0 1 0 .708.708L7.5 2.707V14.5a.5.5 0 0 0 .5.5';
-  const ARROW_DOWN = 'M8 1a.5.5 0 0 1 .5.5v11.793l3.146-3.147a.5.5 0 0 1 .708.708l-4 4a.5.5 0 0 1-.708 0l-4-4a.5.5 0 0 1 .708-.708L7.5 13.293V1.5A.5.5 0 0 1 8 1';
+  page('Wallets', 'wallets', (user) => html`
+    <div class="wallets">
+      ${walletsOf(user.id).map((wallet) => {
+        const frozen = wallet.status !== 'ACTIVE';
+        return html`
+          <section class="panel wallet${frozen && ' wallet-frozen'}">
+            <div class="wallet-head">
+              <span class="avatar tone-${tone(wallet.currency)}" aria-hidden="true">${wallet.currency}</span>
+              <h2>${wallet.nickname}</h2>
+              ${wallet.main && html`<span class="badge badge-iris">Main</span>`}
+              ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
+            </div>
+            <p class="wallet-balance num"><span>${major(wallet.balance, wallet.currency)}</span><span class="minor">${minor(wallet.balance, wallet.currency)}</span></p>
+            <p class="muted small">Last change ${dateTime(wallet.updatedOn)}</p>
+            <div class="button-row">
+              ${!frozen && html`<form data-do="add"><input type="hidden" name="wallet" value="${wallet.id}"><button class="button button-small" type="submit">Add €20</button></form>`}
+              <form data-do="freeze"><input type="hidden" name="wallet" value="${wallet.id}"><button class="button button-soft button-small" type="submit">${frozen ? 'Unfreeze' : 'Freeze'}</button></form>
+            </div>
+          </section>`;
+      })}
+    </div>
+    ${isEligibleToUnlockNewWallet(user.id) && html`<form data-do="open"><button class="button button-soft" type="submit">${icon('plus')}Open another wallet</button></form>`}`);
 
-  initPage('wallets');
-  const user = requireUser();
-  if (user) {
-    const host = document.getElementById('wallets');
-    const template = document.getElementById('wallet-template');
-    const transactions = transactionsOf(user.id);
-
-    for (const wallet of walletsOf(user.id)) {
-      const node = template.content.cloneNode(true);
-
-      node.querySelector('.nickname').textContent = wallet.nickname;
-      node.querySelector('.balance').textContent = `${money(wallet.balance)} ${wallet.currency}`;
-      node.querySelector('.wallet-id').textContent = wallet.id;
-      node.querySelector('.created-on').textContent = formatDateTime(wallet.createdOn);
-      node.querySelector(wallet.status === 'ACTIVE' ? '.active-wallet-status' : '.inactive-wallet-status').hidden = false;
-
-      // Only this wallet's own successful movements, newest first.
-      const activity = node.querySelector('.wallet-activity');
-      const entries = transactions
-        .filter((t) => t.status === 'SUCCEEDED' && (t.sender === wallet.id || t.receiver === wallet.id))
-        .slice(0, 5);
-
-      for (const tx of entries) {
-        const incoming = tx.receiver === wallet.id;
-        const entry = document.createElement('div');
-        entry.className = 'activity-entry';
-
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('width', '18');
-        svg.setAttribute('height', '18');
-        svg.setAttribute('fill', 'currentColor');
-        svg.setAttribute('viewBox', '0 0 16 16');
-        svg.setAttribute('class', `bi ${incoming ? 'bi-arrow-up amount-in' : 'bi-arrow-down amount-out'}`);
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('fill-rule', 'evenodd');
-        path.setAttribute('d', incoming ? ARROW_UP : ARROW_DOWN);
-        svg.append(path);
-
-        const text = document.createElement('div');
-        text.className = 'activity-entry-description-and-date';
-        const description = document.createElement('p');
-        description.className = 'activity-entry-description';
-        description.textContent = tx.description;
-        const date = document.createElement('p');
-        date.className = 'activity-entry-date';
-        date.textContent = formatDateTime(tx.createdOn);
-        text.append(description, date);
-
-        const amount = document.createElement('p');
-        amount.className = `activity-entry-amount ${incoming ? 'amount-in' : 'amount-out'}`;
-        amount.textContent = `${incoming ? '+' : '-'}${money(tx.amount)}`;
-
-        entry.append(svg, text, amount);
-        activity.append(entry);
-      }
-
-      if (entries.length === 0) {
-        const empty = document.createElement('p');
-        empty.className = 'demo-empty';
-        empty.textContent = 'No activity yet.';
-        activity.append(empty);
-      }
-
-      node.querySelector('.top-up').addEventListener('click', () => {
-        topUp(user, wallet.id, 20.00);
-        refresh();
-      });
-
-      node.querySelector('.switch-status').addEventListener('click', () => {
-        switchWalletStatus(user, wallet.id);
-        refresh();
-      });
-
-      host.append(node);
-    }
-
-    if (isEligibleToUnlockNewWallet(user.id)) {
-      const newWalletBlock = document.createElement('div');
-      newWalletBlock.className = 'wallet-block new-wallet';
-      newWalletBlock.title = 'Unlock a new wallet';
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.title = 'Unlock new wallet';
-      newWalletBlock.append(button);
-
-      newWalletBlock.addEventListener('click', () => {
-        unlockNewWallet(user);
-        refresh();
-      });
-
-      host.append(newWalletBlock);
-    }
-  }
+  onSubmit({
+    add({ wallet }) {
+      topUp(currentUser(), wallet, 20);
+      refresh();
+    },
+    freeze({ wallet }) {
+      switchWalletStatus(currentUser(), wallet);
+      refresh();
+    },
+    open() {
+      unlockNewWallet(currentUser());
+      refresh();
+    },
+  });
 </script>
+<script src="js/app.js?v=2.0.0" defer></script>
 </body>
 </html>

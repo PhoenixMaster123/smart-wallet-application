@@ -2,123 +2,57 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="css/common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/nav-side-bar.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home-common.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/home.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/subscription-history.css?v=1.0.5">
-  <link rel="stylesheet" type="text/css" href="css/demo.css?v=1.0.5">
-  <title>Users &middot; Smart Wallet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Users - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.0.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
 </head>
 <body>
-<main>
-  <div class="nav-bar"></div>
-  <div class="home-section">
-    <div class="single-section-box subscriptions-container">
-      <table class="styled-table users-table">
-        <thead>
-        <tr>
-          <th>Id</th>
-          <th>Username</th>
-          <th>Email</th>
-          <th>Role</th>
-          <th>Country</th>
-          <th>Status</th>
-          <th>Created on</th>
-          <th>Switch status</th>
-          <th>Switch role</th>
-        </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-  </div>
-</main>
-<div class="footer"></div>
-
 <script type="module">
-  import { requireUser, allUsers, switchUserStatus, switchUserRole, refresh } from './js/store.js?v=1.0.5';
-  import { initPage, formatDateTime } from './js/ui.js?v=1.0.5';
+  import { allUsers, switchUserStatus, switchUserRole, refresh } from './js/store.js?v=2.0.0';
+  import { page, html, avatar, onSubmit } from './js/ui.js?v=2.0.0';
+  import { date, label } from './js/format.js?v=2.0.0';
 
-  initPage('users');
-  const user = requireUser();
-  if (user) {
-    if (user.role !== 'ADMIN') {
-      window.location.href = 'home.html';
-    } else {
-      const rows = document.getElementById('rows');
-      const users = allUsers();
+  page('Users', 'users', (me) => html`
+    <section class="panel">
+      <ul class="rows">
+        ${allUsers().map((user) => html`
+          <li class="row row-wrap">
+            ${avatar(user.username, user.profilePicture)}
+            <span class="row-text">
+              <strong>${user.username}</strong>
+              <span>${user.email || 'No e-mail'}, ${label(user.country)}, since ${date(user.createdOn)}</span>
+            </span>
+            <span class="row-badges">
+              ${user.role === 'ADMIN' && html`<span class="badge badge-iris">Admin</span>`}
+              ${user.active ? html`<span class="badge badge-gain">Active</span>` : html`<span class="badge badge-loss">Deactivated</span>`}
+            </span>
+            ${user.id === me.id
+              // Switching off your own account or role would lock you out of this page.
+              ? html`<span class="row-actions muted small">You</span>`
+              : html`<span class="row-actions">
+                  <form data-do="role"><input type="hidden" name="user" value="${user.id}"><button class="button button-soft button-small" type="submit">${user.role === 'ADMIN' ? 'Remove admin' : 'Make admin'}</button></form>
+                  <form data-do="status"><input type="hidden" name="user" value="${user.id}"><button class="button button-small ${user.active ? 'button-danger' : 'button-soft'}" type="submit">${user.active ? 'Deactivate' : 'Activate'}</button></form>
+                </span>`}
+          </li>`)}
+      </ul>
+    </section>`, { adminOnly: true });
 
-      const switchButton = (apply) => {
-        const button = document.createElement('button');
-        button.className = 'profile-actions-button';
-        button.type = 'button';
-        button.innerHTML = `
-          <p>Switch</p>
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-toggle-on" viewBox="0 0 16 16">
-            <path d="M5 3a5 5 0 0 0 0 10h6a5 5 0 0 0 0-10zm6 9a4 4 0 1 1 0-8 4 4 0 0 1 0 8"></path>
-          </svg>`;
-        button.addEventListener('click', () => {
-          apply();
-          refresh();
-        });
-        return button;
-      };
-
-      const selfMarker = () => {
-        const marker = document.createElement('p');
-        marker.className = 'demo-self';
-        marker.textContent = 'You';
-        return marker;
-      };
-
-      for (const u of users) {
-        const tr = document.createElement('tr');
-
-        const idCell = document.createElement('td');
-        idCell.textContent = u.id;
-
-        const usernameCell = document.createElement('td');
-        usernameCell.textContent = u.username;
-
-        const emailCell = document.createElement('td');
-        emailCell.textContent = u.email || 'no email';
-
-        const roleCell = document.createElement('td');
-        roleCell.textContent = u.role === 'ADMIN' ? 'Admin' : 'User';
-
-        const countryCell = document.createElement('td');
-        countryCell.textContent = u.country ? u.country.charAt(0).toUpperCase() + u.country.slice(1).toLowerCase() : '';
-
-        const statusCell = document.createElement('td');
-        const status = document.createElement('p');
-        status.className = `status ${u.active ? 'active' : 'terminated'}`;
-        status.textContent = u.active ? 'Active' : 'Inactive';
-        statusCell.append(status);
-
-        const createdCell = document.createElement('td');
-        createdCell.textContent = formatDateTime(u.createdOn);
-
-        // Taking ADMIN off yourself, or deactivating yourself, leaves an
-        // account that can no longer reach this page - and nothing in the
-        // application hands the role back. Your own row shows no buttons.
-        const isSelf = u.id === user.id;
-
-        const switchStatusCell = document.createElement('td');
-        switchStatusCell.append(isSelf ? selfMarker() : switchButton(() => switchUserStatus(u.id)));
-
-        const switchRoleCell = document.createElement('td');
-        switchRoleCell.append(isSelf ? selfMarker() : switchButton(() => switchUserRole(u.id)));
-
-        tr.append(idCell, usernameCell, emailCell, roleCell, countryCell, statusCell, createdCell, switchStatusCell, switchRoleCell);
-        rows.append(tr);
-      }
-    }
-  }
+  onSubmit({
+    role({ user }) {
+      switchUserRole(user);
+      refresh();
+    },
+    status({ user }) {
+      switchUserStatus(user);
+      refresh();
+    },
+  });
 </script>
+<script src="js/app.js?v=2.0.0" defer></script>
 </body>
 </html>
