@@ -1,0 +1,43 @@
+package app.web.view;
+
+import lombok.Builder;
+import lombok.Value;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Currency;
+import java.util.UUID;
+
+/** One transaction the way a page lists it: a title, what happened, an amount. */
+@Value
+@Builder
+public class Movement {
+
+    UUID id;
+
+    /** Another user's name for a transfer, otherwise what the money was for. */
+    String title;
+
+    /** "Sent", "Received", "Plan payment": read together with the title. */
+    String action;
+
+    /** The title is a person, so the row shows their initials, not an icon. */
+    boolean person;
+
+    /** A symbol in images/icons.svg. */
+    String icon;
+
+    BigDecimal amount;
+
+    BigDecimal balanceLeft;
+
+    Currency currency;
+
+    boolean incoming;
+
+    boolean failed;
+
+    String failureReason;
+
+    LocalDateTime createdOn;
+}

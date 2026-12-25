@@ -8,9 +8,9 @@
 // application would.
 
 import {
-  SEED_LOGIN, SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS,
+  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=1.0.5';
+} from './seed.js?v=2.0.0';
 
 const KEY = 'smart-wallet-demo-v3';
 
@@ -187,7 +187,7 @@ export function register(username, password, country) {
     return { error: 'Password cannot be blank' };
   }
   if (state.users.some((u) => u.username.toLowerCase() === cleanUsername.toLowerCase())) {
-    return { error: 'Username already exists' };
+    return { error: 'This username is already taken. Choose another one.' };
   }
 
   const userId = uuid();
@@ -268,18 +268,6 @@ export function reset() {
   persist();
 }
 
-/**
- * Re-reads the registry a restored page is holding a stale copy of.
- *
- * The back button can bring a page back without re-running this module, so the
- * `state` in memory is still the one from before the visitor navigated away -
- * without the transfer they made in between. Reading sessionStorage again is
- * enough, since every write persists before the page it was made on unloads.
- */
-export function resync() {
-  state = read();
-}
-
 /* ------------------------------------------------------------------- reads */
 
 /**
@@ -321,7 +309,12 @@ export function transactionById(id) {
   return state.transactions.find((t) => t.id === id) ?? null;
 }
 
-export { SUBSCRIPTION_PRICES };
+/** SubscriptionType: what the plans are called, cost and allow. */
+export const PLANS = [
+  { type: 'DEFAULT', name: 'Standard', walletLimit: 1, price: SUBSCRIPTION_PRICES.DEFAULT },
+  { type: 'PREMIUM', name: 'Premium', walletLimit: 2, price: SUBSCRIPTION_PRICES.PREMIUM },
+  { type: 'ULTIMATE', name: 'Ultimate', walletLimit: 5, price: SUBSCRIPTION_PRICES.ULTIMATE },
+];
 
 /* --------------------------------------------------------------- analytics */
 
@@ -442,7 +435,7 @@ export function analyticsOf(userId, days) {
   const categories = shareOut(sumBy(spent, categoryOf), moneyOut);
   const everyone = shareOut(sumBy(spent, (t) => counterpartyOf(t, user.username)), moneyOut);
 
-  // Past the fifth slice a donut stops saying anything, so the tail is one.
+  // Past the fifth name the list stops saying anything, so the tail is one.
   const counterparties = everyone.slice(0, COUNTERPARTIES_CHARTED);
   const tail = everyone.slice(COUNTERPARTIES_CHARTED);
   if (tail.length > 0) {
@@ -470,6 +463,11 @@ export function analyticsOf(userId, days) {
     });
   }
 
+  // One scale for both sides of the chart: the best week in plus the heaviest
+  // week out fill its height, and the axis sits where they meet.
+  const peakIn = Math.max(...weeks.map((week) => week.moneyIn));
+  const range = peakIn + Math.max(...weeks.map((week) => week.moneyOut));
+
   return {
     from,
     moneyIn,
@@ -481,6 +479,8 @@ export function analyticsOf(userId, days) {
     categories,
     counterparties,
     weeks,
+    range: range || 1,
+    axis: range ? peakIn / range : 0.5,
     movements: current.length,
   };
 }

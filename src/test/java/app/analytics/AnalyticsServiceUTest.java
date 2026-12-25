@@ -187,7 +187,7 @@ public class AnalyticsServiceUTest {
     }
 
     @Test
-    @DisplayName("the chart always covers eight weeks and never divides by a zero peak")
+    @DisplayName("the chart always covers eight weeks and never divides by zero")
     void theChartAlwaysCoversEightWeeks() {
         when(transactionService.getAllByUserId(USER_ID)).thenReturn(List.of());
 
@@ -196,8 +196,22 @@ public class AnalyticsServiceUTest {
         assertThat(summary.getWeeks()).hasSize(8);
         assertThat(summary.getWeeks()).extracting(WeeklyTotal::getMoneyOut)
                 .allMatch(amount -> amount.compareTo(BigDecimal.ZERO) == 0);
-        assertThat(summary.getPeak()).isEqualByComparingTo("1");
+        assertThat(summary.getRange()).isEqualByComparingTo("1");
         assertThat(summary.getCategories()).isEmpty();
         assertThat(summary.getCounterparties()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("both halves of the chart share one scale, and the axis leaves each side the room it needs")
+    void theChartFitsBothSidesOnOneScale() {
+        when(transactionService.getAllByUserId(USER_ID)).thenReturn(List.of(
+                transaction(TransactionType.DEPOSIT, "300.00", "Top-up 300.00 EUR", 0),
+                transaction(TransactionType.WITHDRAWAL, "100.00", "Transfer example <> ivan123 (100.00 EUR)", 0),
+                transaction(TransactionType.DEPOSIT, "40.00", "Top-up 40.00 EUR", 14)));
+
+        SpendingSummary summary = analyticsService.summarise(USER_ID, USERNAME, 30);
+
+        assertThat(summary.getRange()).isEqualByComparingTo("400.00");
+        assertThat(summary.getAxis()).isEqualTo(0.75);
     }
 }

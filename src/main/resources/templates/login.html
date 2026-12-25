@@ -1,51 +1,30 @@
 <!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head>
-  <meta charset="UTF-8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;display=swap" rel="stylesheet">
-  <link rel="preconnect" href="https://fonts.gstatic.com">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&amp;display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" type="text/css" href="/css/common.css">
-  <link rel="stylesheet" type="text/css" href="/css/form.css">
-  <title>Login</title>
-</head>
-<body>
-
-<main>
-  <section class="section full-height">
-
-    <div class="container">
-      <a href="/" class="logo-big">
-        <img src="/images/smart-wallet-text-only.png" alt="Logo Image">
-      </a>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Log in')}"></head>
+<body class="sign">
+<div class="sign-side">
+    <a class="brand" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+    <svg th:replace="~{fragments/parts :: mark}"></svg>
+</div>
+<main class="sign-main">
+    <div class="sign-box">
+        <h1>Log in</h1>
+        <p class="notice" role="status" th:if="${successfulRegistration}" th:text="${successfulRegistration}">Your account is ready.</p>
+        <p class="notice notice-loss" role="alert" th:if="${errorMessage}" th:text="${errorMessage}">Wrong username or password.</p>
+        <p class="notice notice-loss" role="alert" th:if="${loginAttemptMessage}" th:text="${loginAttemptMessage}">Log in again.</p>
+        <form class="form" th:action="@{/login}" method="post" th:object="${loginRequest}">
+            <div class="field">
+                <label for="username">Username</label>
+                <input class="input" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus th:field="*{username}">
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input class="input" type="password" autocomplete="current-password" required th:field="*{password}">
+            </div>
+            <button class="button button-wide" type="submit">Log in</button>
+        </form>
+        <p class="muted">New here? <a th:href="@{/register}">Create an account</a></p>
     </div>
-
-    <form class="form" th:action="@{/login}" method="POST" th:object="${loginRequest}">
-
-      <h3>Login Here</h3>
-
-      <p class="succeeded-message" th:text="${successfulRegistration}"></p>
-      <p class="alert-warning" th:text="${errorMessage}"></p>
-      <p class="alert-warning" th:if="${loginAttemptMessage}" th:text="${loginAttemptMessage}"></p>
-      <label for="username">Username</label>
-      <input type="text" placeholder="Username" id="username" th:field="*{username}">
-      <p class="alert-warning" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">Invalid username</p>
-
-      <label for="password">Password</label>
-      <input type="password" placeholder="Password" id="password" th:field="*{password}">
-      <p class="alert-warning" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Invalid password</p>
-
-      <button type="submit">Log In</button>
-
-      <p class="form-already">Don't have an account? <a href="/register">Register now</a>!</p>
-
-    </form>
-
-  </section>
 </main>
-<div class="footer"><p>© 2025 Smart Wallet. All rights reserved.</p></div>
 </body>
 </html>

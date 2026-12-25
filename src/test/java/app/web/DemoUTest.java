@@ -1,0 +1,73 @@
+package app.web;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The demo in docs/app promises to be the application's own design. It needs
+ * copies of the files, because GitHub Pages serves nothing outside docs.
+ */
+@DisplayName("The demo in docs/app")
+class DemoUTest {
+
+    private static final Path APPLICATION = Path.of("src/main/resources/static");
+    private static final Path DEMO = Path.of("docs/app");
+
+    static List<Path> sharedFiles() throws IOException {
+        try (Stream<Path> files = Files.walk(APPLICATION)) {
+            return files
+                    .filter(Files::isRegularFile)
+                    .filter(file -> !file.toString().endsWith(".png"))
+                    .map(APPLICATION::relativize)
+                    .toList();
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("sharedFiles")
+    @DisplayName("uses the stylesheets, scripts, fonts and icons of the application unchanged")
+    void sharesItsFilesWithTheApplication(Path file) throws IOException {
+        assertThat(DEMO.resolve(file)).exists();
+        // One byte per character, so this compares fonts as well. A checkout
+        // on Windows may have changed the line endings of the text files.
+        assertThat(read(DEMO.resolve(file)))
+                .as("Copy src/main/resources/static/%s to docs/app/%s", file, file)
+                .isEqualTo(read(APPLICATION.resolve(file)));
+    }
+
+    @Test
+    @DisplayName("asks for all its files in one version, so a browser never mixes old and new ones")
+    void carriesOneVersion() throws IOException {
+        try (Stream<Path> files = Files.walk(DEMO)) {
+            List<String> versions = files
+                    .filter(file -> file.toString().endsWith(".html") || file.toString().endsWith(".js"))
+                    .flatMap(file -> Pattern.compile("\\?v=[\\d.]+").matcher(read(file)).results())
+                    .map(MatchResult::group)
+                    .distinct()
+                    .toList();
+
+            assertThat(versions).hasSize(1);
+        }
+    }
+
+    private static String read(Path file) {
+        try {
+            return new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1).replace("\r\n", "\n");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

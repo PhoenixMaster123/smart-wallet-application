@@ -16,7 +16,6 @@ public class WalletUtils {
         SubscriptionType subscriptionType = user.getSubscriptions().get(0).getType();
         int walletSize = user.getWallets().size();
 
-        return subscriptionType == SubscriptionType.PREMIUM && walletSize < 2
-                || subscriptionType == SubscriptionType.ULTIMATE && walletSize < 5;
+        return subscriptionType != SubscriptionType.DEFAULT && walletSize < subscriptionType.getWalletLimit();
     }
 }
