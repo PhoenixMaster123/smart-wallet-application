@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* The pieces of forms in dialogs. `rejected` holds the form that was just turned
+       down: its dialog opens again with what was typed and what was wrong. */-->
+
+<!--/* What the last button or form did, at the top of the page it belongs to. */-->
+<th:block th:fragment="notices">
+    <p class="notice" role="status" th:if="${notice}"><svg th:replace="~{fragments/parts :: icon('circle-check')}"></svg><span th:text="${notice}">€20.00 added to Vault Zero.</span></p>
+    <p class="notice notice-loss" role="alert" th:if="${problem}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="${problem}">Unfreeze it first.</span></p>
+</th:block>
+
+<div th:fragment="dialog-head(dialog, title)" class="dialog-head">
+    <h2 th:id="|${dialog}-title|" th:text="${title}">Add money</h2>
+    <button class="icon-button" type="button" data-close aria-label="Close"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
+</div>
+
+<!--/* The amount a dialog is about. */-->
+<div th:fragment="amount(dialog, field, label)" class="field">
+    <label th:for="|${dialog}-${field}|" th:text="${label}">Amount</label>
+    <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" autofocus
+           th:id="|${dialog}-${field}|" th:name="${field}" th:value="${rejected.value(dialog, field, '')}"
+           th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-error|">
+    <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter an amount</p>
+</div>
+
+<div th:fragment="text(dialog, field, label, initial, placeholder, limit)" class="field">
+    <label th:for="|${dialog}-${field}|" th:text="${label}">Name</label>
+    <input class="input" type="text" autocomplete="off" autofocus th:placeholder="${placeholder}" th:maxlength="${limit}"
+           th:id="|${dialog}-${field}|" th:name="${field}" th:value="${rejected.value(dialog, field, initial)}"
+           th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-error|">
+    <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Give it a name</p>
+</div>
+
+</body>
+</html>

@@ -42,6 +42,11 @@ public class ViewFormat {
         return (rounded.signum() < 0 ? "-" : "") + symbol + space + number;
     }
 
+    /** "€50" for a round amount on a button. */
+    public String whole(int amount, Currency currency) {
+        return major(BigDecimal.valueOf(amount), currency);
+    }
+
     public String euro(BigDecimal amount) {
         return money(amount, EURO);
     }

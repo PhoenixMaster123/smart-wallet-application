@@ -12,7 +12,8 @@
 
     <div class="plans">
         <section class="panel plan" th:each="plan : ${plans}" th:classappend="${plan.name() == 'ULTIMATE'} ? 'plan-top'"
-                 th:with="price=${plan.priceFor(period)}, own=${plan == current}">
+                 th:with="price=${plan.priceFor(period)}, own=${plan == current and (plan.name() == 'DEFAULT' or period == user.subscriptions[0].period)},
+                          action=${plan == current ? (yearly ? 'Switch to yearly billing' : 'Switch to monthly billing') : 'Switch to ' + plan.displayName}">
             <div class="plan-head">
                 <h2 th:text="${plan.displayName}">Premium</h2>
                 <span class="badge badge-iris" th:if="${own}">Your plan</span>
@@ -24,11 +25,11 @@
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Free transfers to other users</li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Spending analytics</li>
             </ul>
-            <button class="button" type="button" th:unless="${own}" th:data-open="|plan-${plan.name()}|" th:text="|Switch to ${plan.displayName}|">Switch to Premium</button>
+            <button class="button" type="button" th:unless="${own}" th:data-open="|plan-${plan.name()}|" th:text="${action}">Switch to Premium</button>
 
             <dialog class="dialog" th:unless="${own}" th:id="|plan-${plan.name()}|" th:aria-labelledby="|plan-${plan.name()}-title|">
                 <div class="dialog-head">
-                    <h2 th:id="|plan-${plan.name()}-title|" th:text="|Switch to ${plan.displayName}|">Switch to Premium</h2>
+                    <h2 th:id="|plan-${plan.name()}-title|" th:text="${action}">Switch to Premium</h2>
                     <button class="icon-button" type="button" data-close aria-label="Close"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
                 </div>
                 <p class="muted" th:text="|Your ${current.displayName} plan ends as soon as you switch. ${user.subscriptions[0].price.signum() == 0 ? '' : 'Time you have already paid for is not refunded.'}|">Your Standard plan ends as soon as you switch.</p>
@@ -42,7 +43,7 @@
                                     th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
                         </select>
                     </div>
-                    <button class="button button-wide" type="submit" th:text="${price.signum() == 0} ? |Switch to ${plan.displayName}| : |Pay ${@format.euro(price)}|">Pay €19.99</button>
+                    <button class="button button-wide" type="submit" th:text="${price.signum() == 0} ? ${action} : |Pay ${@format.euro(price)}|">Pay €19.99</button>
                 </form>
             </dialog>
         </section>

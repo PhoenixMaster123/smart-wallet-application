@@ -1,27 +1,15 @@
 package app.web;
 
-import app.security.UserData;
 import app.subscription.model.SubscriptionType;
-import app.user.model.Country;
 import app.user.model.User;
 import app.user.model.UserRole;
-import app.user.service.UserService;
-import app.wallet.service.WalletService;
 import app.web.dto.EditProfileRequest;
-import app.web.dto.RegisterRequest;
 import app.web.dto.TransferRequest;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -41,27 +29,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Renders the real templates against a real database, once per kind of visitor. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Transactional
-public class PagesTests {
+public class PagesTests extends SignedInPages {
 
     /** Anything the browser would fetch from another site while showing a page. */
     private static final Pattern EXTERNAL =
             Pattern.compile("(?:src|href)=\"(https?://[^\"]+)\"|url\\((https?://[^)]+)\\)");
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private UserService userService;
-
-    @Autowired
-    private WalletService walletService;
-
-    @Autowired
-    private EntityManager entityManager;
 
     private User anna;
 
@@ -79,25 +51,8 @@ public class PagesTests {
         forget();
     }
 
-    /** Every request loads what it needs, so nothing may be left over from the setup. */
-    private void forget() {
-        entityManager.flush();
-        entityManager.clear();
-    }
-
-    private User register(String username) {
-        return userService.register(RegisterRequest.builder()
-                .username(username).password("123123").country(Country.BULGARIA).build());
-    }
-
-    private static UserData as(User account, UserRole role) {
-        return new UserData(account.getId(), account.getUsername(), "", role, true);
-    }
-
     private String page(String path, UserRole role) throws Exception {
-        return mockMvc.perform(get(path).with(user(as(anna, role))))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+        return page(path, anna, role);
     }
 
     private static int count(String html, String needle) {
