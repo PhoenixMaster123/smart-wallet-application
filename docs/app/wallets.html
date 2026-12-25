@@ -5,56 +5,142 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Wallets - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.0.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
-  <link rel="stylesheet" href="css/base.css?v=2.0.0">
-  <link rel="stylesheet" href="css/components.css?v=2.0.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.0.0">
+  <script src="js/theme.js?v=2.1.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
+  <link rel="stylesheet" href="css/base.css?v=2.1.0">
+  <link rel="stylesheet" href="css/components.css?v=2.1.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, topUp, switchWalletStatus, isEligibleToUnlockNewWallet, unlockNewWallet, currentUser, refresh } from './js/store.js?v=2.0.0';
-  import { page, html, icon, onSubmit } from './js/ui.js?v=2.0.0';
-  import { major, minor, dateTime, tone } from './js/format.js?v=2.0.0';
+  import {
+    walletsOf, latestOfWallet, planOf, walletLimitLabel, canOpenWallet, currentUser, refresh,
+    topUp, openWallet, renameWallet, setWalletFrozen, makeMainWallet,
+  } from './js/store.js?v=2.1.0';
+  import {
+    page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, movement, movementOf, onSubmit,
+  } from './js/ui.js?v=2.1.0';
+  import { major, minor, money, date, tone } from './js/format.js?v=2.1.0';
 
-  page('Wallets', 'wallets', (user) => html`
-    <div class="wallets">
-      ${walletsOf(user.id).map((wallet) => {
-        const frozen = wallet.status !== 'ACTIVE';
-        return html`
-          <section class="panel wallet${frozen && ' wallet-frozen'}">
-            <div class="wallet-head">
-              <span class="avatar tone-${tone(wallet.currency)}" aria-hidden="true">${wallet.currency}</span>
-              <h2>${wallet.nickname}</h2>
-              ${wallet.main && html`<span class="badge badge-iris">Main</span>`}
-              ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
+  const LATEST_PER_WALLET = 3;
+  const NAMES = 'Rent, holiday, savings';
+
+  const own = (wallet) => html`<input type="hidden" name="wallet" value="${wallet.id}">`;
+
+  function card(wallet, user) {
+    const frozen = wallet.status !== 'ACTIVE';
+    const add = `add-${wallet.id}`;
+    const rename = `rename-${wallet.id}`;
+    const rows = latestOfWallet(wallet, LATEST_PER_WALLET).map((transaction) => movementOf(transaction, user.username));
+
+    return html`
+      <section class="panel wallet${frozen && ' wallet-frozen'}" aria-labelledby="name-${wallet.id}">
+        <div class="wallet-head">
+          <span class="avatar tone-${tone(wallet.currency)}" aria-hidden="true">${wallet.currency}</span>
+          <h2 id="name-${wallet.id}">${wallet.nickname}</h2>
+          ${wallet.main && html`<span class="badge badge-iris">Main</span>`}
+          ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
+          <details class="menu">
+            <summary class="icon-button" aria-label="More for ${wallet.nickname}">${icon('ellipsis')}</summary>
+            <div class="menu-panel">
+              <button type="button" data-open="${rename}">${icon('pencil')}Rename</button>
+              ${!wallet.main && !frozen && html`<form data-do="main">${own(wallet)}<button type="submit">${icon('star')}Make it my main wallet</button></form>`}
+              ${!frozen && html`<form data-do="freeze">${own(wallet)}<button type="submit">${icon('snowflake')}Freeze</button></form>`}
             </div>
-            <p class="wallet-balance num"><span>${major(wallet.balance, wallet.currency)}</span><span class="minor">${minor(wallet.balance, wallet.currency)}</span></p>
-            <p class="muted small">Last change ${dateTime(wallet.updatedOn)}</p>
-            <div class="button-row">
-              ${!frozen && html`<form data-do="add"><input type="hidden" name="wallet" value="${wallet.id}"><button class="button button-small" type="submit">Add €20</button></form>`}
-              <form data-do="freeze"><input type="hidden" name="wallet" value="${wallet.id}"><button class="button button-soft button-small" type="submit">${frozen ? 'Unfreeze' : 'Freeze'}</button></form>
+          </details>
+        </div>
+
+        <p class="wallet-balance num"><span>${major(wallet.balance, wallet.currency)}</span><span class="minor">${minor(wallet.balance, wallet.currency)}</span></p>
+
+        ${frozen ? html`<form class="button-row" data-do="unfreeze">${own(wallet)}<button class="button button-small" type="submit">Unfreeze</button></form>` : html`
+          <div class="button-row">
+            <button class="button button-small" type="button" data-open="${add}">Add money</button>
+            <a class="button button-soft button-small" href="transfers.html?wallet=${wallet.id}">Send</a>
+          </div>`}
+
+        <div class="wallet-latest">
+          ${rows.length > 0
+            ? html`<div class="rows">${rows.map((row) => movement(row, date(row.createdOn)))}</div>`
+            : html`<p class="muted">Nothing has moved in this wallet yet.</p>`}
+        </div>
+
+        ${dialog(add, `Add money to ${wallet.nickname}`, html`
+          <form class="form" data-do="add" novalidate>
+            ${own(wallet)}
+            ${amountField(add, 'amount', 'Amount')}
+            <div class="chips" role="group" aria-label="Common amounts">
+              ${[20, 50, 100, 250].map((preset) => html`<button class="chip num" type="button" data-fill="${add}-amount" value="${preset}">${major(preset, wallet.currency)}</button>`)}
             </div>
-          </section>`;
-      })}
-    </div>
-    ${isEligibleToUnlockNewWallet(user.id) && html`<form data-do="open"><button class="button button-soft" type="submit">${icon('plus')}Open another wallet</button></form>`}`);
+            <p class="hint">No card or bank is charged: the money in this app is made up.</p>
+            <button class="button button-wide" type="submit">Add money</button>
+          </form>`)}
+
+        ${dialog(rename, `Rename ${wallet.nickname}`, html`
+          <form class="form" data-do="rename" novalidate>
+            ${own(wallet)}
+            ${textField(rename, 'nickname', 'Name', wallet.nickname, NAMES, 30)}
+            <button class="button button-wide" type="submit">Save name</button>
+          </form>`)}
+      </section>`;
+  }
+
+  page('Wallets', 'wallets', (user) => {
+    const wallets = walletsOf(user.id);
+    const plan = planOf(user.id);
+    const canOpen = canOpenWallet(user.id);
+
+    return html`
+      <div class="wallets">
+        ${wallets.map((wallet) => card(wallet, user))}
+        <section class="wallet-more">
+          ${icon('wallet')}
+          <p>${wallets.length === 1 ? '1 wallet' : `${wallets.length} wallets`} open. Your ${plan.name} plan includes ${walletLimitLabel(plan)}.</p>
+          ${canOpen && html`<button class="button button-soft" type="button" data-open="open-wallet">Open another wallet</button>`}
+          ${!canOpen && plan.type !== 'ULTIMATE' && html`<a class="button button-soft" href="subscriptions.html">See larger plans</a>`}
+          ${canOpen && dialog('open-wallet', 'Open another wallet', html`
+            <form class="form" data-do="open" novalidate>
+              ${textField('open-wallet', 'nickname', 'Name', '', NAMES, 30)}
+              <button class="button button-wide" type="submit">Open wallet</button>
+            </form>`)}
+        </section>
+      </div>`;
+  });
 
   onSubmit({
-    add({ wallet }) {
-      topUp(currentUser(), wallet, 20);
-      refresh();
+    add({ wallet, amount }) {
+      const problem = amountProblem(amount);
+      if (problem) {
+        return { amount: problem };
+      }
+      const result = topUp(currentUser(), wallet, toAmount(amount));
+      return result.error
+        ? { amount: result.error }
+        : refresh(`${money(toAmount(amount), result.wallet.currency)} added to ${result.wallet.nickname}.`);
+    },
+    open({ nickname }) {
+      const problem = nameProblem(nickname, 'Give the wallet a name');
+      const result = problem ? { error: problem } : openWallet(currentUser(), nickname);
+      return result.error ? { nickname: result.error } : refresh(`${nickname} is open.`);
+    },
+    rename({ wallet, nickname }) {
+      const problem = nameProblem(nickname, 'Give the wallet a name');
+      if (problem) {
+        return { nickname: problem };
+      }
+      renameWallet(currentUser(), wallet, nickname);
+      return refresh(`The wallet is now called ${nickname}.`);
     },
     freeze({ wallet }) {
-      switchWalletStatus(currentUser(), wallet);
-      refresh();
+      refresh(`${setWalletFrozen(currentUser(), wallet, true).nickname} is frozen. It cannot send or receive money.`);
     },
-    open() {
-      unlockNewWallet(currentUser());
-      refresh();
+    unfreeze({ wallet }) {
+      refresh(`${setWalletFrozen(currentUser(), wallet, false).nickname} can be used again.`);
+    },
+    main({ wallet }) {
+      refresh(`Money sent to you now arrives in ${makeMainWallet(currentUser(), wallet).nickname}.`);
     },
   });
 </script>
-<script src="js/app.js?v=2.0.0" defer></script>
+<script src="js/app.js?v=2.1.0" defer></script>
 </body>
 </html>
