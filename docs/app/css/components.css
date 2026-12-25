@@ -657,6 +657,14 @@ a.row:hover {
   color: var(--ink);
 }
 
+/* Two of them side by side, as long as there is room. */
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+
 /* ------------------------------------- chips: a value to put into a field */
 
 .chips {
@@ -777,6 +785,39 @@ summary.chip .icon {
   height: 100%;
   border-radius: inherit;
   background: var(--chart-out);
+}
+
+.bar-warn span { background: var(--chart-warn); }
+.bar-loss span { background: var(--loss); }
+
+/* What is used of a budget. The bar and what is left start below the name. */
+.budgets {
+  display: grid;
+  gap: 26px;
+}
+
+.budget {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+.budget-text {
+  display: grid;
+  gap: 3px;
+}
+
+.budget-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.budget > .bar,
+.budget > .hint {
+  grid-column: 2 / -1;
 }
 
 .insight {

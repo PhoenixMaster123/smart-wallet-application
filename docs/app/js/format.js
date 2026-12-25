@@ -74,6 +74,10 @@ export function dateTime(iso) {
   return `${date(iso)}, ${time(iso)}`;
 }
 
+export function month(moment) {
+  return MONTHS[moment.getMonth()];
+}
+
 /** The heading over the movements of one day. */
 export function day(iso, now = new Date()) {
   const d = new Date(iso);

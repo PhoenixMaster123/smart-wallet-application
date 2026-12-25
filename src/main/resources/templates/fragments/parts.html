@@ -21,6 +21,16 @@
     <a th:href="@{/requests}" th:aria-current="${current == 'requests'} ? 'page'">Requests<th:block th:if="${waiting > 0}"> <span class="count" th:text="${waiting}">2</span></th:block></a>
 </nav>
 
+<!--/* Where the money went, and where it was meant to stop. */-->
+<nav th:fragment="analytics-tabs(current)" class="segments" aria-label="Spending and budgets">
+    <a th:href="@{/analytics}" th:aria-current="${current == 'spending'} ? 'page'">Spending</a>
+    <a th:href="@{/budgets}" th:aria-current="${current == 'budgets'} ? 'page'">Budgets</a>
+</nav>
+
+<!--/* The bar of a budget. A colour of its own says that it gets close, next to the words for it. */-->
+<span th:fragment="budget-bar(budget)" class="bar" aria-hidden="true"
+      th:classappend="${budget.state.name() == 'EXCEEDED' ? 'bar-loss' : (budget.state.name() == 'FINE' ? '' : 'bar-warn')}"><span th:if="${budget.spent.signum() > 0}" th:styleappend="|width: ${budget.percent lt 100 ? budget.percent : 100}%|"></span></span>
+
 <!--/* Initials on a colour of their own, under the picture if there is one. A link
        that no longer works then leaves the initials instead of an empty circle. */-->
 <span th:fragment="avatar(name, picture)" class="avatar" aria-hidden="true" th:classappend="|tone-${@format.tone(name)}|"><span th:text="${@format.initials(name)}">VT</span><img alt="" referrerpolicy="no-referrer" th:unless="${#strings.isEmpty(picture)}" th:src="${picture}"></span>
