@@ -1,5 +1,6 @@
 package app.subscription;
 
+import app.exception.RejectedException;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionStatus;
@@ -217,6 +218,25 @@ public class SubscriptionServiceUTest {
 
         assertThat(opened.isRenewalAllowed()).isFalse();
         assertEquals(LocalDateTime.now().plusYears(1).truncatedTo(ChronoUnit.DAYS), opened.getExpiryOn());
+    }
+
+    @Test
+    @DisplayName("Asking for the paid plan the user already has charges nothing")
+    void whenUpgrade_andThePlanIsTheCurrentOne_thenItIsRejectedWithoutACharge() {
+
+        // Given
+        User owner = user(UUID.randomUUID());
+        Subscription current = activeDefaultSubscription(owner);
+        current.setType(SubscriptionType.PREMIUM);
+        when(subscriptionRepository.findByStatusAndOwnerId(SubscriptionStatus.ACTIVE, owner.getId()))
+                .thenReturn(Optional.of(current));
+
+        UpgradeRequest again = request(SubscriptionPeriod.MONTHLY, UUID.randomUUID());
+
+        // When & Then
+        assertThrows(RejectedException.class,
+                () -> subscriptionService.upgrade(owner, again, SubscriptionType.PREMIUM));
+        verify(walletService, never()).withdrawal(any(), any(), any(), any());
     }
 
     /* ------------------------------------------------------------------- prices */

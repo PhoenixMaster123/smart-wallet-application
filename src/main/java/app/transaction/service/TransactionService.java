@@ -72,4 +72,8 @@ public class TransactionService {
     public List<Transaction> getLatestByUserId(UUID userId, int count) {
         return transactionRepository.findByOwnerIdOrderByCreatedOnDesc(userId, Limit.of(count));
     }
+
+    public List<Transaction> getLatestByWallet(UUID userId, UUID walletId, int count) {
+        return transactionRepository.findLatestByWallet(userId, walletId.toString(), Limit.of(count));
+    }
 }

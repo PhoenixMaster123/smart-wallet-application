@@ -38,9 +38,7 @@ public class DtoMapper {
                 .username(user.getUsername())
                 .displayName(fullName.isEmpty() ? user.getUsername() : fullName)
                 .picture(user.getProfilePicture())
-                .plan(user.getSubscriptions().isEmpty()
-                        ? SubscriptionType.DEFAULT.getDisplayName()
-                        : user.getSubscriptions().get(0).getType().getDisplayName())
+                .plan(user.getPlan().getDisplayName())
                 .build();
     }
 
