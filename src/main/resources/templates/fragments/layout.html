@@ -27,7 +27,7 @@
     </nav>
     <nav class="nav nav-end" aria-label="Administration" sec:authorize="hasRole('ADMIN')">
         <a th:replace="~{fragments/parts :: link('/users', 'users', 'Users', ${active == 'users'})}"></a>
-        <a th:replace="~{fragments/parts :: link('/reports', 'gauge', 'Reports', ${active == 'reports'})}"></a>
+        <a th:replace="~{fragments/parts :: link('/reports', 'chart-pie', 'Reports', ${active == 'reports'})}"></a>
     </nav>
 </div>
 
@@ -57,7 +57,7 @@
             <div class="menu-phone" sec:authorize="hasRole('ADMIN')">
                 <hr>
                 <a th:href="@{/users}"><svg th:replace="~{fragments/parts :: icon('users')}"></svg>Users</a>
-                <a th:href="@{/reports}"><svg th:replace="~{fragments/parts :: icon('gauge')}"></svg>Reports</a>
+                <a th:href="@{/reports}"><svg th:replace="~{fragments/parts :: icon('chart-pie')}"></svg>Reports</a>
             </div>
             <hr>
             <a th:href="@{/logout}"><svg th:replace="~{fragments/parts :: icon('log-out')}"></svg>Log out</a>

@@ -78,6 +78,31 @@
     </div>
 </div>
 
+<!--/* The same with a heading, an optional explanation and the numbers as a table. */-->
+<section th:fragment="weeks(summary, explanation)" class="panel">
+    <div class="panel-head">
+        <h2 th:text="|Last ${#lists.size(summary.weeks)} weeks|">Last 8 weeks</h2>
+        <p th:replace="~{fragments/parts :: key}"></p>
+    </div>
+    <div th:replace="~{fragments/parts :: capsules(${summary}, true)}"></div>
+    <p class="hint after" th:if="${explanation != null}" th:text="${explanation}">What people send each other is not counted.</p>
+    <details class="more">
+        <summary>Show as a table</summary>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">Week of</th><th scope="col" class="num">Money in</th><th scope="col" class="num">Money out</th></tr></thead>
+                <tbody>
+                <tr th:each="week : ${summary.weeks}">
+                    <td th:text="${week.label}">21 Dec</td>
+                    <td class="num" th:text="${@format.euro(week.moneyIn)}">€80.00</td>
+                    <td class="num" th:text="${@format.euro(week.moneyOut)}">€33.20</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
 <p th:fragment="key" class="key"><span><i></i>Money in</span><span><i></i>Money out</span></p>
 
 <!--/* Amounts by name, largest first. */-->
@@ -89,6 +114,16 @@
         <span class="num" th:text="${@format.euro(entry.amount)}">€64.40</span>
         <span class="bar" aria-hidden="true"><span th:styleappend="|width: ${entry.share * 100}%|"></span></span>
         <span class="ranked-share" th:text="|${#numbers.formatInteger(entry.share * 100, 1)}%|">34%</span>
+    </li>
+</ul>
+
+<!--/* How many there are of each kind. */-->
+<ul th:fragment="counted(entries)" class="ranked ranked-plain">
+    <li th:each="entry : ${entries}">
+        <span class="ranked-name" th:text="${entry.name}">Premium</span>
+        <span class="num" th:text="${entry.count}">3</span>
+        <span class="bar" aria-hidden="true"><span th:if="${entry.count > 0}" th:styleappend="|width: ${entry.share * 100}%|"></span></span>
+        <span class="ranked-share" th:text="|${#numbers.formatInteger(entry.share * 100, 1)}%|">25%</span>
     </li>
 </ul>
 

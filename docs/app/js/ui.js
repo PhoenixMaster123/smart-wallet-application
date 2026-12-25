@@ -3,12 +3,12 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.9.0';
-import { initials, money, tone } from './format.js?v=2.9.0';
-import { countUnread, tellNews } from './notifications.js?v=2.9.0';
-import { runDue } from './schedules.js?v=2.9.0';
+} from './store.js?v=2.10.0';
+import { initials, money, tone } from './format.js?v=2.10.0';
+import { countUnread, tellNews } from './notifications.js?v=2.10.0';
+import { runDue } from './schedules.js?v=2.10.0';
 
-const ICONS = 'images/icons.svg?v=2.9.0';
+const ICONS = 'images/icons.svg?v=2.10.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -152,6 +152,25 @@ export function capsules(summary, detailed) {
 
 export const key = html`<p class="key"><span><i></i>Money in</span><span><i></i>Money out</span></p>`;
 
+/** The chart with a heading, an optional explanation and the numbers as a table. */
+export function weeks(summary, explanation) {
+  return html`
+    <section class="panel">
+      <div class="panel-head"><h2>Last ${summary.weeks.length} weeks</h2>${key}</div>
+      ${capsules(summary, true)}
+      ${explanation && html`<p class="hint after">${explanation}</p>`}
+      <details class="more">
+        <summary>Show as a table</summary>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Week of</th><th scope="col" class="num">Money in</th><th scope="col" class="num">Money out</th></tr></thead>
+            <tbody>${summary.weeks.map((week) => html`<tr><td>${week.label}</td><td class="num">${money(week.moneyIn)}</td><td class="num">${money(week.moneyOut)}</td></tr>`)}</tbody>
+          </table>
+        </div>
+      </details>
+    </section>`;
+}
+
 function categoryIcon(label) {
   return (Object.values(CATEGORIES).find((category) => category.label === label) ?? CATEGORIES.OTHER).icon;
 }
@@ -167,6 +186,20 @@ export function ranked(entries, people) {
           <span class="num">${money(entry.amount)}</span>
           <span class="bar" aria-hidden="true"><span style="width: ${entry.share * 100}%"></span></span>
           <span class="ranked-share">${Math.round(entry.share * 100)}%</span>
+        </li>`)}
+    </ul>`;
+}
+
+/** How many there are of each kind. */
+export function counted(entries) {
+  return html`
+    <ul class="ranked ranked-plain">
+      ${entries.map(({ name, count, share }) => html`
+        <li>
+          <span class="ranked-name">${name}</span>
+          <span class="num">${count}</span>
+          <span class="bar" aria-hidden="true">${count > 0 && html`<span style="width: ${share * 100}%"></span>`}</span>
+          <span class="ranked-share">${Math.round(share * 100)}%</span>
         </li>`)}
     </ul>`;
 }
@@ -236,7 +269,7 @@ const PAGES = [
 const NOT_IN_TABS = ['transfers', 'exchange'];
 const ADMIN_PAGES = [
   ['users', 'users', 'Users'],
-  ['reports', 'gauge', 'Reports'],
+  ['reports', 'chart-pie', 'Reports'],
 ];
 
 function links(pages, active) {
