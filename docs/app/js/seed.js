@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter } from './dates.js?v=2.8.0';
-import { convert, quote, rateOf } from './rates.js?v=2.8.0';
+import { dayOf, localIso, nextAfter } from './dates.js?v=2.9.0';
+import { convert, quote, rateOf } from './rates.js?v=2.9.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -254,19 +254,20 @@ const SEED_LEDGER = [
   { daysAgo: 20, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
   { daysAgo: 17, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
-  { daysAgo: 15, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum' },
+  { daysAgo: 15, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum', scheduled: true },
   { daysAgo: 13, hour: 12, minute: 15, kind: 'EXCHANGE', from: 'example', to: 'USD', amount: 80.00, feePerMille: 5 },
   { daysAgo: 12, hour: 8, minute: 5, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00 },
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 120.00 },
   { daysAgo: 11, hour: 10, minute: 50, kind: 'POCKET', pocket: 'Holiday', amount: 60.00 },
   { daysAgo: 10, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
-  { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill' },
+  { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill', scheduled: true },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
   { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
   { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00, note: 'Taxi' },
   { daysAgo: 2, hour: 12, minute: 45, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 14.20 },
   { daysAgo: 2, hour: 16, minute: 21, kind: 'TRANSFER', from: 'admin', to: 'Vik1234', amount: 35.00 },
+  { daysAgo: 1, hour: 10, minute: 24, kind: 'PAYMENT', card: '7306', shop: 'Skyline Travel', category: 'TRAVEL', amount: 320.00, declined: 'Not enough funds' },
   { daysAgo: 1, hour: 20, minute: 58, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 9.90, note: 'Pizza night' },
 ];
 
@@ -289,10 +290,12 @@ function buildRegistry() {
     return wallets.find((w) => w.ownerId === user.id && w.currency === currency);
   };
 
-  const record = (wallet, moment, type, amount, purpose) => {
+  const record = (wallet, moment, type, amount, purpose, failureReason = null) => {
     const incoming = type === 'DEPOSIT';
-    wallet.balance = round(wallet.balance + (incoming ? amount : -amount));
-    wallet.updatedOn = localIso(moment);
+    if (failureReason === null) {
+      wallet.balance = round(wallet.balance + (incoming ? amount : -amount));
+      wallet.updatedOn = localIso(moment);
+    }
 
     transactions.push({
       id: seedId(transactions.length + 1),
@@ -303,8 +306,8 @@ function buildRegistry() {
       currency: wallet.currency,
       type,
       ...purpose,
-      failureReason: null,
-      status: 'SUCCEEDED',
+      failureReason,
+      status: failureReason === null ? 'SUCCEEDED' : 'FAILED',
       createdOn: localIso(moment),
       balanceLeft: wallet.balance,
     });
@@ -333,7 +336,7 @@ function buildRegistry() {
         category: event.category,
         counterparty: event.shop,
         card: { id, name, lastFour },
-      });
+      }, event.declined);
       continue;
     }
 
@@ -369,7 +372,7 @@ function buildRegistry() {
       note: event.note,
     };
     record(walletFor(event.from, currency), moment, 'WITHDRAWAL', event.amount,
-      { ...purpose, counterparty: event.to, conversion: conversion(arriving, 'EUR') });
+      { ...purpose, counterparty: event.to, conversion: conversion(arriving, 'EUR'), scheduled: event.scheduled });
     record(walletFor(event.to), moment, 'DEPOSIT', arriving,
       { ...purpose, counterparty: event.from, conversion: conversion(event.amount, currency) });
   }
@@ -406,6 +409,9 @@ export const SEED_REQUESTS = SEED_ASKED.map(({ from, to, asked, answered, ...req
     answeredOn: answered ? localIso(answered) : null,
   };
 });
+
+// What people were told about until then has been read already.
+export const SEEN_UNTIL = localIso(at(2, 0, 0));
 
 // The most to spend in a month, for everything or for one category.
 export const SEED_BUDGETS = [

@@ -3,11 +3,12 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.8.0';
-import { initials, money, tone } from './format.js?v=2.8.0';
-import { runDue } from './schedules.js?v=2.8.0';
+} from './store.js?v=2.9.0';
+import { initials, money, tone } from './format.js?v=2.9.0';
+import { countUnread, tellNews } from './notifications.js?v=2.9.0';
+import { runDue } from './schedules.js?v=2.9.0';
 
-const ICONS = 'images/icons.svg?v=2.8.0';
+const ICONS = 'images/icons.svg?v=2.9.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -247,6 +248,7 @@ function frame(title, active, user, content) {
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
   const admin = user.role === 'ADMIN';
   const notice = takeNotice();
+  const unread = countUnread(user);
 
   return html`
     <a class="skip" href="#main">Skip to content</a>
@@ -262,7 +264,8 @@ function frame(title, active, user, content) {
           ${icon('search')}
           <input class="input" type="search" name="q" autocomplete="off" aria-label="Search your activity" placeholder="Search your activity">
         </form>`}
-      <a class="icon-button" href="notifications.html" aria-label="Notifications" ${active === 'notifications' && html`aria-current="page"`}>${icon('bell')}</a>
+      <a class="icon-button" href="notifications.html" aria-label="Notifications${unread > 0 && `, ${unread} unread`}" ${active === 'notifications' && html`aria-current="page"`}>${icon('bell')}${
+        unread > 0 && html`<span class="count" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`}</a>
       <details class="menu">
         <summary aria-label="Your account">${avatar(name, user.profilePicture)}</summary>
         <div class="menu-panel">
@@ -296,6 +299,7 @@ export function page(title, active, content, { adminOnly = false } = {}) {
     return;
   }
   runDue();
+  tellNews();
   document.title = `${title} - Smart Wallet`;
   document.body.className = 'app';
   document.body.insertAdjacentHTML('afterbegin', frame(title, active, user, content(user)));
