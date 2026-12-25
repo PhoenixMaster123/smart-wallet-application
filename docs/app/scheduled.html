@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Scheduled - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.8.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.8.0">
+  <link rel="stylesheet" href="css/base.css?v=2.8.0">
+  <link rel="stylesheet" href="css/components.css?v=2.8.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.8.0">
+</head>
+<body>
+<script type="module">
+  import { currentUser, otherUsers, refresh, walletsOf } from './js/store.js?v=2.8.0';
+  import {
+    page, html, avatar, dialog, amountField, personField, dateField, textField, amountProblem, toAmount, walletOptions,
+    paymentTabs, accountsHint, empty, onSubmit,
+  } from './js/ui.js?v=2.8.0';
+  import { money, date } from './js/format.js?v=2.8.0';
+  import { peoplePaidBy } from './js/activity.js?v=2.8.0';
+  import { countToPay } from './js/requests.js?v=2.8.0';
+  import {
+    FREQUENCIES, comingUp, createSchedule, done, removeSchedule, setPaused, tomorrow,
+  } from './js/schedules.js?v=2.8.0';
+
+  const own = ({ id }) => html`<input type="hidden" name="schedule" value="${id}">`;
+  const remark = ({ note }) => note && ` “${note}”`;
+
+  function upcomingRow(transfer) {
+    const { id, recipient, repeating, paused, failed } = transfer;
+    return html`
+      <div class="row row-ask">
+        ${avatar(recipient)}
+        <span class="row-text">
+          <strong>${recipient}</strong>
+          <span>${transfer.label}${!paused && `${repeating ? ', next on ' : ', on '}${date(transfer.nextDate)}`}${remark(transfer)}</span>
+          ${transfer.paymentId && html`<a ${failed && html`class="loss"`} href="transaction.html?id=${transfer.paymentId}">Last one ${failed ? 'failed' : 'sent'} on ${date(transfer.paidOn)}${failed && `: ${transfer.failureReason}`}</a>`}
+        </span>
+        <span class="row-end">
+          <strong class="num">${money(transfer.amount, transfer.currency)}</strong>
+          ${paused && html`<span>Paused</span>`}
+        </span>
+        <div class="row-actions">
+          ${repeating && html`
+            <form data-do="${paused ? 'resume' : 'pause'}">${own(transfer)}<button class="button button-soft button-small" type="submit" aria-label="${paused ? 'Resume' : 'Pause'} the transfers to ${recipient}">${paused ? 'Resume' : 'Pause'}</button></form>`}
+          <button class="button button-soft button-small" type="button" data-open="delete-${id}" aria-label="Delete the transfer to ${recipient}">Delete</button>
+        </div>
+      </div>`;
+  }
+
+  function doneRow(transfer) {
+    const { recipient, failed } = transfer;
+    return html`
+      <a class="row${failed && ' row-failed'}" href="transaction.html?id=${transfer.paymentId}">
+        ${avatar(recipient)}
+        <span class="row-text">
+          <strong>${recipient}</strong>
+          <span>${failed ? `${transfer.failureReason}, ` : 'Sent on '}${date(transfer.paidOn)}${remark(transfer)}</span>
+        </span>
+        <span class="row-end">
+          <strong class="num">${money(transfer.amount, transfer.currency)}</strong>
+          ${failed && html`<span>Failed</span>`}
+        </span>
+      </a>`;
+  }
+
+  function panel(id, title, rows) {
+    return rows.length > 0 && html`
+      <section class="panel" aria-labelledby="${id}">
+        <div class="panel-head"><h2 id="${id}">${title}</h2></div>
+        <div class="rows">${rows}</div>
+      </section>`;
+  }
+
+  page('Scheduled', 'transfers', (user) => {
+    const [upcoming, earlier] = [comingUp(user), done(user)];
+    const action = html`<button class="button" type="button" data-open="new-schedule">Schedule a transfer</button>`;
+
+    return html`
+      ${paymentTabs('scheduled', countToPay(user))}
+      ${upcoming.length + earlier.length > 0 ? html`<div class="button-row">${action}</div>`
+        : html`<section class="panel">${empty('calendar-clock', 'Nothing scheduled',
+          'Rent, pocket money, a birthday: choose the day, and the money is sent by itself. Once, every week or every month.', action)}</section>`}
+
+      ${panel('coming-up', 'Coming up', upcoming.map(upcomingRow))}
+      ${panel('done', 'Earlier', earlier.map(doneRow))}
+
+      ${upcoming.map((transfer) => dialog(`delete-${transfer.id}`, `Delete the transfer to ${transfer.recipient}?`, html`
+        <p class="muted">${money(transfer.amount, transfer.currency)} will not be sent${transfer.repeating && ' anymore'}.${transfer.paymentId && ' What was sent before stays in your activity.'}</p>
+        <form data-do="remove">${own(transfer)}<button class="button button-danger button-wide" type="submit">Delete transfer</button></form>`))}
+      ${dialog('new-schedule', 'Schedule a transfer', html`
+        <form class="form" data-do="create" novalidate>
+          ${amountField('new-schedule', 'amount', 'Amount')}
+          ${personField('new-schedule', 'username', 'To', peoplePaidBy(user), accountsHint(otherUsers(user.id)))}
+          <div class="field">
+            <label for="new-schedule-wallet">From</label>
+            <select class="input" id="new-schedule-wallet" name="wallet">${walletOptions(walletsOf(user.id))}</select>
+          </div>
+          <div class="field-pair">
+            <div class="field">
+              <label for="new-schedule-frequency">How often</label>
+              <select class="input" id="new-schedule-frequency" name="frequency">${Object.entries(FREQUENCIES).map(([value, text]) => html`<option value="${value}">${text}</option>`)}</select>
+            </div>
+            ${dateField('new-schedule', 'firstDay', 'Date', tomorrow())}
+          </div>
+          ${textField('new-schedule', 'note', 'Note (optional)', '', 'What it is for', 140)}
+          <p class="hint">It is sent shortly after midnight. The money has to be in the wallet by then.</p>
+          <button class="button button-wide" type="submit">Schedule transfer</button>
+        </form>`)}`;
+  });
+
+  onSubmit({
+    // The checks of ScheduleRequest, then ScheduledTransferService.create.
+    create({ amount, username, wallet, firstDay, note, ...rest }) {
+      const errors = {};
+      if (amountProblem(amount)) {
+        errors.amount = amountProblem(amount);
+      }
+      if (username === '') {
+        errors.username = 'Enter the username of the person you are sending to';
+      }
+      if (!wallet) {
+        errors.wallet = 'Choose a wallet';
+      }
+      if (firstDay === '') {
+        errors.firstDay = 'Choose a day';
+      }
+      if (note.length > 140) {
+        errors.note = 'Use at most 140 characters';
+      }
+      if (Object.keys(errors).length > 0) {
+        return errors;
+      }
+      const { schedule, field, error } = createSchedule(currentUser(),
+        { amount: toAmount(amount), username, wallet, firstDay, note, ...rest });
+      return error ? { [field]: error }
+        : refresh(`${money(schedule.amount, schedule.currency)} goes to ${schedule.recipient} ${schedule.repeating ? `${schedule.label.toLowerCase()}, first on ` : 'on '}${date(schedule.firstDay)}.`);
+    },
+    pause: ({ schedule }) => refresh(`The transfers to ${setPaused(currentUser(), schedule, true).recipient} are paused.`),
+    resume({ schedule }) {
+      const { recipient, nextDate } = setPaused(currentUser(), schedule, false);
+      refresh(`The next transfer to ${recipient} is on ${date(nextDate)}.`);
+    },
+    remove: ({ schedule }) => refresh(`The transfer to ${removeSchedule(currentUser(), schedule).recipient} is no longer scheduled.`),
+  });
+</script>
+<script src="js/app.js?v=2.8.0" defer></script>
+</body>
+</html>

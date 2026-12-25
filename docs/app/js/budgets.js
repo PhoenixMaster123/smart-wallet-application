@@ -3,7 +3,7 @@
 
 import {
   nowIso, persist, rows, spentSince, uuid, CATEGORIES,
-} from './store.js?v=2.7.0';
+} from './store.js?v=2.8.0';
 
 /** From how many percent on it is time to be careful. */
 const CLOSE_FROM = 80;
