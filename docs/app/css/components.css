@@ -843,6 +843,11 @@ summary.chip .icon {
   grid-row: span 2;
 }
 
+/* Without anything in front of the names */
+.ranked-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .ranked .num {
   text-align: right;
 }

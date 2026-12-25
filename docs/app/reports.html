@@ -5,30 +5,72 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Reports - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.9.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.9.0">
-  <link rel="stylesheet" href="css/base.css?v=2.9.0">
-  <link rel="stylesheet" href="css/components.css?v=2.9.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.9.0">
+  <script src="js/theme.js?v=2.10.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.10.0">
+  <link rel="stylesheet" href="css/base.css?v=2.10.0">
+  <link rel="stylesheet" href="css/components.css?v=2.10.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.10.0">
 </head>
 <body>
 <script type="module">
-  import { allUsers } from './js/store.js?v=2.9.0';
-  import { page, html } from './js/ui.js?v=2.9.0';
+  import { money } from './js/format.js?v=2.10.0';
+  import { currencyName } from './js/rates.js?v=2.10.0';
+  import { platformReport } from './js/reports.js?v=2.10.0';
+  import { counted, html, page, ranked, weeks } from './js/ui.js?v=2.10.0';
+
+  const figure = (name, value, main) => html`<div class="figure${main && ' figure-main'}"><dt>${name}</dt><dd class="num">${value}</dd></div>`;
 
   page('Reports', 'reports', () => {
-    const users = allUsers();
+    const report = platformReport();
+    const { people } = report;
+
     return html`
-      <section class="panel">
-        <div class="panel-head"><h2>Users</h2><a href="users.html">Manage</a></div>
-        <dl class="figures">
-          <div class="figure figure-main"><dt>Registered</dt><dd class="num">${users.length}</dd></div>
-          <div class="figure"><dt>Active</dt><dd class="num">${users.filter((user) => user.active).length}</dd></div>
-          <div class="figure"><dt>Admins</dt><dd class="num">${users.filter((user) => user.role === 'ADMIN').length}</dd></div>
-        </dl>
-      </section>`;
+      <div class="columns">
+        <div class="stack">
+          <section class="panel">
+            <div class="panel-head"><h2>Money held</h2></div>
+            <dl class="figures">${figure('In euros', money(report.held), true)}${figure('Wallets', report.wallets)}${figure('Pockets', report.pockets)}</dl>
+            <ul class="ranked ranked-plain after">
+              ${report.currencies.map(({ currency, amount, share }) => html`
+                <li>
+                  <span class="ranked-name">${currencyName(currency)}</span>
+                  <span class="num">${money(amount, currency)}</span>
+                  <span class="bar" aria-hidden="true"><span style="width: ${share * 100}%"></span></span>
+                  <span class="ranked-share">${Math.round(share * 100)}%</span>
+                </li>`)}
+            </ul>
+          </section>
+
+          ${weeks(report.chart, 'Top-ups come in, card payments and plans go out. What people send each other stays here and is not counted.')}
+
+          <section class="panel">
+            <div class="panel-head"><h2>Payments</h2><p class="muted">Last 30 days</p></div>
+            <dl class="figures">${figure('Paid', money(report.paid), true)}${figure('Payments', report.payments)}${figure('Failed', `${report.failed} (${Math.round(report.failedShare * 100)}%)`)}</dl>
+            ${report.categories.length > 0 && html`<div class="after">${ranked(report.categories, false)}</div>`}
+          </section>
+        </div>
+
+        <div class="stack">
+          <section class="panel">
+            <div class="panel-head"><h2>People</h2><a href="users.html">Manage</a></div>
+            <dl class="figures">${figure('Registered', people.registered)}${figure('Active', people.active)}${figure('New in 30 days', people.recent)}${figure('Admins', people.admins)}</dl>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Plans</h2></div>
+            ${counted(report.plans)}
+            <dl class="facts after"><div><dt>Paid for plans in 30 days</dt><dd class="num">${money(report.paidForPlans)}</dd></div></dl>
+          </section>
+
+          ${report.reasons.length > 0 && html`
+            <section class="panel">
+              <div class="panel-head"><h2>Failed payments</h2><p class="muted">Last 30 days</p></div>
+              ${counted(report.reasons)}
+            </section>`}
+        </div>
+      </div>`;
   }, { adminOnly: true });
 </script>
-<script src="js/app.js?v=2.9.0" defer></script>
+<script src="js/app.js?v=2.10.0" defer></script>
 </body>
 </html>
