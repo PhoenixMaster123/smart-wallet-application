@@ -4,18 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Users - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.10.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.10.0">
-  <link rel="stylesheet" href="css/base.css?v=2.10.0">
-  <link rel="stylesheet" href="css/components.css?v=2.10.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.10.0">
+  <script src="js/theme.js?v=2.11.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.11.0">
+  <link rel="stylesheet" href="css/base.css?v=2.11.0">
+  <link rel="stylesheet" href="css/components.css?v=2.11.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.11.0">
 </head>
 <body>
 <script type="module">
-  import { allUsers, switchUserStatus, switchUserRole, refresh } from './js/store.js?v=2.10.0';
-  import { page, html, avatar, onSubmit } from './js/ui.js?v=2.10.0';
-  import { date, label } from './js/format.js?v=2.10.0';
+  import { allUsers, switchUserStatus, switchUserRole, refresh } from './js/store.js?v=2.11.0';
+  import { page, html, avatar, onSubmit } from './js/ui.js?v=2.11.0';
+  import { date, label } from './js/format.js?v=2.11.0';
+
+  function actions(user) {
+    const role = user.role === 'ADMIN' ? 'Remove admin' : 'Make admin';
+    const status = user.active ? 'Deactivate' : 'Activate';
+    return html`
+      <span class="row-actions">
+        <form data-do="role"><input type="hidden" name="user" value="${user.id}"><button class="button button-soft button-small" type="submit" aria-label="${role}: ${user.username}">${role}</button></form>
+        <form data-do="status"><input type="hidden" name="user" value="${user.id}"><button class="button button-small ${user.active ? 'button-danger' : 'button-soft'}" type="submit" aria-label="${status} ${user.username}">${status}</button></form>
+      </span>`;
+  }
 
   page('Users', 'users', (me) => html`
     <section class="panel">
@@ -34,10 +45,7 @@
             ${user.id === me.id
               // Switching off your own account or role would lock you out of this page.
               ? html`<span class="row-actions muted small">You</span>`
-              : html`<span class="row-actions">
-                  <form data-do="role"><input type="hidden" name="user" value="${user.id}"><button class="button button-soft button-small" type="submit">${user.role === 'ADMIN' ? 'Remove admin' : 'Make admin'}</button></form>
-                  <form data-do="status"><input type="hidden" name="user" value="${user.id}"><button class="button button-small ${user.active ? 'button-danger' : 'button-soft'}" type="submit">${user.active ? 'Deactivate' : 'Activate'}</button></form>
-                </span>`}
+              : actions(user)}
           </li>`)}
       </ul>
     </section>`, { adminOnly: true });
@@ -53,6 +61,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.10.0" defer></script>
+<script src="js/app.js?v=2.11.0" defer></script>
 </body>
 </html>

@@ -35,7 +35,7 @@
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€12.50</strong></span>
                 <div class="row-actions">
                     <button class="button button-small" type="button" th:data-open="|pay-${request.id}|" th:aria-label="|Pay ${request.person}|">Pay</button>
-                    <form th:action="@{/requests/{id}/declined(id=${request.id})}" th:method="patch"><button class="button button-soft button-small" type="submit" th:aria-label="|Decline the request from ${request.person}|">Decline</button></form>
+                    <button class="button button-soft button-small" type="button" th:data-open="|decline-${request.id}|" th:aria-label="|Decline the request from ${request.person}|">Decline</button>
                 </div>
             </div>
         </div>
@@ -49,7 +49,7 @@
                 <span class="row-text"><strong th:text="${request.person}">ivan123</strong><span th:text="|Asked on ${@format.date(request.createdOn)}${request.note == null ? '' : ' “' + request.note + '”'}|">Asked on 24 Dec 2026 “Concert”</span></span>
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€8.00</strong></span>
                 <div class="row-actions">
-                    <form th:action="@{/requests/{id}/cancelled(id=${request.id})}" th:method="patch"><button class="button button-soft button-small" type="submit" th:aria-label="|Cancel the request to ${request.person}|">Cancel</button></form>
+                    <button class="button button-soft button-small" type="button" th:data-open="|cancel-${request.id}|" th:aria-label="|Cancel the request to ${request.person}|">Cancel</button>
                 </div>
             </div>
         </div>
@@ -84,6 +84,22 @@
                 <p class="error" th:id="|${pay}-wallet-error|" th:if="${rejected.has(pay, 'wallet')}" th:text="${rejected.error(pay, 'wallet')}">There is not that much in Vault Zero</p>
             </div>
             <button class="button button-wide" type="submit" th:text="|Pay ${amount}|">Pay €12.50</button>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" th:each="request : ${toPay}" th:with="decline=|decline-${request.id}|" th:id="${decline}" th:aria-labelledby="|${decline}-title|">
+        <div th:replace="~{fragments/forms :: dialog-head(${decline}, |Decline the request from ${request.person}?|)}"></div>
+        <p class="muted" th:text="|${request.person} is told that you do not pay ${@format.money(request.amount, request.currency)}${request.note == null ? '' : ' “' + request.note + '”'}.|">maria_k is told that you do not pay €12.50 “Pizza night”.</p>
+        <form th:action="@{/requests/{id}/declined(id=${request.id})}" th:method="patch">
+            <button class="button button-danger button-wide" type="submit">Decline request</button>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" th:each="request : ${asked}" th:with="cancel=|cancel-${request.id}|" th:id="${cancel}" th:aria-labelledby="|${cancel}-title|">
+        <div th:replace="~{fragments/forms :: dialog-head(${cancel}, |Cancel your request to ${request.person}?|)}"></div>
+        <p class="muted" th:text="|${request.person} can no longer pay ${@format.money(request.amount, request.currency)}${request.note == null ? '' : ' “' + request.note + '”'}. You can ask again at any time.|">ivan123 can no longer pay €8.00 “Concert”. You can ask again at any time.</p>
+        <form th:action="@{/requests/{id}/cancelled(id=${request.id})}" th:method="patch">
+            <button class="button button-danger button-wide" type="submit">Cancel request</button>
         </form>
     </dialog>
 

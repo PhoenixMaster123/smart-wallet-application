@@ -231,6 +231,30 @@ public class RequestPagesTests extends SignedInPages {
     }
 
     @Test
+    @DisplayName("Neither of them can be taken back, so there is no button that does it at once")
+    void whenARequestIsOpen_thenDecliningAndCancellingAskFirst() throws Exception {
+        RequestEntry request = annaAsksBoris("12.50");
+        String decline = "/requests/" + request.id() + "/declined";
+        String cancel = "/requests/" + request.id() + "/cancelled";
+
+        String forBoris = page("/requests", boris);
+        assertThat(forBoris).containsOnlyOnce(decline).contains("data-open=\"decline-" + request.id() + "\"");
+        assertThat(dialog("decline-" + request.id(), forBoris))
+                .contains("Decline the request from anna2026?", "€12.50", "“Pizza night”", decline);
+
+        String forAnna = page("/requests", anna);
+        assertThat(forAnna).containsOnlyOnce(cancel).contains("data-open=\"cancel-" + request.id() + "\"");
+        assertThat(dialog("cancel-" + request.id(), forAnna))
+                .contains("Cancel your request to boris99?", "€12.50", cancel);
+    }
+
+    private static String dialog(String id, String html) {
+        int start = html.indexOf("id=\"" + id + "\"");
+        assertThat(start).as("the dialog " + id).isPositive();
+        return html.substring(start, html.indexOf("</dialog>", start));
+    }
+
+    @Test
     @DisplayName("Only the person asked can pay or decline, and only the one who asked can cancel")
     void whenSomebodyElseAnswers_thenTheRequestDoesNotExistForThem() throws Exception {
         RequestEntry request = annaAsksBoris("5");

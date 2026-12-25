@@ -4,22 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Split a bill - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.10.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.10.0">
-  <link rel="stylesheet" href="css/base.css?v=2.10.0">
-  <link rel="stylesheet" href="css/components.css?v=2.10.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.10.0">
+  <script src="js/theme.js?v=2.11.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.11.0">
+  <link rel="stylesheet" href="css/base.css?v=2.11.0">
+  <link rel="stylesheet" href="css/components.css?v=2.11.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.11.0">
 </head>
 <body>
 <script type="module">
-  import { currentUser, leaveNotice, otherUsers, transactionById, walletsOf } from './js/store.js?v=2.10.0';
+  import { currentUser, leaveNotice, otherUsers, transactionById, walletsOf } from './js/store.js?v=2.11.0';
   import {
     page, html, movementOf, people, amountProblem, toAmount, walletOptions, paymentTabs, accountsHint, onSubmit, open,
-  } from './js/ui.js?v=2.10.0';
-  import { money } from './js/format.js?v=2.10.0';
-  import { peopleAround } from './js/activity.js?v=2.10.0';
-  import { countToPay, divide, namesIn, split } from './js/requests.js?v=2.10.0';
+  } from './js/ui.js?v=2.11.0';
+  import { money } from './js/format.js?v=2.11.0';
+  import { peopleAround } from './js/activity.js?v=2.11.0';
+  import { countToPay, divide, namesIn, split } from './js/requests.js?v=2.11.0';
 
   /** A payment to divide, if there is one in the address. */
   function start(user) {
@@ -116,6 +117,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.10.0" defer></script>
+<script src="js/app.js?v=2.11.0" defer></script>
 </body>
 </html>

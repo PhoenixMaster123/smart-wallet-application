@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Log in')}"></head>
+<head th:replace="~{fragments/head :: head('Log in', 'hero')}"></head>
 <body class="sign">
 <div class="sign-side">
-    <a class="brand" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+    <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
     <svg th:replace="~{fragments/parts :: mark}"></svg>
 </div>
 <main class="sign-main">
