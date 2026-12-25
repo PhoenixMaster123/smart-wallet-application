@@ -8,12 +8,14 @@
 // application would.
 
 import {
-  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS,
+  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=2.4.0';
-import { convert, inEuro, priceIn, rateOf } from './rates.js?v=2.4.0';
+} from './seed.js?v=2.5.0';
+import { convert, inEuro, priceIn, rateOf } from './rates.js?v=2.5.0';
 
-const KEY = 'smart-wallet-demo-v6';
+export { localIso };
+
+const KEY = 'smart-wallet-demo-v7';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -35,6 +37,7 @@ function freshState() {
     subscriptions: structuredClone(SEED_SUBSCRIPTIONS),
     transactions: structuredClone(SEED_TRANSACTIONS),
     cards: structuredClone(SEED_CARDS),
+    pockets: structuredClone(SEED_POCKETS),
   };
 }
 
@@ -384,6 +387,7 @@ export const CATEGORIES = {
   TOP_UP: { label: 'Top-ups', icon: 'plus', wording: 'Money added' },
   EXCHANGE: { label: 'Exchanges', icon: 'repeat', wording: 'Exchange', internal: true },
   OWN_WALLETS: { label: 'Own wallets', icon: 'arrow-left-right', wording: 'Between your wallets', internal: true },
+  POCKET: { label: 'Pockets', icon: 'piggy-bank', wording: 'Pocket', internal: true },
   GROCERIES: { label: 'Groceries', icon: 'shopping-cart', wording: 'Groceries', shop: true },
   RESTAURANTS: { label: 'Restaurants', icon: 'utensils', wording: 'Restaurants', shop: true },
   TRANSPORT: { label: 'Transport', icon: 'train-front', wording: 'Transport', shop: true },

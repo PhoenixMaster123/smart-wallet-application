@@ -5,24 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Wallets - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.4.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.4.0">
-  <link rel="stylesheet" href="css/base.css?v=2.4.0">
-  <link rel="stylesheet" href="css/components.css?v=2.4.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.4.0">
+  <script src="js/theme.js?v=2.5.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.5.0">
+  <link rel="stylesheet" href="css/base.css?v=2.5.0">
+  <link rel="stylesheet" href="css/components.css?v=2.5.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.5.0">
 </head>
 <body>
 <script type="module">
   import {
     walletsOf, latestOfWallet, planOf, walletLimitLabel, canOpenWallet, currentUser, refresh,
     topUp, openWallet, renameWallet, setWalletFrozen, makeMainWallet,
-  } from './js/store.js?v=2.4.0';
+  } from './js/store.js?v=2.5.0';
   import {
-    page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, movement, movementOf, onSubmit,
-  } from './js/ui.js?v=2.4.0';
-  import { major, minor, money, date, tone } from './js/format.js?v=2.4.0';
-  import { CURRENCIES, currencyName } from './js/rates.js?v=2.4.0';
-  import { usableWallets } from './js/exchange.js?v=2.4.0';
+    page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, movement, movementOf,
+    walletTabs, onSubmit,
+  } from './js/ui.js?v=2.5.0';
+  import { major, minor, money, date, tone } from './js/format.js?v=2.5.0';
+  import { CURRENCIES, currencyName } from './js/rates.js?v=2.5.0';
+  import { usableWallets } from './js/exchange.js?v=2.5.0';
+  import { besideWallet } from './js/pockets.js?v=2.5.0';
 
   const LATEST_PER_WALLET = 3;
   const NAMES = 'Rent, holiday, savings';
@@ -35,6 +37,7 @@
     const frozen = wallet.status !== 'ACTIVE';
     const add = `add-${wallet.id}`;
     const rename = `rename-${wallet.id}`;
+    const aside = besideWallet(wallet);
     const rows = latestOfWallet(wallet, LATEST_PER_WALLET).map((transaction) => movementOf(transaction));
 
     return html`
@@ -54,7 +57,10 @@
           </details>
         </div>
 
-        <p class="wallet-balance num"><span>${major(wallet.balance, wallet.currency)}</span><span class="minor">${minor(wallet.balance, wallet.currency)}</span></p>
+        <div>
+          <p class="wallet-balance num"><span>${major(wallet.balance, wallet.currency)}</span><span class="minor">${minor(wallet.balance, wallet.currency)}</span></p>
+          ${aside > 0 && html`<p><a href="pockets.html">${money(aside, wallet.currency)} more in pockets</a></p>`}
+        </div>
 
         ${frozen ? html`<form class="button-row" data-do="unfreeze">${own(wallet)}<button class="button button-small" type="submit">Unfreeze</button></form>` : html`
           <div class="button-row">
@@ -96,6 +102,7 @@
     const canOpen = canOpenWallet(user.id);
 
     return html`
+      ${walletTabs('wallets')}
       <div class="wallets">
         ${wallets.map(card)}
         <section class="wallet-more">
@@ -154,6 +161,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.4.0" defer></script>
+<script src="js/app.js?v=2.5.0" defer></script>
 </body>
 </html>
