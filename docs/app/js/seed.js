@@ -9,7 +9,7 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { convert, quote, rateOf } from './rates.js?v=2.3.0';
+import { convert, quote, rateOf } from './rates.js?v=2.4.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -165,13 +165,53 @@ const BASE_WALLETS = [
   },
 ];
 
+export const SEED_CARDS = [
+  {
+    id: 'c0a7d1e2-4b83-4f96-a1d5-7e2c9b60f3a1',
+    ownerId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    walletId: 'dccacda6-12d3-422c-8ad0-23992ef55a1b',
+    name: 'Everyday',
+    lastFour: '4821',
+    colour: 'Iris',
+    status: 'ACTIVE',
+    singleUse: false,
+    monthlyLimit: 150.00,
+    createdOn: localIso(at(46, 17, 5)),
+  },
+  {
+    id: 'c1b8e2f3-5c94-4a07-b2e6-8f3dac71e4b2',
+    ownerId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    walletId: '6d0f2b95-7c1e-4a38-91d4-0e5b8a3c7f26',
+    name: 'New York',
+    lastFour: '7306',
+    colour: 'Pine',
+    status: 'ACTIVE',
+    singleUse: false,
+    monthlyLimit: null,
+    createdOn: localIso(at(13, 12, 20)),
+  },
+  {
+    id: 'c2c9f304-6da5-4b18-83f7-904ebd82f5c3',
+    ownerId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    walletId: 'dccacda6-12d3-422c-8ad0-23992ef55a1b',
+    name: 'Online shop',
+    lastFour: '0937',
+    colour: 'Berry',
+    status: 'USED',
+    singleUse: true,
+    monthlyLimit: null,
+    createdOn: localIso(at(25, 20, 10)),
+  },
+];
+
 /**
  * What happened, in the order it happened, newest last.
  *
  * A transfer is one entry and becomes two transactions, the way
  * WalletService.transfer books it: a withdrawal from the sender paired with a
  * deposit to the recipient, both carrying the same description. An exchange is
- * one as well, between the two wallets of the same person.
+ * one as well, between the two wallets of the same person. A payment is what a
+ * card has bought: a withdrawal alone, because the shops are made up.
  */
 const SEED_LEDGER = [
   { daysAgo: 56, hour: 9, minute: 12, kind: 'TOP_UP', to: 'example', amount: 250.00 },
@@ -182,27 +222,34 @@ const SEED_LEDGER = [
   { daysAgo: 50, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 49, hour: 19, minute: 55, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 18.00, note: 'Lunch, thank you!' },
   { daysAgo: 47, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
+  { daysAgo: 46, hour: 18, minute: 12, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 23.40 },
   { daysAgo: 45, hour: 16, minute: 38, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 26.40 },
   { daysAgo: 41, hour: 11, minute: 20, kind: 'TOP_UP', to: 'example', amount: 120.00 },
   { daysAgo: 40, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 38, hour: 21, minute: 47, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 64.00, note: 'Your part of the train' },
   { daysAgo: 34, hour: 12, minute: 9, kind: 'TRANSFER', from: 'ivan123', to: 'example', amount: 45.00 },
+  { daysAgo: 36, hour: 20, minute: 0, kind: 'PAYMENT', card: '4821', shop: 'Cinema Lumen', category: 'ENTERTAINMENT', amount: 18.00 },
   { daysAgo: 33, hour: 15, minute: 26, kind: 'TRANSFER', from: 'admin', to: 'ivan123', amount: 90.00 },
   { daysAgo: 30, hour: 9, minute: 51, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 12.75 },
-  { daysAgo: 26, hour: 17, minute: 33, kind: 'TOP_UP', to: 'example', amount: 80.00 },
+  { daysAgo: 26, hour: 17, minute: 33, kind: 'TOP_UP', to: 'example', amount: 210.00 },
+  { daysAgo: 25, hour: 20, minute: 15, kind: 'PAYMENT', card: '0937', shop: 'Paper & Pen', category: 'SHOPPING', amount: 39.90 },
   { daysAgo: 22, hour: 20, minute: 14, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 33.20 },
+  { daysAgo: 21, hour: 17, minute: 22, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 31.85 },
   { daysAgo: 20, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
   { daysAgo: 17, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 15, hour: 19, minute: 6, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum' },
   { daysAgo: 13, hour: 12, minute: 15, kind: 'EXCHANGE', from: 'example', to: 'USD', amount: 80.00, feePerMille: 5 },
+  { daysAgo: 12, hour: 8, minute: 5, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00 },
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 60.00 },
   { daysAgo: 10, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 8, hour: 13, minute: 27, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30 },
+  { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
   { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
   { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00, note: 'Taxi' },
   { daysAgo: 2, hour: 16, minute: 21, kind: 'TRANSFER', from: 'admin', to: 'Vik1234', amount: 35.00 },
+  { daysAgo: 2, hour: 12, minute: 45, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 14.20 },
   { daysAgo: 1, hour: 20, minute: 58, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 9.90, note: 'Pizza night' },
 ];
 
@@ -258,6 +305,17 @@ function buildRegistry() {
       const price = SUBSCRIPTION_PRICES[event.type][event.period];
       record(walletFor(event.from), moment, 'WITHDRAWAL', price,
         { description: `Upgrade request for ${event.period} ${event.type}`, category: 'SUBSCRIPTION' });
+      continue;
+    }
+
+    if (event.kind === 'PAYMENT') {
+      const { id, name, lastFour, walletId } = SEED_CARDS.find((card) => card.lastFour === event.card);
+      record(wallets.find((wallet) => wallet.id === walletId), moment, 'WITHDRAWAL', event.amount, {
+        description: `Card payment at ${event.shop}`,
+        category: event.category,
+        counterparty: event.shop,
+        card: { id, name, lastFour },
+      });
       continue;
     }
 
