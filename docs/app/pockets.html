@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pockets - Smart Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.5.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.5.0">
+  <link rel="stylesheet" href="css/base.css?v=2.5.0">
+  <link rel="stylesheet" href="css/components.css?v=2.5.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.5.0">
+</head>
+<body>
+<script type="module">
+  import { currentUser, refresh, walletsOf } from './js/store.js?v=2.5.0';
+  import {
+    page, html, icon, dialog, amountField, smallAmountField, dateField, textField, amountProblem, nameProblem, toAmount,
+    walletOptions, walletTabs, empty, problemWith, onSubmit,
+  } from './js/ui.js?v=2.5.0';
+  import { money, major, minor, date } from './js/format.js?v=2.5.0';
+  import {
+    pocketsOf, inPockets, walletOf, progressOf, createPocket, editPocket, moveIn, takeOut, closePocket,
+  } from './js/pockets.js?v=2.5.0';
+
+  const NAMES = 'Holiday, gifts, rainy days';
+
+  const own = (pocket) => html`<input type="hidden" name="pocket" value="${pocket.id}">`;
+
+  function panel(pocket, several) {
+    const wallet = walletOf(pocket);
+    const frozen = wallet.status !== 'ACTIVE';
+    const { balance, targetAmount, targetDate } = pocket;
+    const { missing, reached, percent, perMonth, late } = progressOf(pocket);
+    const show = (amount) => money(amount, wallet.currency);
+
+    return html`
+      <section class="panel wallet" aria-labelledby="name-${pocket.id}">
+        <div class="pocket">
+          ${targetAmount === null
+            ? html`<span class="level level-open" aria-hidden="true">${icon('piggy-bank')}</span>`
+            : html`<span class="level${reached && ' level-full'}" aria-hidden="true">${percent > 0 && html`<span style="height: ${percent}%"></span>`}</span>`}
+          <div class="pocket-text">
+            <h2 id="name-${pocket.id}">${pocket.name}</h2>
+            ${several && html`<p class="muted small">From ${wallet.nickname}</p>`}
+            <p class="wallet-balance num"><span>${major(balance, wallet.currency)}</span><span class="minor">${minor(balance, wallet.currency)}</span></p>
+            ${targetAmount !== null && html`<p class="muted">${percent}% of ${show(targetAmount)}</p>`}
+            ${targetAmount === null && targetDate && html`<p class="muted">Until ${date(targetDate)}</p>`}
+          </div>
+          <details class="menu">
+            <summary class="icon-button" aria-label="More for ${pocket.name}">${icon('ellipsis')}</summary>
+            <div class="menu-panel">
+              <button type="button" data-open="edit-${pocket.id}">${icon('pencil')}Edit</button>
+              <button type="button" data-open="close-${pocket.id}">${icon('trash-2')}Close</button>
+            </div>
+          </details>
+        </div>
+
+        ${reached && html`<p class="hint">You have reached your target.</p>`}
+        ${missing > 0 && html`<p class="hint">${show(missing)} to go${targetDate && `${late ? '. You wanted it by ' : ' by '}${date(targetDate)}`}${perMonth !== null && `, or ${show(perMonth)} a month`}.</p>`}
+
+        ${frozen ? html`<p class="hint">${wallet.nickname} is frozen, so the money stays where it is.</p>` : html`
+          <div class="button-row">
+            <button class="button button-small" type="button" data-open="in-${pocket.id}">Add money</button>
+            ${balance > 0 && html`<button class="button button-soft button-small" type="button" data-open="out-${pocket.id}">Take out</button>`}
+          </div>`}
+
+        ${dialog(`in-${pocket.id}`, `Add money to ${pocket.name}`, html`
+          <form class="form" data-do="in" novalidate>
+            ${own(pocket)}
+            ${amountField(`in-${pocket.id}`, 'amount', 'Amount')}
+            <p class="hint">There is ${show(wallet.balance)} in ${wallet.nickname}.</p>
+            <button class="button button-wide" type="submit">Add money</button>
+          </form>`)}
+
+        ${dialog(`out-${pocket.id}`, `Take money out of ${pocket.name}`, html`
+          <form class="form" data-do="out" novalidate>
+            ${own(pocket)}
+            ${amountField(`out-${pocket.id}`, 'amount', 'Amount')}
+            ${balance > 0 && html`<div class="chips"><button class="chip num" type="button" data-fill="out-${pocket.id}-amount" value="${balance.toFixed(2)}">All of it, ${show(balance)}</button></div>`}
+            <p class="hint">It goes back to ${wallet.nickname}.</p>
+            <button class="button button-wide" type="submit">Take out</button>
+          </form>`)}
+
+        ${dialog(`edit-${pocket.id}`, `Edit ${pocket.name}`, html`
+          <form class="form" data-do="edit" novalidate>
+            ${own(pocket)}
+            ${textField(`edit-${pocket.id}`, 'name', 'Name', pocket.name, NAMES, 30)}
+            ${smallAmountField(`edit-${pocket.id}`, 'targetAmount', 'Target (optional)', targetAmount?.toFixed(2))}
+            ${dateField(`edit-${pocket.id}`, 'targetDate', 'By when (optional)', targetDate)}
+            <button class="button button-wide" type="submit">Save changes</button>
+          </form>`)}
+
+        ${dialog(`close-${pocket.id}`, `Close ${pocket.name}?`, html`
+          <p class="muted">${balance === 0 ? 'There is nothing in it.' : `${show(balance)} goes back to ${wallet.nickname}.`}</p>
+          <form data-do="close">${own(pocket)}<button class="button button-danger button-wide" type="submit">Close pocket</button></form>`)}
+      </section>`;
+  }
+
+  page('Pockets', 'wallets', (user) => {
+    const pockets = pocketsOf(user);
+    const wallets = walletsOf(user.id);
+
+    return html`
+      ${walletTabs('pockets')}
+      ${pockets.length === 0 && html`<section class="panel">${empty('piggy-bank', 'Nothing put aside yet',
+        'A pocket keeps money apart from what you spend: for a holiday, a gift or a rainy day. You can take it back at any time.',
+        html`<button class="button" type="button" data-open="new-pocket">Create a pocket</button>`)}</section>`}
+      ${pockets.length > 0 && html`
+        <div class="cards">
+          ${pockets.map((pocket) => panel(pocket, wallets.length > 1))}
+          <section class="wallet-more">
+            ${icon('piggy-bank')}
+            <p>${money(inPockets(user))} put aside in ${pockets.length === 1 ? '1 pocket' : `${pockets.length} pockets`}. You can take it back at any time.</p>
+            <button class="button button-soft" type="button" data-open="new-pocket">Create another pocket</button>
+          </section>
+        </div>`}
+      ${dialog('new-pocket', 'Create a pocket', html`
+        <form class="form" data-do="create" novalidate>
+          ${textField('new-pocket', 'name', 'Name', '', NAMES, 30)}
+          <div class="field">
+            <label for="new-pocket-wallet">Money comes from</label>
+            <select class="input" id="new-pocket-wallet" name="wallet">${walletOptions(wallets)}</select>
+          </div>
+          ${smallAmountField('new-pocket', 'targetAmount', 'Target (optional)')}
+          ${dateField('new-pocket', 'targetDate', 'By when (optional)')}
+          <button class="button button-wide" type="submit">Create pocket</button>
+        </form>`)}`;
+  });
+
+  /** What was typed about a pocket, or what is wrong with it. */
+  function read({ name, targetAmount, targetDate, ...rest }) {
+    const errors = {
+      name: nameProblem(name, 'Give the pocket a name'),
+      targetAmount: targetAmount === '' ? null : amountProblem(targetAmount),
+    };
+    const problems = Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
+    return Object.keys(problems).length > 0
+      ? { problems }
+      : { pocket: { ...rest, name, targetAmount: targetAmount === '' ? null : toAmount(targetAmount), targetDate: targetDate || null } };
+  }
+
+  function move(action, { pocket, amount }, text) {
+    const problem = amountProblem(amount);
+    if (problem) {
+      return { amount: problem };
+    }
+    const result = action(currentUser(), pocket, toAmount(amount));
+    return result.error ? { amount: result.error } : refresh(text(money(toAmount(amount), result.wallet.currency), result));
+  }
+
+  onSubmit({
+    create(values) {
+      const { problems, pocket } = read(values);
+      if (problems) {
+        return problems;
+      }
+      const result = createPocket(currentUser(), pocket);
+      return result.error ? { [result.field]: result.error } : refresh(`${result.pocket.name} is ready. Move some money into it.`);
+    },
+    edit(values) {
+      const { problems, pocket } = read(values);
+      if (problems) {
+        return problems;
+      }
+      const result = editPocket(currentUser(), values.pocket, pocket);
+      return result.error ? { [result.field]: result.error } : refresh(`${result.pocket.name} is saved.`);
+    },
+    in: (values) => move(moveIn, values, (amount, { pocket }) => `${amount} moved to ${pocket.name}.`),
+    out: (values) => move(takeOut, values, (amount, { wallet }) => `${amount} moved back to ${wallet.nickname}.`),
+    close({ pocket }) {
+      const { error, pocket: closed, wallet, returned } = closePocket(currentUser(), pocket);
+      if (error) {
+        return problemWith(error);
+      }
+      return refresh(`${closed.name} is closed.${returned > 0 ? ` ${money(returned, wallet.currency)} went back to ${wallet.nickname}.` : ''}`);
+    },
+  });
+</script>
+<script src="js/app.js?v=2.5.0" defer></script>
+</body>
+</html>

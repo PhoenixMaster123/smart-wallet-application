@@ -2,11 +2,11 @@
 // and parts.html in JavaScript, with the same markup and the same class names.
 
 import {
-  requireUser, planOf, refresh, takeNotice, PLANS, CATEGORIES,
-} from './store.js?v=2.4.0';
-import { initials, money, tone } from './format.js?v=2.4.0';
+  requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
+} from './store.js?v=2.5.0';
+import { initials, money, tone } from './format.js?v=2.5.0';
 
-const ICONS = 'images/icons.svg?v=2.4.0';
+const ICONS = 'images/icons.svg?v=2.5.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -104,6 +104,7 @@ export function movementOf(transaction) {
       return { ...row, title: category.wording, action: 'Top-up' };
     case CATEGORIES.EXCHANGE:
     case CATEGORIES.OWN_WALLETS:
+    case CATEGORIES.POCKET:
       return {
         ...row,
         title: `${incoming ? 'From' : 'To'} ${transaction.counterparty}`,
@@ -182,6 +183,15 @@ export function walletOptions(wallets, wanted, remark = () => null) {
   return wallets.map((wallet) => html`
     <option value="${wallet.id}" ${wallet.status !== 'ACTIVE' && 'disabled'} ${wallet === chosen && 'selected'}>${
       wallet.nickname}, ${money(wallet.balance, wallet.currency)}${wallet.status !== 'ACTIVE' && ' (frozen)'}${remark(wallet)}</option>`);
+}
+
+/** Wallets and pockets are two views of a person's money. */
+export function walletTabs(current) {
+  return html`
+    <nav class="segments" aria-label="Wallets and pockets">
+      <a href="wallets.html" ${current === 'wallets' && html`aria-current="page"`}>Wallets</a>
+      <a href="pockets.html" ${current === 'pockets' && html`aria-current="page"`}>Pockets</a>
+    </nav>`;
 }
 
 /* ------------------------------------------------------------------- frame */
@@ -294,6 +304,26 @@ export function amountField(id, name, label) {
     </div>`;
 }
 
+/** An amount that is only one of several things in a dialog. */
+export function smallAmountField(id, name, label, initial) {
+  return html`
+    <div class="field">
+      <label for="${id}-${name}">${label}</label>
+      <input class="input num" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="${id}-${name}" name="${name}" value="${initial}">
+    </div>`;
+}
+
+/** A day from tomorrow on. */
+export function dateField(id, name, label, initial) {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return html`
+    <div class="field">
+      <label for="${id}-${name}">${label}</label>
+      <input class="input" type="date" min="${localIso(tomorrow).slice(0, 10)}" id="${id}-${name}" name="${name}" value="${initial}">
+    </div>`;
+}
+
 export function textField(id, name, label, initial, placeholder, limit) {
   return html`
     <div class="field">
@@ -326,6 +356,14 @@ export function nameProblem(text, missing, limit = 30) {
     return missing;
   }
   return text.length > limit ? `Use at most ${limit} characters` : null;
+}
+
+/** What went wrong with a button that has no field to say it at, at the top of the page. */
+export function problemWith(text) {
+  document.querySelectorAll('.notice').forEach((notice) => notice.remove());
+  document.querySelector('dialog[open]')?.close();
+  document.getElementById('main').insertAdjacentHTML('afterbegin',
+    html`<p class="notice notice-loss" role="alert">${icon('circle-alert')}<span>${text}</span></p>`);
 }
 
 /** Puts a message under a field, as the templates do with #fields.errors. */

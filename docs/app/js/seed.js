@@ -9,7 +9,7 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { convert, quote, rateOf } from './rates.js?v=2.4.0';
+import { convert, quote, rateOf } from './rates.js?v=2.5.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -204,6 +204,30 @@ export const SEED_CARDS = [
   },
 ];
 
+// What is in them is what the ledger adds up to, as with the wallets.
+const BASE_POCKETS = [
+  {
+    id: 'd0e1a2b3-7c84-4d95-b6a7-08192a3b4c5d',
+    ownerId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    walletId: 'dccacda6-12d3-422c-8ad0-23992ef55a1b',
+    name: 'Holiday',
+    balance: 0.00,
+    targetAmount: 600.00,
+    targetDate: daysAhead(165).slice(0, 10),
+    createdOn: localIso(at(40, 12, 0)),
+  },
+  {
+    id: 'd1f2b3c4-8d95-4ea6-87b8-192a3b4c5d6e',
+    ownerId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    walletId: 'dccacda6-12d3-422c-8ad0-23992ef55a1b',
+    name: 'Rainy day',
+    balance: 0.00,
+    targetAmount: null,
+    targetDate: null,
+    createdOn: localIso(at(24, 9, 30)),
+  },
+];
+
 /**
  * What happened, in the order it happened, newest last.
  *
@@ -211,7 +235,8 @@ export const SEED_CARDS = [
  * WalletService.transfer books it: a withdrawal from the sender paired with a
  * deposit to the recipient, both carrying the same description. An exchange is
  * one as well, between the two wallets of the same person. A payment is what a
- * card has bought: a withdrawal alone, because the shops are made up.
+ * card has bought: a withdrawal alone, because the shops are made up. A pocket
+ * takes its money from the wallet it belongs to.
  */
 const SEED_LEDGER = [
   { daysAgo: 56, hour: 9, minute: 12, kind: 'TOP_UP', to: 'example', amount: 250.00 },
@@ -224,15 +249,17 @@ const SEED_LEDGER = [
   { daysAgo: 47, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 46, hour: 18, minute: 12, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 23.40 },
   { daysAgo: 45, hour: 16, minute: 38, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 26.40 },
-  { daysAgo: 41, hour: 11, minute: 20, kind: 'TOP_UP', to: 'example', amount: 120.00 },
+  { daysAgo: 41, hour: 11, minute: 20, kind: 'TOP_UP', to: 'example', amount: 220.00 },
   { daysAgo: 40, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
+  { daysAgo: 40, hour: 12, minute: 5, kind: 'POCKET', pocket: 'Holiday', amount: 90.00 },
   { daysAgo: 38, hour: 21, minute: 47, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 64.00, note: 'Your part of the train' },
-  { daysAgo: 34, hour: 12, minute: 9, kind: 'TRANSFER', from: 'ivan123', to: 'example', amount: 45.00 },
   { daysAgo: 36, hour: 20, minute: 0, kind: 'PAYMENT', card: '4821', shop: 'Cinema Lumen', category: 'ENTERTAINMENT', amount: 18.00 },
+  { daysAgo: 34, hour: 12, minute: 9, kind: 'TRANSFER', from: 'ivan123', to: 'example', amount: 45.00 },
   { daysAgo: 33, hour: 15, minute: 26, kind: 'TRANSFER', from: 'admin', to: 'ivan123', amount: 90.00 },
   { daysAgo: 30, hour: 9, minute: 51, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 12.75 },
   { daysAgo: 26, hour: 17, minute: 33, kind: 'TOP_UP', to: 'example', amount: 210.00 },
   { daysAgo: 25, hour: 20, minute: 15, kind: 'PAYMENT', card: '0937', shop: 'Paper & Pen', category: 'SHOPPING', amount: 39.90 },
+  { daysAgo: 24, hour: 9, minute: 35, kind: 'POCKET', pocket: 'Rainy day', amount: 25.00 },
   { daysAgo: 22, hour: 20, minute: 14, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 33.20 },
   { daysAgo: 21, hour: 17, minute: 22, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 31.85 },
   { daysAgo: 20, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
@@ -241,15 +268,16 @@ const SEED_LEDGER = [
   { daysAgo: 15, hour: 19, minute: 6, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum' },
   { daysAgo: 13, hour: 12, minute: 15, kind: 'EXCHANGE', from: 'example', to: 'USD', amount: 80.00, feePerMille: 5 },
   { daysAgo: 12, hour: 8, minute: 5, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00 },
-  { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 60.00 },
+  { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 120.00 },
+  { daysAgo: 11, hour: 10, minute: 50, kind: 'POCKET', pocket: 'Holiday', amount: 60.00 },
   { daysAgo: 10, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 8, hour: 13, minute: 27, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30 },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
   { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
   { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00, note: 'Taxi' },
-  { daysAgo: 2, hour: 16, minute: 21, kind: 'TRANSFER', from: 'admin', to: 'Vik1234', amount: 35.00 },
   { daysAgo: 2, hour: 12, minute: 45, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 14.20 },
+  { daysAgo: 2, hour: 16, minute: 21, kind: 'TRANSFER', from: 'admin', to: 'Vik1234', amount: 35.00 },
   { daysAgo: 1, hour: 20, minute: 58, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 9.90, note: 'Pizza night' },
 ];
 
@@ -264,6 +292,7 @@ function seedId(index) {
 
 function buildRegistry() {
   const wallets = structuredClone(BASE_WALLETS);
+  const pockets = structuredClone(BASE_POCKETS);
   const transactions = [];
 
   const walletFor = (username, currency = 'EUR') => {
@@ -319,6 +348,14 @@ function buildRegistry() {
       continue;
     }
 
+    if (event.kind === 'POCKET') {
+      const pocket = pockets.find(({ name }) => name === event.pocket);
+      record(wallets.find((wallet) => wallet.id === pocket.walletId), moment, 'WITHDRAWAL', event.amount,
+        { description: `To pocket ${pocket.name}`, category: 'POCKET', counterparty: pocket.name });
+      pocket.balance = round(pocket.balance + event.amount);
+      continue;
+    }
+
     if (event.kind === 'EXCHANGE') {
       const [from, to] = [walletFor(event.from), walletFor(event.from, event.to)];
       const { rate, fee, received } = quote(event.feePerMille, event.amount, from.currency, to.currency);
@@ -348,7 +385,7 @@ function buildRegistry() {
       { ...purpose, counterparty: event.from, conversion: conversion(event.amount, currency) });
   }
 
-  return { wallets, transactions };
+  return { wallets, transactions, pockets };
 }
 
 const registry = buildRegistry();
@@ -356,6 +393,8 @@ const registry = buildRegistry();
 export const SEED_WALLETS = registry.wallets;
 
 export const SEED_TRANSACTIONS = registry.transactions;
+
+export const SEED_POCKETS = registry.pockets;
 
 // Dated off today so the dashboard never opens on a subscription that ran out
 // months ago. The completed rows are the tiers the ledger's charges paid for.
