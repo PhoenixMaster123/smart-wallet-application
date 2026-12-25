@@ -59,6 +59,12 @@ public class DialogForms {
             try {
                 return "redirect:" + action.get();
             } catch (RejectedException e) {
+                if (e.getField() == null) {
+                    // The dialog may not even be there anymore
+                    redirect.addFlashAttribute(PROBLEM, e.getMessage());
+
+                    return "redirect:" + page;
+                }
                 form.rejectValue(e.getField(), "rejected", e.getMessage());
             }
         }

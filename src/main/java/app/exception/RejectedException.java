@@ -9,11 +9,16 @@ import lombok.Getter;
 @Getter
 public class RejectedException extends RuntimeException {
 
-    /** The form field the message belongs to. */
+    /** The form field the message belongs to, or null if there is none. */
     private final String field;
 
     public RejectedException(String field, String message) {
         super(message);
         this.field = field;
+    }
+
+    /** For a problem that has nothing to do with what was typed. */
+    public RejectedException(String message) {
+        this(null, message);
     }
 }

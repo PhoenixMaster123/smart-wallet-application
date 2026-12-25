@@ -93,6 +93,27 @@ public class ExchangeRatesUTest {
     }
 
     @Test
+    @DisplayName("What it takes for an amount to arrive in full, between any two currencies")
+    void whenAnAmountHasToArrive_thenThePriceCoversIt() {
+        assertThat(rates.price(amount("10.00"), currency("EUR"), currency("USD"))).isEqualTo(amount("10.70"));
+        assertThat(rates.price(amount("10.00"), currency("USD"), currency("EUR"))).isEqualTo(amount("9.36"));
+        assertThat(rates.price(amount("10"), currency("SEK"), currency("SEK"))).isEqualTo(amount("10.00"));
+
+        Random random = new Random(11);
+        for (Currency arrivesIn : rates.getCurrencies()) {
+            for (Currency paidIn : rates.getCurrencies()) {
+                for (int i = 0; i < 200; i++) {
+                    BigDecimal wanted = BigDecimal.valueOf(1 + random.nextInt(1_000_000), 2);
+                    BigDecimal price = rates.price(wanted, arrivesIn, paidIn);
+
+                    assertThat(rates.convert(price, paidIn, arrivesIn)).as("%s %s paid in %s", wanted, arrivesIn, paidIn)
+                            .isGreaterThanOrEqualTo(wanted);
+                }
+            }
+        }
+    }
+
+    @Test
     void whenTotalsAreInEuros_thenTheyAreRoundedToTheNearestCent() {
         assertThat(rates.inEuro(amount("20.00"), currency("SEK"))).isEqualTo(amount("1.78"));
         assertThat(rates.inEuro(amount("10.00"), currency("USD"))).isEqualTo(amount("9.35"));

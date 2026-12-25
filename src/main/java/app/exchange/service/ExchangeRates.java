@@ -63,7 +63,12 @@ public class ExchangeRates {
 
     /** What has to be paid in a currency for something that has a price in euros. */
     public BigDecimal price(BigDecimal euros, Currency currency) {
-        return exchange(euros, EURO, currency, CENTS, RoundingMode.UP);
+        return price(euros, EURO, currency);
+    }
+
+    /** What has to be paid in one currency so that an amount arrives in full in another one. */
+    public BigDecimal price(BigDecimal arriving, Currency arrivesIn, Currency paidIn) {
+        return exchange(arriving, arrivesIn, paidIn, CENTS, RoundingMode.UP);
     }
 
     /** What an amount is worth in euros, for totals. */

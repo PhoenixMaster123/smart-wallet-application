@@ -4,6 +4,8 @@ import app.analytics.service.AnalyticsService;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
 import app.pocket.service.PocketService;
+import app.request.model.RequestEntry;
+import app.request.service.PaymentRequestService;
 import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
@@ -42,15 +44,18 @@ public class IndexController {
 
     private final PocketService pocketService;
 
+    private final PaymentRequestService requestService;
+
     @Autowired
     public IndexController(UserService userService, TransactionService transactionService,
                            AnalyticsService analyticsService, ExchangeRates exchangeRates,
-                           PocketService pocketService) {
+                           PocketService pocketService, PaymentRequestService requestService) {
         this.userService = userService;
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
         this.exchangeRates = exchangeRates;
         this.pocketService = pocketService;
+        this.requestService = requestService;
     }
 
     @GetMapping("/")
@@ -136,6 +141,8 @@ public class IndexController {
                 .map(wallet -> exchangeRates.inEuro(wallet.getBalance(), wallet.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         modelAndView.addObject("inPockets", pocketService.totalInEuro(pocketService.getAll(user.getId())));
+        modelAndView.addObject("toPay", requestService.getOpen(user.getId()).stream()
+                .filter(RequestEntry::toPay).toList());
         modelAndView.addObject("summary",
                 analyticsService.summarise(user.getId(), user.getUsername(), SUMMARY_DAYS));
         modelAndView.addObject("latest",

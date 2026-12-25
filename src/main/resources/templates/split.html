@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Split a bill', 'transfers', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <nav th:replace="~{fragments/parts :: payment-tabs('requests', ${waiting})}"></nav>
+
+    <section class="panel narrow">
+        <form class="form" method="post" th:action="@{/requests/split}" th:object="${splitRequest}" data-live="shares" novalidate>
+            <div class="field">
+                <label for="amount">Total</label>
+                <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
+                       th:field="*{amount}" th:aria-invalid="${#fields.hasErrors('amount')} ? 'true'" aria-describedby="amount-error">
+                <p class="error" id="amount-error" th:if="${#fields.hasErrors('amount')}" th:text="${#fields.errors('amount')[0]}">Enter an amount</p>
+            </div>
+            <div class="field">
+                <label for="people">With</label>
+                <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas"
+                       th:field="*{people}" th:aria-invalid="${#fields.hasErrors('people')} ? 'true'" aria-describedby="people-error">
+                <p class="error" id="people-error" th:if="${#fields.hasErrors('people')}" th:text="${#fields.errors('people')[0]}">Enter who pays a share</p>
+                <div class="people" role="group" aria-label="People you exchanged money with lately" th:unless="${suggestions.empty}">
+                    <button class="person" type="button" aria-pressed="false" th:each="name : ${suggestions}" data-add="people" th:value="${name}"><span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span><span th:text="${name}">ivan123</span></button>
+                </div>
+            </div>
+            <div class="field">
+                <label class="switch">I pay a share, too<input type="checkbox" th:field="*{sharing}"></label>
+            </div>
+            <div class="field">
+                <label for="wallet">Into</label>
+                <select class="input" th:field="*{wallet}" th:aria-invalid="${#fields.hasErrors('wallet')} ? 'true'" aria-describedby="wallet-error">
+                    <option th:each="wallet : ${wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
+                            th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
+                </select>
+                <p class="error" id="wallet-error" th:if="${#fields.hasErrors('wallet')}" th:text="${#fields.errors('wallet')[0]}">Choose a wallet</p>
+            </div>
+            <div class="field">
+                <label for="note">Note (optional)</label>
+                <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for"
+                       th:field="*{note}" th:aria-invalid="${#fields.hasErrors('note')} ? 'true'" aria-describedby="note-error">
+                <p class="error" id="note-error" th:if="${#fields.hasErrors('note')}" th:text="${#fields.errors('note')[0]}">Use at most 140 characters</p>
+            </div>
+
+            <!--/* app.js asks for this part again whenever something above changes. */-->
+            <div class="quote" id="shares" aria-live="polite">
+                <p class="muted" th:if="${split == null}">Enter the total and who pays a share to see what that comes to.</p>
+                <dl class="facts" th:if="${split != null}">
+                    <div th:if="${split.own != null}"><dt>You</dt><dd class="num" th:text="${@format.money(split.own, currency)}">€3.34</dd></div>
+                    <div th:each="share : ${split.shares}"><dt th:text="${share.person}">ivan123</dt><dd class="num" th:text="${@format.money(share.amount, currency)}">€3.33</dd></div>
+                </dl>
+                <button class="button button-wide" type="submit" th:text="${split == null} ? 'Request money' : |Request ${@format.money(split.requested, currency)}|">Request €6.66</button>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>

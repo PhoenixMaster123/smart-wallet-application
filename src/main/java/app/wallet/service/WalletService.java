@@ -399,14 +399,13 @@ public class WalletService {
             throw new RejectedException("recipientUsername", "This is your own username. Enter somebody else's.");
         }
 
-        Purpose.PurposeBuilder purpose = Purpose.builder()
-                .category(TransactionCategory.TRANSFER)
-                .note(transferRequest.getNote() == null || transferRequest.getNote().isBlank()
-                        ? null : transferRequest.getNote().strip());
+        String note = Purpose.noteOf(transferRequest.getNote());
 
         if (!isWalletOwnedByUser(sender, senderWallet)) {
             // Only leaves a failed entry behind
-            return charge(sender, senderWallet.getId(), amount, purpose
+            return charge(sender, senderWallet.getId(), amount, Purpose.builder()
+                    .category(TransactionCategory.TRANSFER)
+                    .note(note)
                     .description(TRANSFER_DESCRIPTION_FORMAT.formatted(
                             sender.getUsername(), receiver, amount, ExchangeRates.EURO))
                     .counterparty(receiver)
@@ -417,33 +416,72 @@ public class WalletService {
 
         if (!isActiveWallet(receiverWallet)) {
             // Frozen while this was waiting for the lock
-            throw cannotReceive(receiver);
+            throw cannotReceive("recipientUsername", receiver);
         }
 
-        Currency arrivesIn = receiverWallet.getCurrency();
-        BigDecimal arriving = exchangeRates.convert(amount, paidIn, arrivesIn);
-        boolean converted = !arrivesIn.equals(paidIn);
+        BigDecimal arriving = exchangeRates.convert(amount, paidIn, receiverWallet.getCurrency());
 
         if (arriving.signum() == 0) {
             throw new RejectedException("amount", "This is too little to convert it for %s".formatted(receiver));
         }
 
-        BigDecimal rate = exchangeRates.rate(paidIn, arrivesIn);
-        purpose.description(TRANSFER_DESCRIPTION_FORMAT.formatted(sender.getUsername(), receiver, amount, paidIn));
+        return send(sender, senderWallet, receiverWallet, amount, arriving, note);
+    }
 
-        Transaction withdrawalTransaction = charge(sender, senderWallet.getId(), amount, purpose
+    /**
+     * Sends money of which a certain amount has to arrive. If the wallets have
+     * different currencies, the sender pays what that takes.
+     *
+     * @param into somebody else's wallet
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Transaction payInto(Wallet into, BigDecimal arriving, User sender, UUID walletId, String note) {
+
+        Wallet from = getOwn(sender, walletId);
+        lockAll(List.of(from, into));
+        requireActive(from, "wallet");
+
+        if (!isActiveWallet(into)) {
+            throw cannotReceive("wallet", into.getOwner().getUsername());
+        }
+
+        BigDecimal price = exchangeRates.price(arriving, into.getCurrency(), from.getCurrency());
+
+        if (!hasSufficientFunds(from, price)) {
+            throw new RejectedException("wallet", "There is not that much in %s".formatted(from.getNickname()));
+        }
+
+        return send(sender, from, into, price, arriving, note);
+    }
+
+    /** Takes the amount out of one wallet and puts what arrives of it into the other. Both have to be locked. */
+    private Transaction send(User sender, Wallet from, Wallet into, BigDecimal amount, BigDecimal arriving,
+                             String note) {
+
+        String receiver = into.getOwner().getUsername();
+        Currency paidIn = from.getCurrency();
+        Currency arrivesIn = into.getCurrency();
+        boolean converted = !arrivesIn.equals(paidIn);
+        BigDecimal rate = exchangeRates.rate(paidIn, arrivesIn);
+
+        Purpose.PurposeBuilder purpose = Purpose.builder()
+                .category(TransactionCategory.TRANSFER)
+                .note(note)
+                .description(TRANSFER_DESCRIPTION_FORMAT.formatted(sender.getUsername(), receiver, amount, paidIn));
+
+        Transaction withdrawal = charge(sender, from.getId(), amount, purpose
                 .counterparty(receiver)
                 .conversion(converted ? new Conversion(arriving, arrivesIn, rate, null) : null)
                 .build());
 
-        if (withdrawalTransaction.getStatus() == TransactionStatus.SUCCEEDED) {
-            credit(receiverWallet.getId(), arriving, purpose
+        if (withdrawal.getStatus() == TransactionStatus.SUCCEEDED) {
+            credit(into.getId(), arriving, purpose
                     .counterparty(sender.getUsername())
                     .conversion(converted ? new Conversion(amount, paidIn, rate, null) : null)
                     .build());
         }
 
-        return withdrawalTransaction;
+        return withdrawal;
     }
 
     /** One in the same currency if there is any, and of those the main wallet or the oldest one. */
@@ -459,11 +497,10 @@ public class WalletService {
                 .orElseThrow(() -> wallets.isEmpty()
                         ? new RejectedException("recipientUsername",
                                 "Nobody here is called %s. Check the spelling.".formatted(recipientUsername))
-                        : cannotReceive(recipientUsername));
+                        : cannotReceive("recipientUsername", recipientUsername));
     }
 
-    private static RejectedException cannotReceive(String username) {
-        return new RejectedException("recipientUsername",
-                "%s cannot receive money at the moment.".formatted(username));
+    private static RejectedException cannotReceive(String field, String username) {
+        return new RejectedException(field, "%s cannot receive money at the moment.".formatted(username));
     }
 }

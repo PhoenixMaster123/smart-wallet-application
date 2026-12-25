@@ -18,6 +18,9 @@ import java.util.UUID;
 @AllArgsConstructor
 public class TransferRequest {
 
+    /** No line breaks and no other control characters. */
+    static final String ONE_LINE = "[^\\p{Cc}\\p{Zl}\\p{Zp}]*";
+
     @NotNull(message = "Choose a wallet")
     private UUID walletId;
 
@@ -28,6 +31,6 @@ public class TransferRequest {
     private BigDecimal amount;
 
     @Size(max = 140, message = "Use at most 140 characters")
-    @Pattern(regexp = "[^\\p{Cc}\\p{Zl}\\p{Zp}]*", message = "Write the note on one line")
+    @Pattern(regexp = ONE_LINE, message = "Write the note on one line")
     private String note;
 }
