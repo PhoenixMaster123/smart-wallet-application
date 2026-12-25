@@ -3,6 +3,7 @@ package app.analytics.service;
 import app.analytics.model.AmountShare;
 import app.analytics.model.SpendingSummary;
 import app.analytics.model.WeeklyTotal;
+import app.exchange.service.ExchangeRates;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
@@ -46,10 +47,12 @@ public class AnalyticsService {
     private static final int COUNTERPARTIES_CHARTED = 5;
 
     private final TransactionService transactionService;
+    private final ExchangeRates exchangeRates;
 
     @Autowired
-    public AnalyticsService(TransactionService transactionService) {
+    public AnalyticsService(TransactionService transactionService, ExchangeRates exchangeRates) {
         this.transactionService = transactionService;
+        this.exchangeRates = exchangeRates;
     }
 
     /** What kind of movement a transaction is, as the pages call it. */
@@ -91,6 +94,7 @@ public class AnalyticsService {
     public SpendingSummary summarise(UUID userId, String username, Integer days) {
         List<Transaction> settled = transactionService.getAllByUserId(userId).stream()
                 .filter(transaction -> transaction.getStatus() == TransactionStatus.SUCCEEDED)
+                .filter(transaction -> !TransactionCategory.of(transaction).isInternal())
                 .toList();
 
         LocalDateTime now = LocalDateTime.now();
@@ -139,9 +143,14 @@ public class AnalyticsService {
     private BigDecimal total(List<Transaction> transactions, TransactionType type) {
         return transactions.stream()
                 .filter(transaction -> transaction.getType() == type)
-                .map(Transaction::getAmount)
+                .map(this::inEuro)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** To the cent, so the parts of a total always add up to it. */
+    private BigDecimal inEuro(Transaction transaction) {
+        return exchangeRates.inEuro(transaction.getAmount(), transaction.getCurrency());
     }
 
     private Double change(BigDecimal moneyOut, BigDecimal previousOut) {
@@ -157,7 +166,7 @@ public class AnalyticsService {
                                           Function<Transaction, String> key) {
         Map<String, BigDecimal> totals = new LinkedHashMap<>();
         for (Transaction transaction : transactions) {
-            totals.merge(key.apply(transaction), transaction.getAmount(), BigDecimal::add);
+            totals.merge(key.apply(transaction), inEuro(transaction), BigDecimal::add);
         }
         return totals;
     }

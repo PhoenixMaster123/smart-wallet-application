@@ -2,6 +2,7 @@ package app.web.controller;
 
 import app.analytics.service.AnalyticsService;
 import app.exception.RejectedException;
+import app.exchange.service.ExchangeRates;
 import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
@@ -36,12 +37,15 @@ public class IndexController {
 
     private final AnalyticsService analyticsService;
 
+    private final ExchangeRates exchangeRates;
+
     @Autowired
     public IndexController(UserService userService, TransactionService transactionService,
-                           AnalyticsService analyticsService) {
+                           AnalyticsService analyticsService, ExchangeRates exchangeRates) {
         this.userService = userService;
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
+        this.exchangeRates = exchangeRates;
     }
 
     @GetMapping("/")
@@ -124,7 +128,7 @@ public class IndexController {
 
         modelAndView.addObject("primaryWallet", primaryWallet);
         modelAndView.addObject("balance", user.getWallets().stream()
-                .map(Wallet::getBalance)
+                .map(wallet -> exchangeRates.inEuro(wallet.getBalance(), wallet.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         modelAndView.addObject("summary",
                 analyticsService.summarise(user.getId(), user.getUsername(), SUMMARY_DAYS));

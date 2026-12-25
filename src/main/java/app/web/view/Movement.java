@@ -1,5 +1,6 @@
 package app.web.view;
 
+import app.transaction.model.Conversion;
 import lombok.Builder;
 import lombok.Value;
 
@@ -45,5 +46,20 @@ public class Movement {
     /** What the sender wrote to go with it. */
     String note;
 
+    /** Only if the other side has another currency. */
+    Conversion conversion;
+
+    /** What the amount on the other side is: "You got", "Plan price". */
+    String otherSide;
+
     LocalDateTime createdOn;
+
+    /** The currency that was given for another one, which the rate and the fee are about. */
+    public Currency getPaidIn() {
+        return incoming ? conversion.currency() : currency;
+    }
+
+    public Currency getArrivedIn() {
+        return incoming ? currency : conversion.currency();
+    }
 }

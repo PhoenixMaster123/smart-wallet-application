@@ -7,12 +7,12 @@
     <section class="hero" aria-labelledby="balance-label">
         <div>
             <p class="hero-note" id="balance-label">Total balance</p>
-            <p class="hero-amount num"><span th:text="${@format.major(balance, primaryWallet.currency)}">€1,204</span><span class="minor" th:text="${@format.minor(balance, primaryWallet.currency)}">.50</span></p>
-            <p class="hero-note" th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets|">In Vault Zero</p>
+            <p class="hero-amount num"><span th:text="${@format.major(balance)}">€1,204</span><span class="minor" th:text="${@format.minor(balance)}">.50</span></p>
+            <p class="hero-note" th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</p>
             <div class="actions">
                 <a class="action" th:href="@{/transfers}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('send')}"></svg></span>Send</a>
-                <a class="action" th:href="@{/wallets}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('wallet')}"></svg></span>Wallets</a>
-                <a class="action" th:href="@{/transactions}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('history')}"></svg></span>Activity</a>
+                <a class="action" th:href="@{/wallets(open=|add-${primaryWallet.id}|)}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('plus')}"></svg></span>Add money</a>
+                <a class="action" th:href="@{/exchange}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('repeat')}"></svg></span>Exchange</a>
                 <a class="action" th:href="@{/subscriptions}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg></span>Plans</a>
             </div>
         </div>

@@ -16,6 +16,11 @@
         <dl class="facts">
             <div th:if="*{failed}"><dt>Reason</dt><dd th:text="*{failureReason}">Not enough funds</dd></div>
             <div th:if="*{note}"><dt>Note</dt><dd th:text="*{note}">Pizza night</dd></div>
+            <th:block th:if="*{conversion}">
+                <div><dt th:text="*{otherSide}">You got</dt><dd class="num" th:text="${@format.money(movement.conversion.amount, movement.conversion.currency)}">$106.41</dd></div>
+                <div><dt>Rate</dt><dd class="num" th:text="${@format.rate(movement.conversion.rate, movement.paidIn, movement.arrivedIn)}">1 EUR = 1.0695 USD</dd></div>
+                <div th:if="${movement.conversion.fee != null and movement.conversion.fee.signum() > 0}"><dt>Fee</dt><dd class="num" th:text="${@format.money(movement.conversion.fee, movement.paidIn)}">€0.50</dd></div>
+            </th:block>
             <div><dt>Date</dt><dd th:text="${@format.dateTime(movement.createdOn)}">24 Dec 2026, 18:30</dd></div>
             <div th:if="${wallet}"><dt>Wallet</dt><dd th:text="${wallet}">Vault Zero</dd></div>
             <div><dt>Balance after</dt><dd class="num" th:text="${@format.money(movement.balanceLeft, movement.currency)}">€7.25</dd></div>

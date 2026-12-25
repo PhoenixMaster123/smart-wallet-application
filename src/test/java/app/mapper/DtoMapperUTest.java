@@ -2,7 +2,9 @@ package app.mapper;
 
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
+import app.transaction.model.Conversion;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.user.model.User;
@@ -13,6 +15,8 @@ import app.web.view.Movement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -118,6 +122,48 @@ public class DtoMapperUTest {
         assertThat(row.isFailed()).isTrue();
         assertThat(row.getFailureReason()).isEqualTo("Not enough funds");
         assertThat(row.getTitle()).isEqualTo("Yearly check");
+    }
+
+    private static Transaction converted(TransactionType type, TransactionCategory category) {
+        Transaction transaction = transaction(type, TransactionStatus.SUCCEEDED, "Upgrade request for MONTHLY PREMIUM");
+        transaction.setCategory(category);
+        transaction.setCounterparty("Dollars");
+        transaction.setConversion(new Conversion(new BigDecimal("13.63"), Currency.getInstance("USD"),
+                new BigDecimal("1.0695"), null));
+        return transaction;
+    }
+
+    @ParameterizedTest(name = "{0} as {1}: {2}, {4}")
+    @DisplayName("Both sides of a conversion say what the other amount was")
+    @CsvSource({
+            "EXCHANGE,     WITHDRAWAL, To Dollars,   Exchange,             You got,       EUR, USD",
+            "EXCHANGE,     DEPOSIT,    From Dollars, Exchange,             You exchanged, USD, EUR",
+            "OWN_WALLETS,  WITHDRAWAL, To Dollars,   Between your wallets, You got,       EUR, USD",
+            "TRANSFER,     WITHDRAWAL, Dollars,      Sent,                 Dollars got,   EUR, USD",
+            "TRANSFER,     DEPOSIT,    Dollars,      Received,             Dollars sent,  USD, EUR",
+            "SUBSCRIPTION, WITHDRAWAL, Premium plan, Plan payment,         Plan price,    EUR, USD",
+    })
+    void whenToMovement_andMoneyWasConverted_thenTheOtherAmountIsExplained(
+            TransactionCategory category, TransactionType type, String title, String action, String otherSide,
+            Currency paidIn, Currency arrivedIn) {
+
+        Movement row = DtoMapper.toMovement(converted(type, category), "Vik1234");
+
+        assertThat(row.getTitle()).isEqualTo(title);
+        assertThat(row.getAction()).isEqualTo(action);
+        assertThat(row.getOtherSide()).isEqualTo(otherSide);
+        assertThat(row.getConversion().amount()).isEqualByComparingTo("13.63");
+        assertThat(row.getPaidIn()).isEqualTo(paidIn);
+        assertThat(row.getArrivedIn()).isEqualTo(arrivedIn);
+    }
+
+    @Test
+    @DisplayName("Nothing arrives if a transfer fails, so no arriving amount is shown")
+    void whenToMovement_andTheConvertedTransferFailed_thenThereIsNoConversion() {
+        Transaction failed = converted(TransactionType.WITHDRAWAL, TransactionCategory.TRANSFER);
+        failed.setStatus(TransactionStatus.FAILED);
+
+        assertThat(DtoMapper.toMovement(failed, "Vik1234").getConversion()).isNull();
     }
 
     /* --------------------------------------------------------- toCurrentUser */

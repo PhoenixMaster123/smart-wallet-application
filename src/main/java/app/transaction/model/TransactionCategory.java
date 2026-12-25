@@ -7,10 +7,14 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum TransactionCategory {
-    TRANSFER("Transfers", "send", null, "Transfer "),
-    SUBSCRIPTION("Subscriptions", "crown", "Plan payment", "Upgrade request for"),
-    TOP_UP("Top-ups", "plus", "Money added", "Top-up"),
-    OTHER("Other", "receipt-text", null, null);
+    TRANSFER("Transfers", "send", null, "Transfer ", false),
+    SUBSCRIPTION("Subscriptions", "crown", "Plan payment", "Upgrade request for", false),
+    TOP_UP("Top-ups", "plus", "Money added", "Top-up", false),
+
+    EXCHANGE("Exchanges", "repeat", "Exchange", null, true),
+
+    OWN_WALLETS("Own wallets", "arrow-left-right", "Between your wallets", null, true),
+    OTHER("Other", "receipt-text", null, null, false);
 
     private final String label;
 
@@ -22,6 +26,9 @@ public enum TransactionCategory {
 
     /** How the descriptions begin. Older transactions were stored without a category, and this tells it. */
     private final String descriptionStart;
+
+    /** The money stays with the same person, so it was neither earned nor spent. */
+    private final boolean internal;
 
     public static TransactionCategory of(Transaction transaction) {
         if (transaction.getCategory() != null) {

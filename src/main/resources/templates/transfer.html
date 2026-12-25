@@ -22,10 +22,11 @@
             </div>
             <div class="field">
                 <label for="walletId">From</label>
-                <select class="input" th:field="*{walletId}" th:aria-invalid="${#fields.hasErrors('walletId')} ? 'true'" aria-describedby="wallet-error">
+                <select class="input" th:field="*{walletId}" th:aria-invalid="${#fields.hasErrors('walletId')} ? 'true'" aria-describedby="wallet-hint wallet-error">
                     <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
                             th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
                 </select>
+                <p class="hint" id="wallet-hint" th:if="${user.multiCurrency}">The amount is in the currency of this wallet. If the other person has none in it, it is converted without a fee.</p>
                 <p class="error" id="wallet-error" th:if="${#fields.hasErrors('walletId')}" th:text="${#fields.errors('walletId')[0]}">Choose a wallet</p>
             </div>
             <div class="field">
