@@ -5,33 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Wallets - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
-  <link rel="stylesheet" href="css/base.css?v=2.1.0">
-  <link rel="stylesheet" href="css/components.css?v=2.1.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
+  <script src="js/theme.js?v=2.2.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
+  <link rel="stylesheet" href="css/base.css?v=2.2.0">
+  <link rel="stylesheet" href="css/components.css?v=2.2.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
 </head>
 <body>
 <script type="module">
   import {
     walletsOf, latestOfWallet, planOf, walletLimitLabel, canOpenWallet, currentUser, refresh,
     topUp, openWallet, renameWallet, setWalletFrozen, makeMainWallet,
-  } from './js/store.js?v=2.1.0';
+  } from './js/store.js?v=2.2.0';
   import {
     page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, movement, movementOf, onSubmit,
-  } from './js/ui.js?v=2.1.0';
-  import { major, minor, money, date, tone } from './js/format.js?v=2.1.0';
+  } from './js/ui.js?v=2.2.0';
+  import { major, minor, money, date, tone } from './js/format.js?v=2.2.0';
 
   const LATEST_PER_WALLET = 3;
   const NAMES = 'Rent, holiday, savings';
 
   const own = (wallet) => html`<input type="hidden" name="wallet" value="${wallet.id}">`;
 
-  function card(wallet, user) {
+  function card(wallet) {
     const frozen = wallet.status !== 'ACTIVE';
     const add = `add-${wallet.id}`;
     const rename = `rename-${wallet.id}`;
-    const rows = latestOfWallet(wallet, LATEST_PER_WALLET).map((transaction) => movementOf(transaction, user.username));
+    const rows = latestOfWallet(wallet, LATEST_PER_WALLET).map((transaction) => movementOf(transaction));
 
     return html`
       <section class="panel wallet${frozen && ' wallet-frozen'}" aria-labelledby="name-${wallet.id}">
@@ -60,7 +60,8 @@
 
         <div class="wallet-latest">
           ${rows.length > 0
-            ? html`<div class="rows">${rows.map((row) => movement(row, date(row.createdOn)))}</div>`
+            ? html`<div class="rows">${rows.map((row) => movement(row, date(row.createdOn)))}</div>
+                <a class="more-link" href="transactions.html?wallet=${wallet.id}">See all activity</a>`
             : html`<p class="muted">Nothing has moved in this wallet yet.</p>`}
         </div>
 
@@ -91,7 +92,7 @@
 
     return html`
       <div class="wallets">
-        ${wallets.map((wallet) => card(wallet, user))}
+        ${wallets.map(card)}
         <section class="wallet-more">
           ${icon('wallet')}
           <p>${wallets.length === 1 ? '1 wallet' : `${wallets.length} wallets`} open. Your ${plan.name} plan includes ${walletLimitLabel(plan)}.</p>
@@ -141,6 +142,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.1.0" defer></script>
+<script src="js/app.js?v=2.2.0" defer></script>
 </body>
 </html>

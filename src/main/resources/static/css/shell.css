@@ -115,6 +115,9 @@
 
 .search {
   position: relative;
+}
+
+.top .search {
   width: min(280px, 34vw);
 }
 
@@ -129,7 +132,6 @@
 .search .input {
   min-height: 44px;
   padding-left: 42px;
-  border-color: transparent;
   border-radius: var(--pill);
 }
 
@@ -159,7 +161,7 @@
   list-style: none;
 }
 
-.menu > summary:not(.icon-button) {
+.menu > summary:not(.icon-button, .chip) {
   display: block;
 }
 
@@ -300,7 +302,7 @@
     font-size: 1.25rem;
   }
 
-  .search {
+  .top .search {
     display: none;
   }
 

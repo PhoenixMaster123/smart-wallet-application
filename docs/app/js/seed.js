@@ -164,30 +164,30 @@ const SEED_LEDGER = [
   { daysAgo: 54, hour: 10, minute: 5, kind: 'TOP_UP', to: 'admin', amount: 400.00 },
   { daysAgo: 53, hour: 18, minute: 41, kind: 'TOP_UP', to: 'ivan123', amount: 90.00 },
   { daysAgo: 52, hour: 8, minute: 24, kind: 'TOP_UP', to: 'Vik1234', amount: 60.00 },
-  { daysAgo: 51, hour: 13, minute: 2, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 42.50 },
+  { daysAgo: 51, hour: 13, minute: 2, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 42.50, note: 'Concert tickets' },
   { daysAgo: 50, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
-  { daysAgo: 49, hour: 19, minute: 55, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 18.00 },
+  { daysAgo: 49, hour: 19, minute: 55, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 18.00, note: 'Lunch, thank you!' },
   { daysAgo: 47, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 45, hour: 16, minute: 38, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 26.40 },
   { daysAgo: 41, hour: 11, minute: 20, kind: 'TOP_UP', to: 'example', amount: 120.00 },
   { daysAgo: 40, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
-  { daysAgo: 38, hour: 21, minute: 47, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 64.00 },
+  { daysAgo: 38, hour: 21, minute: 47, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 64.00, note: 'Your part of the train' },
   { daysAgo: 34, hour: 12, minute: 9, kind: 'TRANSFER', from: 'ivan123', to: 'example', amount: 45.00 },
   { daysAgo: 33, hour: 15, minute: 26, kind: 'TRANSFER', from: 'admin', to: 'ivan123', amount: 90.00 },
   { daysAgo: 30, hour: 9, minute: 51, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 12.75 },
   { daysAgo: 26, hour: 17, minute: 33, kind: 'TOP_UP', to: 'example', amount: 80.00 },
   { daysAgo: 22, hour: 20, minute: 14, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 33.20 },
   { daysAgo: 20, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
-  { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50 },
+  { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
   { daysAgo: 17, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
-  { daysAgo: 15, hour: 19, minute: 6, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90 },
+  { daysAgo: 15, hour: 19, minute: 6, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum' },
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 60.00 },
   { daysAgo: 10, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 8, hour: 13, minute: 27, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
-  { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00 },
+  { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00, note: 'Taxi' },
   { daysAgo: 2, hour: 16, minute: 21, kind: 'TRANSFER', from: 'admin', to: 'Vik1234', amount: 35.00 },
-  { daysAgo: 1, hour: 20, minute: 58, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 9.90 },
+  { daysAgo: 1, hour: 20, minute: 58, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 9.90, note: 'Pizza night' },
 ];
 
 const TRANSFER_DESCRIPTION_FORMAT = 'Transfer %s <> %s (%s EUR)';
@@ -210,7 +210,7 @@ function buildRegistry() {
     return wallets.find((w) => w.ownerId === user.id);
   };
 
-  const record = (wallet, moment, type, amount, description) => {
+  const record = (wallet, moment, type, amount, purpose) => {
     const incoming = type === 'DEPOSIT';
     wallet.balance = round(wallet.balance + (incoming ? amount : -amount));
     wallet.updatedOn = localIso(moment);
@@ -223,7 +223,7 @@ function buildRegistry() {
       amount,
       currency: wallet.currency,
       type,
-      description,
+      ...purpose,
       failureReason: null,
       status: 'SUCCEEDED',
       createdOn: localIso(moment),
@@ -236,14 +236,14 @@ function buildRegistry() {
 
     if (event.kind === 'TOP_UP') {
       record(walletFor(event.to), moment, 'DEPOSIT', event.amount,
-        `Top-up ${event.amount.toFixed(2)} EUR`);
+        { description: `Top-up ${event.amount.toFixed(2)} EUR`, category: 'TOP_UP' });
       continue;
     }
 
     if (event.kind === 'SUBSCRIPTION') {
       const price = SUBSCRIPTION_PRICES[event.type][event.period];
       record(walletFor(event.from), moment, 'WITHDRAWAL', price,
-        `Upgrade request for ${event.period} ${event.type}`);
+        { description: `Upgrade request for ${event.period} ${event.type}`, category: 'SUBSCRIPTION' });
       continue;
     }
 
@@ -252,8 +252,9 @@ function buildRegistry() {
       .replace('%s', event.to)
       .replace('%s', event.amount.toFixed(2));
 
-    record(walletFor(event.from), moment, 'WITHDRAWAL', event.amount, description);
-    record(walletFor(event.to), moment, 'DEPOSIT', event.amount, description);
+    const purpose = { description, category: 'TRANSFER', note: event.note };
+    record(walletFor(event.from), moment, 'WITHDRAWAL', event.amount, { ...purpose, counterparty: event.to });
+    record(walletFor(event.to), moment, 'DEPOSIT', event.amount, { ...purpose, counterparty: event.from });
   }
 
   return { wallets, transactions };

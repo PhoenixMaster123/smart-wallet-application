@@ -15,6 +15,9 @@ public class Movement {
 
     UUID id;
 
+    /** The user's own wallet that the money left or arrived in. */
+    String walletId;
+
     /** Another user's name for a transfer, otherwise what the money was for. */
     String title;
 
@@ -38,6 +41,9 @@ public class Movement {
     boolean failed;
 
     String failureReason;
+
+    /** What the sender wrote to go with it. */
+    String note;
 
     LocalDateTime createdOn;
 }

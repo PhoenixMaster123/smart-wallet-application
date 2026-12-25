@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER, localIso,
-} from './seed.js?v=2.1.0';
+} from './seed.js?v=2.2.0';
 
-const KEY = 'smart-wallet-demo-v3';
+const KEY = 'smart-wallet-demo-v4';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -354,58 +354,24 @@ export function walletLimitLabel(plan) {
 
 /* --------------------------------------------------------------- analytics */
 
-// Every description the services write starts with one of these, which is the
-// only place the shape of a movement is recorded - the rows themselves only
-// know DEPOSIT or WITHDRAWAL.
-const SUBSCRIPTION_DESCRIPTION = 'Upgrade request for';
-const TRANSFER_DESCRIPTION = 'Transfer ';
-const TOP_UP_DESCRIPTION = 'Top-up';
-
-const TRANSFER_PARTIES = /^Transfer (.+?) <> (.+?) \(/;
-
-export const CATEGORY_TRANSFERS = 'Transfers';
-export const CATEGORY_SUBSCRIPTIONS = 'Subscriptions';
-export const CATEGORY_TOP_UPS = 'Top-ups';
-export const CATEGORY_OTHER = 'Other';
+/** TransactionCategory: what kinds of movements there are, and what stands for them. */
+export const CATEGORIES = {
+  TRANSFER: { label: 'Transfers', icon: 'send' },
+  SUBSCRIPTION: { label: 'Subscriptions', icon: 'crown', wording: 'Plan payment' },
+  TOP_UP: { label: 'Top-ups', icon: 'plus', wording: 'Money added' },
+  OTHER: { label: 'Other', icon: 'receipt-text' },
+};
 
 const WEEKS_CHARTED = 8;
 const COUNTERPARTIES_CHARTED = 5;
 
-/** What kind of movement a row is, read back out of its description. */
-export function categoryOf(transaction) {
-  const description = transaction.description || '';
-  if (description.startsWith(SUBSCRIPTION_DESCRIPTION)) {
-    return CATEGORY_SUBSCRIPTIONS;
-  }
-  if (description.startsWith(TRANSFER_DESCRIPTION)) {
-    return CATEGORY_TRANSFERS;
-  }
-  if (description.startsWith(TOP_UP_DESCRIPTION)) {
-    return CATEGORY_TOP_UPS;
-  }
-  return CATEGORY_OTHER;
+function categoryOf(transaction) {
+  return CATEGORIES[transaction.category].label;
 }
 
-/**
- * Who the money moved to or from.
- *
- * A transfer books its withdrawal against SMART WALLET PLATFORM rather than the
- * recipient's wallet, so the other party's name survives only in the
- * description both halves share. Anything else moved against the platform.
- */
-export function counterpartyOf(transaction, username) {
-  const parties = TRANSFER_PARTIES.exec(transaction.description || '');
-  if (!parties) {
-    return 'Smart Wallet';
-  }
-  const [, from, to] = parties;
-  if (from === username) {
-    return to;
-  }
-  if (to === username) {
-    return from;
-  }
-  return transaction.type === 'WITHDRAWAL' ? to : from;
+/** Who the money moved to or from. Anything but a transfer moved against the platform. */
+function counterpartyOf(transaction) {
+  return transaction.counterparty ?? 'Smart Wallet';
 }
 
 function startOfWeek(date) {
@@ -444,7 +410,6 @@ function sumBy(rows, pick) {
  * of the last two months stays comparable whichever window is selected.
  */
 export function analyticsOf(userId, days) {
-  const user = state.users.find((u) => u.id === userId);
   const settled = transactionsOf(userId).filter((t) => t.status === 'SUCCEEDED');
 
   const now = new Date();
@@ -469,14 +434,14 @@ export function analyticsOf(userId, days) {
 
   const spent = current.filter((t) => t.type === 'WITHDRAWAL');
   const categories = shareOut(sumBy(spent, categoryOf), moneyOut);
-  const everyone = shareOut(sumBy(spent, (t) => counterpartyOf(t, user.username)), moneyOut);
+  const everyone = shareOut(sumBy(spent, counterpartyOf), moneyOut);
 
   // Past the fifth name the list stops saying anything, so the tail is one.
   const counterparties = everyone.slice(0, COUNTERPARTIES_CHARTED);
   const tail = everyone.slice(COUNTERPARTIES_CHARTED);
   if (tail.length > 0) {
     counterparties.push({
-      name: CATEGORY_OTHER,
+      name: CATEGORIES.OTHER.label,
       amount: round(tail.reduce((sum, entry) => sum + entry.amount, 0)),
       share: tail.reduce((sum, entry) => sum + entry.share, 0),
     });
@@ -532,8 +497,11 @@ function recordTransaction(tx) {
 /**
  * WalletService.withdrawal. Ownership is checked first, exactly as the service
  * does, and a rejected withdrawal is still recorded as a FAILED transaction.
+ *
+ * `purpose` says what the money was moved for, like Purpose does:
+ * { description, category, counterparty, note }
  */
-function withdrawal(user, walletId, amount, description) {
+function withdrawal(user, walletId, amount, purpose) {
   const wallet = state.wallets.find((w) => w.id === walletId);
 
   const tx = {
@@ -544,7 +512,7 @@ function withdrawal(user, walletId, amount, description) {
     amount,
     currency: wallet ? wallet.currency : 'EUR',
     type: 'WITHDRAWAL',
-    description,
+    ...purpose,
     failureReason: null,
     status: 'SUCCEEDED',
     createdOn: nowIso(),
@@ -570,7 +538,7 @@ function withdrawal(user, walletId, amount, description) {
 }
 
 /** WalletService.deposit. */
-function deposit(walletId, amount, description) {
+function deposit(walletId, amount, purpose) {
   const wallet = state.wallets.find((w) => w.id === walletId);
   if (!wallet) {
     return null;
@@ -585,7 +553,7 @@ function deposit(walletId, amount, description) {
       amount,
       currency: wallet.currency,
       type: 'DEPOSIT',
-      description,
+      ...purpose,
       failureReason: INACTIVE_WALLET_FAILURE_REASON,
       status: 'FAILED',
       createdOn: nowIso(),
@@ -604,7 +572,7 @@ function deposit(walletId, amount, description) {
     amount,
     currency: wallet.currency,
     type: 'DEPOSIT',
-    description,
+    ...purpose,
     failureReason: null,
     status: 'SUCCEEDED',
     createdOn: nowIso(),
@@ -618,18 +586,22 @@ function round(n) {
 
 /**
  * WalletService.transfer: a withdrawal from the sender paired with a deposit to
- * the recipient's main wallet, or the oldest one that is not frozen. The deposit only runs if the withdrawal
- * succeeded. Returns the withdrawal, which is what the controller redirects to.
+ * the recipient's main wallet, or the oldest one that is not frozen. The deposit
+ * only runs if the withdrawal succeeded. Returns the withdrawal, which is what
+ * the controller redirects to.
  */
-export function transfer(sender, walletId, recipientUsername, amount) {
+export function transfer(sender, walletId, recipientUsername, amount, note = null) {
   const recipient = state.users.find((u) => u.username === recipientUsername);
   if (!recipient) {
-    return { error: `Wallet not found for username ${recipientUsername}` };
+    return { error: `Nobody here is called ${recipientUsername}. Check the spelling.` };
   }
 
   const recipientWallet = walletsOf(recipient.id).find((w) => w.status === 'ACTIVE');
   if (!recipientWallet) {
-    return { error: `Wallet not found for username ${recipientUsername}` };
+    return { error: `${recipientUsername} cannot receive money at the moment.` };
+  }
+  if (recipient.id === sender.id) {
+    return { error: "This is your own username. Enter somebody else's." };
   }
 
   const description = TRANSFER_DESCRIPTION_FORMAT
@@ -637,10 +609,11 @@ export function transfer(sender, walletId, recipientUsername, amount) {
     .replace('%s', recipient.username)
     .replace('%s', amount.toFixed(2));
 
-  const withdrawalTx = withdrawal(sender, walletId, amount, description);
+  const purpose = { description, category: 'TRANSFER', note };
+  const withdrawalTx = withdrawal(sender, walletId, amount, { ...purpose, counterparty: recipient.username });
 
   if (withdrawalTx.status === 'SUCCEEDED') {
-    deposit(recipientWallet.id, amount, description);
+    deposit(recipientWallet.id, amount, { ...purpose, counterparty: sender.username });
   }
 
   return { transaction: withdrawalTx };
@@ -662,7 +635,7 @@ export function upgrade(user, type, period, walletId) {
   }
 
   const description = `Upgrade request for ${period} ${type}`;
-  const chargeTx = withdrawal(user, walletId, price, description);
+  const chargeTx = withdrawal(user, walletId, price, { description, category: 'SUBSCRIPTION' });
 
   if (chargeTx.status === 'FAILED') {
     return { transaction: chargeTx };
@@ -705,7 +678,7 @@ export function topUp(user, walletId, amount) {
   if (wallet.status !== 'ACTIVE') {
     return { error: `${wallet.nickname} is frozen. Unfreeze it before you add money.` };
   }
-  deposit(walletId, amount, `Top-up ${amount.toFixed(2)} EUR`);
+  deposit(walletId, amount, { description: `Top-up ${amount.toFixed(2)} EUR`, category: 'TOP_UP' });
   return { wallet };
 }
 

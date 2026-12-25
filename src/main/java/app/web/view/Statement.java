@@ -1,0 +1,66 @@
+package app.web.view;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** A list of movements as CSV, for a spreadsheet. */
+public final class Statement {
+
+    private static final String HEADER =
+            "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID";
+
+    /** What a formula begins with, also in the wide letters of East Asian keyboards. */
+    private static final String FORMULA_STARTS = "=+-@\uFF1D\uFF0B\uFF0D\uFF20";
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+
+    private Statement() {
+    }
+
+    /** @param walletNames by the id of the wallet */
+    public static String of(List<Movement> rows, Map<String, String> walletNames) {
+        return rows.stream()
+                .map(row -> line(row, walletNames.get(row.getWalletId())))
+                .collect(Collectors.joining("\r\n", HEADER + "\r\n", "\r\n"));
+    }
+
+    private static String line(Movement row, String wallet) {
+        return Stream.of(
+                row.getCreatedOn().toLocalDate(),
+                row.getCreatedOn().format(TIME),
+                text(row.getTitle()),
+                text(row.getAction()),
+                text(row.getNote()),
+                number(row.isIncoming() ? row.getAmount() : row.getAmount().negate()),
+                row.getCurrency().getCurrencyCode(),
+                row.isFailed() ? "Failed" : "Completed",
+                text(row.getFailureReason()),
+                number(row.getBalanceLeft()),
+                text(wallet),
+                row.getId()
+        ).map(Object::toString).collect(Collectors.joining(","));
+    }
+
+    private static String number(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    /**
+     * Names and notes are typed by other people. A cell that begins like a formula
+     * would be calculated on opening the file, so an apostrophe goes before it.
+     */
+    private static String text(String value) {
+        if (value == null) {
+            return "\"\"";
+        }
+        String visible = value.strip();
+        boolean formula = !visible.isEmpty() && FORMULA_STARTS.indexOf(visible.charAt(0)) >= 0;
+
+        return "\"" + (formula ? "'" : "") + value.replace("\"", "\"\"") + "\"";
+    }
+}

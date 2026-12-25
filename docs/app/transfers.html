@@ -5,40 +5,71 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Send money - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
-  <link rel="stylesheet" href="css/base.css?v=2.1.0">
-  <link rel="stylesheet" href="css/components.css?v=2.1.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
+  <script src="js/theme.js?v=2.2.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
+  <link rel="stylesheet" href="css/base.css?v=2.2.0">
+  <link rel="stylesheet" href="css/components.css?v=2.2.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, transfer, otherUsers, currentUser } from './js/store.js?v=2.1.0';
-  import { page, html, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.1.0';
+  import { walletsOf, transfer, transactionById, otherUsers, currentUser } from './js/store.js?v=2.2.0';
+  import { page, html, avatar, movementOf, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.2.0';
+  import { recentRecipients } from './js/activity.js?v=2.2.0';
 
-  page('Send money', 'transfers', (user) => html`
+  const RECIPIENTS_SUGGESTED = 5;
+
+  /** A transfer to repeat, or one to answer if the money came in. */
+  function start(user) {
+    const query = new URLSearchParams(window.location.search);
+    const transaction = transactionById(query.get('again'));
+    if (transaction?.ownerId !== user.id || transaction.category !== 'TRANSFER') {
+      return { wallet: query.get('wallet') };
+    }
+    const row = movementOf(transaction);
+    return row.incoming ? { recipient: row.title }
+      : { recipient: row.title, wallet: row.walletId, amount: row.amount.toFixed(2), note: row.note };
+  }
+
+  function form(user) {
+    const { recipient, wallet, amount, note } = start(user);
+    const people = recentRecipients(user, RECIPIENTS_SUGGESTED);
+
+    return html`
     <section class="panel narrow">
       <form class="form" data-do="send" novalidate>
         <div class="field">
           <label for="amount">Amount</label>
-          <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount">
+          <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
         </div>
         <div class="field">
           <label for="recipient">To</label>
-          <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" id="recipient" name="recipient">
+          <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" id="recipient" name="recipient" value="${recipient}">
+          ${people.length > 0 && html`
+            <div class="people" role="group" aria-label="People you paid lately">
+              ${people.map((name) => html`<button class="person" type="button" data-fill="recipient" value="${name}">${avatar(name)}<span>${name}</span></button>`)}
+            </div>`}
           <p class="hint">Accounts in this demo: ${otherUsers(user.id).map(({ username }) => username).join(', ')}</p>
         </div>
         <div class="field">
           <label for="wallet">From</label>
-          <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), new URLSearchParams(window.location.search).get('wallet'))}</select>
+          <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), wallet)}</select>
+        </div>
+        <div class="field">
+          <label for="note">Note (optional)</label>
+          <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for" id="note" name="note" value="${note}">
+          <p class="hint">The other person sees it too.</p>
         </div>
         <button class="button button-wide" type="submit">Send money</button>
       </form>
-    </section>`);
+    </section>`;
+  }
+
+  page('Send money', 'transfers', form);
 
   onSubmit({
     // The checks of TransferRequest, then WalletService.transfer.
-    send({ amount, recipient, wallet }) {
+    send({ amount, recipient, wallet, note }) {
       const errors = {};
       if (amountProblem(amount)) {
         errors.amount = amountProblem(amount);
@@ -49,11 +80,14 @@
       if (!wallet) {
         errors.wallet = 'Choose a wallet';
       }
+      if (note.length > 140) {
+        errors.note = 'Use at most 140 characters';
+      }
       if (Object.keys(errors).length > 0) {
         return errors;
       }
 
-      const result = transfer(currentUser(), wallet, recipient, toAmount(amount));
+      const result = transfer(currentUser(), wallet, recipient, toAmount(amount), note || null);
       if (result.error) {
         return { recipient: result.error };
       }
@@ -61,6 +95,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.1.0" defer></script>
+<script src="js/app.js?v=2.2.0" defer></script>
 </body>
 </html>

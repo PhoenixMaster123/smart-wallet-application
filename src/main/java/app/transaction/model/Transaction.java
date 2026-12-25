@@ -14,6 +14,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -61,6 +63,19 @@ public class Transaction {
     private String description;
 
     private String failureReason;
+
+    /** Null in older transactions, see {@link TransactionCategory#of}. */
+    @Enumerated(EnumType.STRING)
+    // As text: a column type that lists the values would refuse every new one
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 30)
+    private TransactionCategory category;
+
+    /** Who the money went to or came from, if it was not the platform. */
+    private String counterparty;
+
+    @Column(length = 140)
+    private String note;
 
     @Column(nullable = false)
     private LocalDateTime createdOn;

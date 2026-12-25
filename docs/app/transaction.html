@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Transaction - Smart Wallet</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/tokens.css?v=2.1.0">
-  <link rel="stylesheet" href="css/base.css?v=2.1.0">
-  <link rel="stylesheet" href="css/components.css?v=2.1.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.1.0">
+  <script src="js/theme.js?v=2.2.0"></script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.2.0">
+  <link rel="stylesheet" href="css/base.css?v=2.2.0">
+  <link rel="stylesheet" href="css/components.css?v=2.2.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.2.0">
 </head>
 <body>
 <script type="module">
-  import { transactionById } from './js/store.js?v=2.1.0';
-  import { page, html, icon, avatar, iconAvatar, movementOf, empty } from './js/ui.js?v=2.1.0';
-  import { money, dateTime } from './js/format.js?v=2.1.0';
+  import { transactionById, walletsOf } from './js/store.js?v=2.2.0';
+  import { page, html, icon, avatar, iconAvatar, movementOf, empty } from './js/ui.js?v=2.2.0';
+  import { money, dateTime } from './js/format.js?v=2.2.0';
 
   page('Transaction', 'transactions', (user) => {
     const transaction = transactionById(new URLSearchParams(window.location.search).get('id'));
@@ -26,7 +26,8 @@
         html`<a class="button" href="transactions.html">See your activity</a>`)}</section>`;
     }
 
-    const row = movementOf(transaction, user.username);
+    const row = movementOf(transaction);
+    const wallet = walletsOf(user.id).find(({ id }) => id === row.walletId);
     return html`
       <section class="panel narrow">
         <div class="outcome">
@@ -39,9 +40,10 @@
         </div>
         <dl class="facts">
           ${row.failed && html`<div><dt>Reason</dt><dd>${row.failureReason}</dd></div>`}
+          ${row.note && html`<div><dt>Note</dt><dd>${row.note}</dd></div>`}
           <div><dt>Date</dt><dd>${dateTime(row.createdOn)}</dd></div>
+          ${wallet && html`<div><dt>Wallet</dt><dd>${wallet.nickname}</dd></div>`}
           <div><dt>Balance after</dt><dd class="num">${money(row.balanceLeft, row.currency)}</dd></div>
-          <div><dt>Description</dt><dd>${row.description}</dd></div>
           <div>
             <dt>Transaction ID</dt>
             <dd><button type="button" class="id" data-copy="${row.id}" aria-label="Copy the transaction ID"><span>${row.id}</span>${icon('copy')}<span role="status"></span></button></dd>
@@ -50,10 +52,10 @@
       </section>
       <div class="button-row">
         <a class="button" href="home.html">Done</a>
-        ${row.person && html`<a class="button button-soft" href="transfers.html">${row.failed ? 'Try again' : 'Send money'}</a>`}
+        ${row.person && html`<a class="button button-soft" href="transfers.html?again=${encodeURIComponent(row.id)}">${row.failed ? 'Try again' : row.incoming ? 'Send money' : 'Send again'}</a>`}
       </div>`;
   });
 </script>
-<script src="js/app.js?v=2.1.0" defer></script>
+<script src="js/app.js?v=2.2.0" defer></script>
 </body>
 </html>
