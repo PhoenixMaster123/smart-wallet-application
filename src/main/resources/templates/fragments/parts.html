@@ -34,7 +34,7 @@
 
 <!--/* Initials on a colour of their own, under the picture if there is one. A link
        that no longer works then leaves the initials instead of an empty circle. */-->
-<span th:fragment="avatar(name, picture)" class="avatar" aria-hidden="true" th:classappend="|tone-${@format.tone(name)}|"><span th:text="${@format.initials(name)}">VT</span><img alt="" referrerpolicy="no-referrer" th:unless="${#strings.isEmpty(picture)}" th:src="${picture}"></span>
+<span th:fragment="avatar(name, picture)" class="avatar" aria-hidden="true" th:classappend="|tone-${@format.tone(name)}|"><span th:text="${@format.initials(name)}">VT</span><img alt="" loading="lazy" referrerpolicy="no-referrer" th:unless="${#strings.isEmpty(picture)}" th:src="${picture}"></span>
 
 <!--/* An amount with its sign. Money in is green; money out stays neutral, because
        spending is normal and not an error. */-->

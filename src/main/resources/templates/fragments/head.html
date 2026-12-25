@@ -1,9 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:fragment="head(title)">
+<!--/* `top` is the colour at the top of the page, 'canvas' or 'hero' in css/tokens.css. The browser of
+       a phone goes on with it above the page. js/theme.js takes the second one in the dark theme. */-->
+<head th:fragment="head(title, top)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title th:text="|${title} - Smart Wallet|">Smart Wallet</title>
+    <meta name="theme-color" content="#f2f1f8" data-dark="#100e24" th:if="${top == 'canvas'}">
+    <meta name="theme-color" content="#1c1850" data-dark="#241f68" th:if="${top == 'hero'}">
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <script th:src="@{/js/theme.js}"></script>
     <link rel="stylesheet" th:href="@{/css/tokens.css}">

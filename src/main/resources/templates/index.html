@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6">
-<head th:replace="~{fragments/head :: head('Welcome')}"></head>
+<head th:replace="~{fragments/head :: head('Welcome', 'hero')}"></head>
 <body class="front">
 <header class="front-top">
-    <a class="brand" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+    <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
     <a class="button button-ghost" th:href="@{/login}" sec:authorize="isAnonymous()">Log in</a>
 </header>
 <main class="front-main">
