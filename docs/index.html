@@ -12,8 +12,9 @@
     --border: #e2e5ea;
     --ink: #14171c;
     --ink-soft: #5b636e;
-    --accent: #1f7a5a;
-    --accent-soft: #e6f2ee;
+    --accent: #5a4fcf;
+    --accent-soft: #eceafb;
+    --on-accent: #ffffff;
     --code-bg: #f0f2f5;
     --shadow: 0 1px 2px rgba(20, 23, 28, .06), 0 8px 24px rgba(20, 23, 28, .05);
   }
@@ -25,8 +26,9 @@
       --border: #272d36;
       --ink: #e8eaed;
       --ink-soft: #98a1ad;
-      --accent: #4ec49a;
-      --accent-soft: #16302743;
+      --accent: #a49cff;
+      --accent-soft: #2d2960;
+      --on-accent: #15132f;
       --code-bg: #1e242c;
       --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .3);
     }
@@ -176,7 +178,7 @@
   .cta {
     display: inline-block;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     text-decoration: none;
     font-weight: 600;
     font-size: 15px;
@@ -213,9 +215,9 @@
 <h2>The demo</h2>
 
 <p>
-  <a href="app/index.html">The console</a> published alongside these docs is the
-  application's own Thymeleaf markup and stylesheets, running against a seeded
-  registry in your browser. There is no backend behind a static host, so the
+  <a href="app/index.html">The demo</a> published alongside these docs has the
+  application's own pages and stylesheets, running against sample data in your
+  browser. There is no backend behind a static host, so the
   services in <code>src/main/java/app</code> are reproduced in JavaScript: the same
   arithmetic, the same failure reasons, the same order of checks.
 </p>
@@ -223,19 +225,19 @@
 <div class="grid">
   <div class="card">
     <h3>What works</h3>
-    <p>Sign in, register new accounts, transfer funds, top up a wallet, switch a wallet off, upgrade or downgrade a tier, edit your profile, and read the transaction and subscription history.</p>
+    <p>Sign in, register new accounts, send money, add money to a wallet, freeze it, change your plan, edit your profile, and read your activity and analytics. In light and dark.</p>
   </div>
   <div class="card">
     <h3>Seeded state</h3>
-    <p><code>example</code> with a 20.00 EUR main wallet on the DEFAULT tier. An admin account, <code>admin</code>, also exists to manage users and inspect roles.</p>
+    <p><code>example</code> on the Premium plan, with two months of payments behind it. An admin account, <code>admin</code>, also exists to manage users.</p>
   </div>
   <div class="card">
     <h3>Where state lives</h3>
-    <p>In <code>sessionStorage</code>, so a reload keeps your balance and a new tab starts clean. Nothing is sent to a server.</p>
+    <p>In <code>sessionStorage</code>, so a new tab starts clean. Reloading a page starts the demo over. Nothing is sent to a server.</p>
   </div>
   <div class="card">
     <h3>Admin functions</h3>
-    <p>Signing in as <code>admin</code> unlocks the Admin Users console in the sidebar, allowing user status toggling and role switching.</p>
+    <p>Signing in as <code>admin</code> adds the Users and Reports pages, where accounts can be deactivated and roles changed.</p>
   </div>
 </div>
 
@@ -252,7 +254,7 @@
   </div>
   <div class="card">
     <h3>Subscriptions</h3>
-    <p>Default, Premium and Ultimate tiers on a monthly or yearly period. Upgrading charges the chosen wallet and completes the previous subscription.</p>
+    <p>Standard, Premium and Ultimate plans on a monthly or yearly period. Switching charges the chosen wallet and completes the previous subscription.</p>
   </div>
   <div class="card">
     <h3>Notifications</h3>
@@ -347,9 +349,11 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/</code></td><td>Public</td><td>Landing page</td></tr>
     <tr><td><span class="method">GET</span> <code>/login</code></td><td>Public</td><td>Sign in</td></tr>
     <tr><td><span class="method">GET</span> <code>/register</code></td><td>Public</td><td>Create an account</td></tr>
-    <tr><td><span class="method">GET</span> <code>/home</code></td><td>User</td><td>Dashboard: profile, main wallet, subscription</td></tr>
-    <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send funds to another user</td></tr>
+    <tr><td><span class="method">GET</span> <code>/home</code></td><td>User</td><td>Balance, latest activity, spending and plan</td></tr>
+    <tr><td><span class="method">GET</span> <code>/wallets</code></td><td>User</td><td>Every wallet and its balance</td></tr>
+    <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send money to another user</td></tr>
     <tr><td><span class="method">GET</span> <code>/transactions</code></td><td>User</td><td>Transaction history</td></tr>
+    <tr><td><span class="method">GET</span> <code>/analytics</code></td><td>User</td><td>Money in and out, by week, category and recipient</td></tr>
     <tr><td><span class="method">GET</span> <code>/subscriptions</code></td><td>User</td><td>Compare and buy a tier</td></tr>
     <tr><td><span class="method">GET</span> <code>/subscriptions/history</code></td><td>User</td><td>Past subscriptions</td></tr>
     <tr><td><span class="method">GET</span> <code>/users/{id}/profile</code></td><td>Self or admin</td><td>View and edit a profile</td></tr>
@@ -366,7 +370,7 @@ java -jar target/smart-wallet-application-*.jar \
 <ul>
   <li><strong>Persistence</strong> — Spring Data JPA over MySQL, schema managed by Hibernate.</li>
   <li><strong>Security</strong> — form login backed by <code>UserDetailsService</code>, with method-level <code>@PreAuthorize</code> guarding admin and per-user routes.</li>
-  <li><strong>Views</strong> — Thymeleaf templates with the Spring Security dialect.</li>
+  <li><strong>Views</strong> — Thymeleaf templates with the Spring Security dialect. Every page shares one frame, in <code>templates/fragments</code>.</li>
   <li><strong>Events</strong> — a successful charge publishes an application event that the email and gift listeners handle asynchronously.</li>
   <li><strong>Service calls</strong> — OpenFeign clients for the notification service, written to tolerate it being unavailable.</li>
 </ul>
