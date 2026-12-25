@@ -59,6 +59,7 @@ public class DtoMapper {
                 .failed(failed)
                 .failureReason(transaction.getFailureReason())
                 .note(transaction.getNote())
+                .card(transaction.getCard() == null ? null : transaction.getCard().label())
                 .icon(category.getIcon())
                 .createdOn(transaction.getCreatedOn());
 
@@ -83,6 +84,9 @@ public class DtoMapper {
                     .action(category.getWording())
                     .conversion(transaction.getConversion())
                     .otherSide(incoming ? "You exchanged" : "You got");
+            case GROCERIES, RESTAURANTS, TRANSPORT, SHOPPING, ENTERTAINMENT, HEALTH, TRAVEL, BILLS -> row
+                    .title(transaction.getCounterparty())
+                    .action(category.getWording());
             default -> row
                     .title(transaction.getDescription())
                     .action(incoming ? "Received" : "Paid");
