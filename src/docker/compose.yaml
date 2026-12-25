@@ -1,0 +1,48 @@
+# The application together with its database:
+#
+#   docker compose -f src/docker/compose.yaml up --build
+#
+# Then open http://localhost:8080. The data stays in a volume between runs;
+# add -v to "docker compose down" to start over.
+name: smart-wallet
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: src/docker/Dockerfile
+    image: smart-wallet
+    # Only reachable from this machine, because the app creates a demo account
+    # whose password is public. See DEMO_USER_PASSWORD below before widening it.
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:mysql://db:3306/smart_wallet_app
+      DB_USERNAME: wallet
+      DB_PASSWORD: ${DB_PASSWORD:-wallet}
+      # Read once, when the demo account is created on the first start. It does
+      # not change the password in a volume that already exists.
+      USERS_DEFAULTUSER_PASSWORD: ${DEMO_USER_PASSWORD:-123123}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: smart_wallet_app
+      MYSQL_USER: wallet
+      MYSQL_PASSWORD: ${DB_PASSWORD:-wallet}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    # No published port, so it does not collide with a MySQL already running
+    # on the host.
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:

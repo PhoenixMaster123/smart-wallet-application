@@ -45,6 +45,33 @@ java -jar target/smart-wallet-application-*.jar \
   --spring.jpa.hibernate.ddl-auto=create-drop
 ```
 
+### In Docker
+
+Needs only Docker. This starts the app together with its own MySQL:
+
+```bash
+docker compose -f src/docker/compose.yaml up --build
+```
+
+Set `APP_PORT` if 8080 is taken.
+
+The app is published on `127.0.0.1` only, because on its first start it creates a
+demo account (`Vik1234`) with a password anyone can read here. To use another
+password, set `DEMO_USER_PASSWORD` **before that first start**. It has no effect
+on a database that already holds the account; `docker compose -f
+src/docker/compose.yaml down -v` deletes the database and all its data, so the
+next start creates the account again.
+
+To run only the app against a database you already have, build the image and pass
+the connection in:
+
+```bash
+docker build -f src/docker/Dockerfile -t smart-wallet .
+docker run -p 127.0.0.1:8080:8080 \
+  -e DB_URL='jdbc:mysql://host.docker.internal:3306/smart_wallet_app?createDatabaseIfNotExist=true' \
+  -e DB_USERNAME=root -e DB_PASSWORD=... smart-wallet
+```
+
 ## Profiles
 
 `dev` is active by default. Deploy with `--spring.profiles.active=prod` and
@@ -58,7 +85,8 @@ supply `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` as environment variables.
 ```
 
 Both run in CI on every push and pull request against `master`, followed by a
-smoke test that boots the packaged jar. Checkstyle rules live in
+smoke test that boots the packaged jar. A second job builds the Docker image and
+starts it with MySQL. Checkstyle rules live in
 `config/checkstyle/checkstyle.xml`.
 
 ## Layout
