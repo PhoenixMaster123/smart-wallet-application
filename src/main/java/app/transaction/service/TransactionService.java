@@ -5,6 +5,7 @@ import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
+import app.transaction.repository.PaidByCard;
 import app.transaction.repository.TransactionRepository;
 import app.transaction.repository.TransactionSearch;
 import app.user.model.User;
@@ -21,7 +22,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class TransactionService {
@@ -95,6 +98,12 @@ public class TransactionService {
     /** All of them, the newest first. */
     public List<Transaction> searchAll(UUID userId, TransactionFilter filter) {
         return transactionRepository.findAll(TransactionSearch.of(userId, filter, LocalDate.now()), NEWEST_FIRST);
+    }
+
+    /** What the user has paid with each card since then. Cards that have not paid anything are missing. */
+    public Map<UUID, BigDecimal> getPaidByCard(UUID userId, LocalDateTime since) {
+        return transactionRepository.sumByCard(userId, since).stream()
+                .collect(Collectors.toMap(PaidByCard::card, PaidByCard::total));
     }
 
     public List<Transaction> getLatestByWallet(UUID userId, UUID walletId, int count) {

@@ -82,6 +82,10 @@ public class Transaction {
     @Embedded
     private Conversion conversion;
 
+    /** Null if it was no card payment. */
+    @Embedded
+    private CardUsed card;
+
     @Column(nullable = false)
     private LocalDateTime createdOn;
 }

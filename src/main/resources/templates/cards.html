@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Cards', 'cards', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <div class="cards">
+        <section class="panel wallet" th:each="card : ${cards}"
+                 th:with="frozen=${card.status.name() == 'FROZEN'}, used=${card.status.name() == 'USED'}, currency=${card.wallet.currency}, spent=${spentThisMonth.get(card.id)}, pay=|pay-${card.id}|, limit=|limit-${card.id}|, delete=|delete-${card.id}|"
+                 th:aria-labelledby="|name-${card.id}|">
+            <div class="paycard" th:classappend="|paycard-${#strings.toLowerCase(card.colour.name())}${frozen or used ? ' paycard-off' : ''}|">
+                <svg class="paycard-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>
+                <h2 th:id="|name-${card.id}|" th:text="${card.name}">Everyday</h2>
+                <span class="badge" th:if="${frozen}"><svg th:replace="~{fragments/parts :: icon('snowflake')}"></svg>Frozen</span>
+                <span class="badge" th:if="${used}">Used</span>
+                <span class="badge" th:if="${card.singleUse and !frozen and !used}">Single use</span>
+                <p class="paycard-number num"><span class="sr-only">Card ending in</span><span aria-hidden="true">••••</span> <span th:text="${card.lastFour}">0421</span></p>
+                <p class="paycard-wallet" th:text="${card.wallet.nickname}">Vault Zero</p>
+            </div>
+
+            <div class="meter" th:with="reached=${card.monthlyLimit != null and spent >= card.monthlyLimit}">
+                <p><span class="muted">Spent this month</span><span class="num" th:text="${@format.money(spent, currency)} + (${card.monthlyLimit == null} ? '' : ' of ' + ${@format.money(card.monthlyLimit, currency)})">€32.50 of €100.00</span></p>
+                <div class="bar" aria-hidden="true" th:if="${card.monthlyLimit != null and spent.signum() > 0}"><span th:styleappend="|width: ${reached ? 100 : spent.doubleValue() / card.monthlyLimit.doubleValue() * 100}%|"></span></div>
+                <div class="bar" aria-hidden="true" th:if="${card.monthlyLimit != null and spent.signum() == 0}"></div>
+                <p class="hint" th:if="${reached and !used}" th:text="|The limit is reached. It starts again on ${@format.date(nextMonth)}.|">The limit is reached. It starts again on 1 Jan 2027.</p>
+            </div>
+
+            <div class="button-row">
+                <button class="button button-small" type="button" th:data-open="${pay}">Try a payment</button>
+                <form th:unless="${used}" th:action="@{/cards/{id}/frozen(id=${card.id})}" th:method="patch">
+                    <input type="hidden" name="frozen" th:value="${!frozen}">
+                    <button class="button button-soft button-small" type="submit" th:text="${frozen} ? 'Unfreeze' : 'Freeze'">Freeze</button>
+                </form>
+                <details class="menu">
+                    <summary class="icon-button" th:aria-label="|More for ${card.name}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
+                    <div class="menu-panel">
+                        <button type="button" th:unless="${used}" th:data-open="${limit}"><svg th:replace="~{fragments/parts :: icon('gauge')}"></svg><span th:text="${card.monthlyLimit == null} ? 'Set a monthly limit' : 'Change the limit'">Set a monthly limit</span></button>
+                        <button type="button" th:data-open="${delete}"><svg th:replace="~{fragments/parts :: icon('trash-2')}"></svg>Delete</button>
+                    </div>
+                </details>
+            </div>
+
+            <dialog class="dialog" th:id="${pay}" th:aria-labelledby="|${pay}-title|" th:data-open-now="${rejected.isFor(pay)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${pay}, |Pay with ${card.name}|)}"></div>
+                <p class="muted">The shops are made up, like the money. What you pay there shows up in your activity and analytics.</p>
+                <form class="form" method="post" th:action="@{/cards/{id}/payments(id=${card.id})}" novalidate>
+                    <div th:replace="~{fragments/forms :: amount(${pay}, 'amount', 'Amount')}"></div>
+                    <div class="field">
+                        <label th:for="|${pay}-shop|">Shop</label>
+                        <select class="input" name="shop" th:id="|${pay}-shop|" th:aria-describedby="|${pay}-shop-error|"
+                                th:aria-invalid="${rejected.has(pay, 'shop')} ? 'true'">
+                            <option th:each="shop : ${shops}" th:value="${shop.name()}" th:selected="${shop.name() == rejected.value(pay, 'shop', 'CORNER_MARKET')}"
+                                    th:text="|${shop.displayName} (${#strings.toLowerCase(shop.category.label)})|">Corner Market (groceries)</option>
+                        </select>
+                        <p class="error" th:id="|${pay}-shop-error|" th:if="${rejected.has(pay, 'shop')}" th:text="${rejected.error(pay, 'shop')}">Choose a shop</p>
+                    </div>
+                    <p class="hint" th:if="${frozen or used}" th:text="${used} ? 'This card was already used, so it will decline the payment.' : 'This card is frozen, so it will decline the payment.'">This card is frozen, so it will decline the payment.</p>
+                    <button class="button button-wide" type="submit">Pay</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:unless="${used}" th:id="${limit}" th:aria-labelledby="|${limit}-title|" th:data-open-now="${rejected.isFor(limit)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${limit}, |Monthly limit for ${card.name}|)}"></div>
+                <form class="form" th:action="@{/cards/{id}/limit(id=${card.id})}" th:method="put" novalidate>
+                    <div th:replace="~{fragments/forms :: amount(${limit}, 'limit', 'The most it may pay in a month')}"></div>
+                    <p class="hint"><th:block th:if="${card.monthlyLimit != null}" th:text="|It is ${@format.money(card.monthlyLimit, currency)} now. |">It is €300.00 now. </th:block>Payments beyond it are declined. It starts again on the first of each month.</p>
+                    <button class="button button-wide" type="submit">Save limit</button>
+                </form>
+                <form th:if="${card.monthlyLimit != null}" th:action="@{/cards/{id}/limit(id=${card.id})}" th:method="delete">
+                    <button class="button button-soft button-wide" type="submit">Remove the limit</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:id="${delete}" th:aria-labelledby="|${delete}-title|">
+                <div th:replace="~{fragments/forms :: dialog-head(${delete}, |Delete ${card.name}?|)}"></div>
+                <p class="muted">The card stops working at once and cannot be brought back. What it has paid stays in your activity.</p>
+                <form th:action="@{/cards/{id}(id=${card.id})}" th:method="delete">
+                    <button class="button button-danger button-wide" type="submit">Delete card</button>
+                </form>
+            </dialog>
+        </section>
+
+        <section class="wallet-more">
+            <svg th:replace="~{fragments/parts :: icon('credit-card')}"></svg>
+            <p th:text="|${cards.empty ? 'No cards yet' : (count == 0 ? 'No cards in use' : (count == 1 ? '1 card in use' : count + ' cards in use'))}. Your ${plan.displayName} plan includes ${plan.cardLimitLabel}.|">1 card in use. Your Premium plan includes 3 cards.</p>
+            <button class="button button-soft" type="button" data-open="new-card" th:if="${canCreate}">Create a card</button>
+            <a class="button button-soft" th:href="@{/subscriptions}" th:unless="${canCreate or plan.name() == 'ULTIMATE'}">See larger plans</a>
+
+            <dialog class="dialog" id="new-card" aria-labelledby="new-card-title" th:if="${canCreate}" th:data-open-now="${rejected.isFor('new-card')} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head('new-card', 'Create a card')}"></div>
+                <form class="form" method="post" th:action="@{/cards}" novalidate>
+                    <div th:replace="~{fragments/forms :: text('new-card', 'name', 'Name', '', 'Everyday, travel, online shops', 30)}"></div>
+                    <div class="field">
+                        <label for="new-card-wallet">Pays from</label>
+                        <select class="input" id="new-card-wallet" name="wallet" aria-describedby="new-card-wallet-error"
+                                th:aria-invalid="${rejected.has('new-card', 'wallet')} ? 'true'">
+                            <option th:each="wallet : ${wallets}" th:with="usable=${wallet.status.name() == 'ACTIVE'}" th:value="${wallet.id}" th:disabled="${!usable}"
+                                    th:selected="${usable and #strings.toString(wallet.id) == rejected.value('new-card', 'wallet', '')}"
+                                    th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${usable ? '' : ' (frozen)'}|">Vault Zero, €36.03</option>
+                        </select>
+                        <p class="error" id="new-card-wallet-error" th:if="${rejected.has('new-card', 'wallet')}" th:text="${rejected.error('new-card', 'wallet')}">Choose a wallet</p>
+                    </div>
+                    <fieldset class="field swatches" th:aria-describedby="new-card-colour-error">
+                        <legend class="label">Colour</legend>
+                        <label class="swatch" th:each="colour : ${colours}" th:classappend="|paycard-${#strings.toLowerCase(colour.name())}|" th:title="${colour.label}">
+                            <input type="radio" name="colour" th:value="${colour.name()}" th:checked="${colour.name() == rejected.value('new-card', 'colour', nextColour)}">
+                            <svg th:replace="~{fragments/parts :: icon('check')}"></svg>
+                            <span class="sr-only" th:text="${colour.label}">Iris</span>
+                        </label>
+                        <p class="error" id="new-card-colour-error" th:if="${rejected.has('new-card', 'colour')}" th:text="${rejected.error('new-card', 'colour')}">Choose a colour</p>
+                    </fieldset>
+                    <div class="field">
+                        <label class="switch">Single use<input type="checkbox" name="singleUse" value="true" aria-describedby="new-card-single" th:checked="${rejected.value('new-card', 'singleUse', '') == 'true'}"></label>
+                        <p class="hint" id="new-card-single">It stops working after its first payment. Good for shops you do not know.</p>
+                    </div>
+                    <button class="button button-wide" type="submit">Create card</button>
+                </form>
+            </dialog>
+        </section>
+    </div>
+</main>
+</body>
+</html>

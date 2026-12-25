@@ -963,6 +963,7 @@ summary.chip .icon {
 }
 
 .dialog-head .icon-button {
+  flex: none;
   background: var(--inset);
 }
 
@@ -1057,6 +1058,158 @@ summary.chip .icon {
   max-width: 30ch;
   color: var(--ink-2);
   text-wrap: balance;
+}
+
+/* ------------------------------------------------------------------ cards */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 20px;
+}
+
+/* A payment card. Its colour is the same in both themes, like that of a real one. */
+.paycard {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  gap: 0 12px;
+  align-items: end;
+  aspect-ratio: 1.586;
+  padding: 18px 20px;
+  overflow: hidden;
+  border-radius: var(--round-m);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
+  color: #fff;
+  isolation: isolate;
+}
+
+.paycard-indigo { --card: #2b2377; }
+.paycard-iris { --card: #5a4fcf; }
+.paycard-pine { --card: #0a644b; }
+.paycard-berry { --card: #a62549; }
+.paycard-ocean { --card: #17598f; }
+.paycard-graphite { --card: #454b66; }
+
+/* The mark of the app, larger than the card and cut off by it */
+.paycard-mark {
+  position: absolute;
+  z-index: -1;
+  top: 14%;
+  right: -7%;
+  width: 62%;
+  height: 116%;
+  max-width: none;
+  color: rgb(255 255 255 / .1);
+}
+
+.paycard h2 {
+  align-self: start;
+  font: 500 1.0625rem / 1.4 var(--font-display);
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
+.paycard .badge {
+  align-self: start;
+  background: rgb(0 0 0 / .28);
+  color: #fff;
+}
+
+.paycard-number {
+  grid-row: 3;
+  font-size: var(--text-l);
+  font-weight: 500;
+  letter-spacing: .04em;
+}
+
+.paycard-wallet {
+  grid-row: 3;
+  grid-column: 2;
+  max-width: 15ch;
+  overflow: hidden;
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paycard-off {
+  filter: grayscale(.9);
+}
+
+.cards .menu {
+  margin: -4px -10px -4px auto;
+}
+
+/* How much of something is used up */
+.meter {
+  display: grid;
+  gap: 8px;
+}
+
+.meter > p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+.meter p .num {
+  font-weight: 600;
+}
+
+/* Colours to pick from. The chosen one has a tick. */
+.swatches {
+  grid-template-columns: repeat(auto-fill, 44px);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatches legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.swatches .error {
+  grid-column: 1 / -1;
+}
+
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--card);
+  color: #fff;
+}
+
+.swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch .icon {
+  visibility: hidden;
+}
+
+.swatch:has(:checked) .icon {
+  visibility: visible;
+}
+
+.swatch:has(:focus-visible) {
+  outline: 3px solid var(--iris);
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------------------------ plans */

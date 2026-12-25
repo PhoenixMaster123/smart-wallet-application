@@ -41,11 +41,23 @@ public class DialogForms {
      */
     public String submit(String dialog, BindingResult form, RedirectAttributes redirect, String page,
                          Supplier<String> action) {
+        return submitAndLeave(dialog, form, redirect, page, () -> {
+            redirect.addFlashAttribute(NOTICE, action.get());
+
+            return page;
+        });
+    }
+
+    /**
+     * For a form that leads on to another page, which then shows what happened.
+     *
+     * @param action does what the form asks for and returns the address of that page
+     */
+    public String submitAndLeave(String dialog, BindingResult form, RedirectAttributes redirect, String page,
+                                 Supplier<String> action) {
         if (!form.hasErrors()) {
             try {
-                redirect.addFlashAttribute(NOTICE, action.get());
-
-                return "redirect:" + page;
+                return "redirect:" + action.get();
             } catch (RejectedException e) {
                 form.rejectValue(e.getField(), "rejected", e.getMessage());
             }

@@ -91,21 +91,7 @@ public class WalletService {
 
         Wallet wallet = lock(getById(walletId));
         boolean own = isWalletOwnedByUser(user, wallet);
-
-        Transaction transaction = Transaction.builder()
-                .owner(user)
-                .sender(wallet.getId().toString())
-                .receiver(SMART_WALLET_IDENTIFIER)
-                .amount(amount)
-                .currency(own ? wallet.getCurrency() : ExchangeRates.EURO)
-                .type(TransactionType.WITHDRAWAL)
-                .description(purpose.description())
-                .category(purpose.category())
-                .counterparty(purpose.counterparty())
-                .note(purpose.note())
-                .conversion(purpose.conversion())
-                .createdOn(LocalDateTime.now())
-                .build();
+        Transaction transaction = startWithdrawal(user, wallet, amount, purpose);
 
         // Ownership is checked first: who the wallet belongs to decides whether the
         // caller may see anything about it at all, before its balance leaks a reason.
@@ -139,6 +125,39 @@ public class WalletService {
         transaction.setBalanceLeft(own ? wallet.getBalance() : BigDecimal.ZERO);
 
         return transactionService.upsert(transaction);
+    }
+
+    /** Records a payment that was turned down before it came to the wallet. */
+    @Transactional
+    public Transaction decline(User user, UUID walletId, BigDecimal amount, Purpose purpose, String reason) {
+
+        Wallet wallet = getOwn(user, walletId);
+
+        Transaction transaction = startWithdrawal(user, wallet, amount, purpose);
+        transaction.setStatus(TransactionStatus.FAILED);
+        transaction.setFailureReason(reason);
+        transaction.setBalanceLeft(wallet.getBalance());
+
+        return transactionService.upsert(transaction);
+    }
+
+    /** The entry for money that is to leave a wallet. How that went is still missing. */
+    private Transaction startWithdrawal(User user, Wallet wallet, BigDecimal amount, Purpose purpose) {
+        return Transaction.builder()
+                .owner(user)
+                .sender(wallet.getId().toString())
+                .receiver(SMART_WALLET_IDENTIFIER)
+                .amount(amount)
+                .currency(isWalletOwnedByUser(user, wallet) ? wallet.getCurrency() : ExchangeRates.EURO)
+                .type(TransactionType.WITHDRAWAL)
+                .description(purpose.description())
+                .category(purpose.category())
+                .counterparty(purpose.counterparty())
+                .note(purpose.note())
+                .conversion(purpose.conversion())
+                .card(purpose.card())
+                .createdOn(LocalDateTime.now())
+                .build();
     }
 
     public boolean isWalletOwnedByUser(User user, Wallet wallet) {
@@ -308,6 +327,12 @@ public class WalletService {
     private Wallet getById(UUID walletId) {
         return walletRepository.findById(walletId)
                 .orElseThrow(() -> notFound(walletId));
+    }
+
+    /** All wallets of the user. Until the transaction ends, everybody else who asks for them has to wait. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Wallet> lockAllOf(User user) {
+        return walletRepository.lockAllByOwnerId(user.getId());
     }
 
     /** Two wallets of the user that nobody else can change until the transaction ends, in the given order. */

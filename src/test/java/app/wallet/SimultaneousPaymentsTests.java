@@ -1,5 +1,9 @@
 package app.wallet;
 
+import app.card.model.Card;
+import app.card.model.CardColour;
+import app.card.model.Shop;
+import app.card.service.CardService;
 import app.exchange.service.ExchangeService;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
@@ -12,6 +16,7 @@ import app.user.service.UserService;
 import app.wallet.model.Wallet;
 import app.wallet.repository.WalletRepository;
 import app.wallet.service.WalletService;
+import app.web.dto.CardRequest;
 import app.web.dto.ExchangeRequest;
 import app.web.dto.RegisterRequest;
 import app.web.dto.TransferRequest;
@@ -66,6 +71,9 @@ public class SimultaneousPaymentsTests {
     private ExchangeService exchangeService;
 
     @Autowired
+    private CardService cardService;
+
+    @Autowired
     private WalletRepository walletRepository;
 
     @Autowired
@@ -86,7 +94,7 @@ public class SimultaneousPaymentsTests {
     @AfterEach
     void cleanUp() {
         for (User user : users) {
-            for (String table : List.of("transaction", "subscription", "wallet")) {
+            for (String table : List.of("transaction", "card", "subscription", "wallet")) {
                 jdbcTemplate.update("delete from " + table
                         + " where owner_id in (select id from users where username = ?)", user.getUsername());
             }
@@ -237,6 +245,47 @@ public class SimultaneousPaymentsTests {
         assertThat(atOnce(exchanges)).hasSize(8);
         assertThat(balanceOf(walletOf(dora))).isEqualByComparingTo("19.44");
         assertThat(balanceOf(dollars.getId())).isEqualByComparingTo("20.48");
+    }
+
+    @Test
+    @DisplayName("Four payments with a single-use card: one goes through")
+    void whenASingleUseCardPaysTogether_thenItPaysOnce() throws Exception {
+        Card card = createCard("Online shop", true);
+
+        List<Transaction> results = atOnce(Collections.nCopies(4, () -> pay(card, "5.00")));
+
+        assertThat(results).filteredOn(result -> result.getStatus() == TransactionStatus.SUCCEEDED).hasSize(1);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("15.00");
+    }
+
+    @Test
+    @DisplayName("Six payments of 3.00 with a limit of 10.00: three go through")
+    void whenPaymentsWithOneCardArriveTogether_thenTheLimitHolds() throws Exception {
+        Card card = createCard("Everyday", false);
+        cardService.setLimit(dora, card.getId(), new BigDecimal("10.00"));
+
+        List<Transaction> results = atOnce(Collections.nCopies(6, () -> pay(card, "3.00")));
+
+        assertThat(results).filteredOn(result -> result.getStatus() == TransactionStatus.SUCCEEDED).hasSize(3);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("11.00");
+    }
+
+    @Test
+    @DisplayName("Four requests for the only card of the plan create one")
+    void whenCardsAreCreatedTogether_thenThePlanIsNotExceeded() throws Exception {
+        List<Card> created = atOnce(Collections.nCopies(4, orNull(() -> createCard("Everyday", false))));
+
+        assertThat(created).filteredOn(Objects::nonNull).hasSize(1);
+        assertThat(cardService.getAll(dora.getId())).hasSize(1);
+    }
+
+    private Card createCard(String name, boolean singleUse) {
+        return cardService.create(dora, CardRequest.builder()
+                .name(name).wallet(walletOf(dora)).colour(CardColour.IRIS).singleUse(singleUse).build());
+    }
+
+    private Transaction pay(Card card, String amount) {
+        return cardService.pay(dora, card.getId(), Shop.CORNER_MARKET, new BigDecimal(amount));
     }
 
     private Wallet openDollars() {

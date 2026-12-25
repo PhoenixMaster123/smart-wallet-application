@@ -22,6 +22,7 @@
                 <div th:if="${movement.conversion.fee != null and movement.conversion.fee.signum() > 0}"><dt>Fee</dt><dd class="num" th:text="${@format.money(movement.conversion.fee, movement.paidIn)}">€0.50</dd></div>
             </th:block>
             <div><dt>Date</dt><dd th:text="${@format.dateTime(movement.createdOn)}">24 Dec 2026, 18:30</dd></div>
+            <div th:if="*{card}"><dt>Card</dt><dd th:text="*{card}">Everyday •• 0421</dd></div>
             <div th:if="${wallet}"><dt>Wallet</dt><dd th:text="${wallet}">Vault Zero</dd></div>
             <div><dt>Balance after</dt><dd class="num" th:text="${@format.money(movement.balanceLeft, movement.currency)}">€7.25</dd></div>
             <div>
@@ -32,6 +33,7 @@
     </section>
     <div class="button-row">
         <a class="button" th:href="@{/home}">Done</a>
+        <a class="button button-soft" th:href="@{/cards}" th:if="${movement.card}">See your cards</a>
         <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person}"
            th:text="${movement.failed} ? 'Try again' : (${movement.incoming} ? 'Send money' : 'Send again')">Send again</a>
     </div>
