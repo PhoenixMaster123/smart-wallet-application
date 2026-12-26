@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.18.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.18.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.18.0';
+} from './seed.js?v=2.19.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.19.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.19.0';
 
 export { localIso };
 
@@ -223,9 +223,12 @@ export function personNamed(username, field) {
   return user.active ? { user } : { field, error: `Payments with ${user.username} are not possible at the moment.` };
 }
 
+/** Returns the page that follows: a link that was opened before, or the home page. */
 export function signIn(user) {
+  const next = state.session.wanted ?? 'home.html';
   state.session = { userId: user.id };
   persist();
+  return next;
 }
 
 export function register(username, password, country) {
@@ -274,9 +277,8 @@ export function register(username, password, country) {
   state.users.push(newUser);
   state.wallets.push(defaultWallet);
   openPlan(newUser, 'DEFAULT', 'MONTHLY');
-  signIn(newUser);
 
-  return { user: newUser };
+  return { user: newUser, next: signIn(newUser) };
 }
 
 export function signOut() {
