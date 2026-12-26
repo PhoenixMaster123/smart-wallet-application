@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 
@@ -100,6 +101,18 @@ public class AnalyticsServiceUTest {
 
         assertThat(AnalyticsService.counterpartyOf(topUp, USERNAME))
                 .isEqualTo(AnalyticsService.PLATFORM_COUNTERPARTY);
+    }
+
+    @Test
+    @DisplayName("What a payment was worth when it was made counts, and today's rate only if that was not stored")
+    void whenAPaymentWasInAnotherCurrency_thenItCountsWithTheValueItHad() {
+        Transaction payment = transaction(TransactionType.WITHDRAWAL, "100.00", "Transfer example <> ivan123", 1);
+        payment.setCurrency(Currency.getInstance("USD"));
+        assertThat(analyticsService.inEuro(payment)).isEqualByComparingTo("93.50");
+
+        payment.setEuros(new BigDecimal("80.00"));
+
+        assertThat(analyticsService.inEuro(payment)).isEqualByComparingTo("80.00");
     }
 
     @Test

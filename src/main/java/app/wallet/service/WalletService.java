@@ -144,12 +144,16 @@ public class WalletService {
 
     /** The entry for money that is to leave a wallet. How that went is still missing. */
     private Transaction startWithdrawal(User user, Wallet wallet, BigDecimal amount, Purpose purpose) {
+
+        Currency currency = isWalletOwnedByUser(user, wallet) ? wallet.getCurrency() : ExchangeRates.EURO;
+
         return Transaction.builder()
                 .owner(user)
                 .sender(wallet.getId().toString())
                 .receiver(SMART_WALLET_IDENTIFIER)
                 .amount(amount)
-                .currency(isWalletOwnedByUser(user, wallet) ? wallet.getCurrency() : ExchangeRates.EURO)
+                .currency(currency)
+                .euros(exchangeRates.inEuro(amount, currency))
                 .type(TransactionType.WITHDRAWAL)
                 .description(purpose.description())
                 .category(purpose.category())
@@ -360,7 +364,7 @@ public class WalletService {
         return wallets;
     }
 
-    private Wallet getOwn(User user, UUID walletId) {
+    public Wallet getOwn(User user, UUID walletId) {
         return walletRepository.findById(walletId)
                 .filter(wallet -> isWalletOwnedByUser(user, wallet))
                 .orElseThrow(() -> notFound(walletId));

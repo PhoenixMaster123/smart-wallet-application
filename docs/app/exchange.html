@@ -42,7 +42,7 @@
         </dl>`}
       ${ready && quote.tooMuch && html`<p class="error">There is not that much in this wallet.</p>`}
       <button class="button button-wide" type="submit">${ready ? `${quote.converted ? 'Exchange' : 'Move'} ${money(quote.amount, quote.from)}` : 'Exchange'}</button>
-      ${quote.converted && html`<p class="hint">Rates of ${date(RATES_DATE)}</p>`}`;
+      ${quote.converted && html`<p class="hint">European Central Bank rates of ${date(RATES_DATE)}</p>`}`;
   }
 
   function hint(user, wallets) {

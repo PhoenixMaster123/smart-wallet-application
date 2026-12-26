@@ -52,6 +52,9 @@ public class Transaction {
     @Column(nullable = false)
     private Currency currency;
 
+    /** What the amount was worth in euros at that time. Null in older transactions. */
+    private BigDecimal euros;
+
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private TransactionType type;

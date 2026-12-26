@@ -18,6 +18,7 @@ import app.user.service.UserService;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.AskRequest;
+import app.web.dto.PayRequest;
 import app.web.dto.SplitRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -165,14 +166,17 @@ public class PaymentRequestService {
         return request;
     }
 
-    /** Sends exactly what was asked for. */
+    /** Sends exactly what was asked for, for what the page said that it takes. */
     @Transactional
-    public Transaction pay(User payer, UUID requestId, UUID walletId) {
+    public Transaction pay(User payer, UUID requestId, PayRequest form) {
 
         PaymentRequest request = lockForPayer(payer, requestId);
+        Wallet into = request.getWallet();
+        Wallet from = walletService.getOwn(payer, form.getWallet());
+        exchangeRates.requireShown(form.getRatesDate(), into.getCurrency(), from.getCurrency(), "wallet");
 
         Transaction payment = walletService.payInto(
-                request.getWallet(), request.getAmount(), payer, walletId, request.getNote());
+                into, request.getAmount(), payer, from.getId(), request.getNote());
         answer(request, PaymentRequestStatus.PAID);
 
         return payment;

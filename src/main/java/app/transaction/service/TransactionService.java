@@ -2,6 +2,7 @@ package app.transaction.service;
 
 import app.event.TransactionRecorded;
 import app.exception.NotFoundException;
+import app.exchange.service.ExchangeRates;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
@@ -35,11 +36,14 @@ public class TransactionService {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdOn", "id");
 
     private final TransactionRepository transactionRepository;
+    private final ExchangeRates exchangeRates;
     private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
-    public TransactionService(TransactionRepository transactionRepository, ApplicationEventPublisher eventPublisher) {
+    public TransactionService(TransactionRepository transactionRepository, ExchangeRates exchangeRates,
+                              ApplicationEventPublisher eventPublisher) {
         this.transactionRepository = transactionRepository;
+        this.exchangeRates = exchangeRates;
         this.eventPublisher = eventPublisher;
     }
 
@@ -55,6 +59,7 @@ public class TransactionService {
                 .amount(amount)
                 .balanceLeft(balanceLeft)
                 .currency(currency)
+                .euros(exchangeRates.inEuro(amount, currency))
                 .type(type)
                 .status(status)
                 .description(purpose.description())
