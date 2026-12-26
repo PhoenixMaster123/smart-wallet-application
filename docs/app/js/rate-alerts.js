@@ -1,10 +1,10 @@
 // RateAlertService of the application: who wants to know when an exchange rate
 // gets somewhere. An alert is deleted when its owner is told.
 
-import { nowIso, persist, rows, uuid } from './store.js?v=2.20.0';
-import { rateOf } from './rates.js?v=2.20.0';
-import { rateNumber } from './format.js?v=2.20.0';
-import { tell } from './notifications.js?v=2.20.0';
+import { nowIso, persist, rows, uuid } from './store.js?v=2.21.0';
+import { rateOf } from './rates.js?v=2.21.0';
+import { rateNumber } from './format.js?v=2.21.0';
+import { tell } from './notifications.js?v=2.21.0';
 
 const LIMIT = 10;
 

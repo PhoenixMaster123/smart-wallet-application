@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Statement - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.21.0"></script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
+  <link rel="stylesheet" href="css/tokens.css?v=2.21.0">
+  <link rel="stylesheet" href="css/base.css?v=2.21.0">
+  <link rel="stylesheet" href="css/components.css?v=2.21.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.21.0">
+<script type="module" blocking="render">
+  import { nowIso, walletsOf } from './js/store.js?v=2.21.0';
+  import { page, html, icon, brandMark, fullName, movementOf } from './js/ui.js?v=2.21.0';
+  import { dateTime, dayAndMonth, money, monthAndYear, period } from './js/format.js?v=2.21.0';
+  import { currencyName } from './js/rates.js?v=2.21.0';
+  import { statementOf } from './js/statement.js?v=2.21.0';
+
+  const asked = new URLSearchParams(window.location.search);
+  let tabTitle = 'Statement';
+
+  const address = (wallet, month) => `statement.html?wallet=${wallet.id}&month=${month}`;
+
+  /** @param options an address and what to call it, for each */
+  function menu(label, options, current) {
+    return html`
+      <details class="menu">
+        <summary class="chip"><span>${label}</span>${icon('chevron-down')}</summary>
+        <div class="menu-panel">
+          ${options.map(([link, text]) => html`<a href="${link}" ${link === current && html`aria-current="true"`}>${icon('check')}<span>${text}</span></a>`)}
+        </div>
+      </details>`;
+  }
+
+  function line(row, balance) {
+    return html`
+      <tr role="row">
+        <td role="cell">${dayAndMonth(row.createdOn)}</td>
+        <td role="cell"><strong>${row.title}</strong> <span class="muted">${row.card ?? row.action}${row.note && ` “${row.note}”`}</span></td>
+        <td role="cell" class="num${row.incoming && ' gain'}">${row.incoming ? '+' : '-'}${money(row.amount, row.currency)}</td>
+        <td role="cell" class="num">${money(balance, row.currency)}</td>
+      </tr>`;
+  }
+
+  page('Statement', 'wallets', (user) => {
+    const wallets = walletsOf(user.id);
+    const wallet = wallets.find(({ id }) => id === asked.get('wallet')) ?? wallets[0];
+    const statement = statementOf(wallet, asked.get('month'));
+    const month = monthAndYear(statement.month);
+    const here = address(wallet, statement.month);
+    const name = fullName(user);
+    tabTitle = `Statement, ${wallet.nickname}, ${month}`;
+
+    return html`
+      <div class="stack sheet">
+        <div class="switches">
+          <div class="filters">
+            ${wallets.length > 1 && menu(wallet.nickname, wallets.map((other) => [address(other, statement.month), other.nickname]), here)}
+            ${statement.months.length > 1 && menu(month, statement.months.map((other) => [address(wallet, other), monthAndYear(other)]), here)}
+          </div>
+          <button class="button button-small" type="button" data-print>${icon('printer')}Print or save as PDF</button>
+        </div>
+
+        <section class="panel statement" aria-labelledby="statement-title">
+          <p class="brand on-paper" translate="no">${brandMark()}Smart Wallet</p>
+          <div class="statement-head">
+            <div>
+              <h2 id="statement-title">Statement for ${month}</h2>
+              <p class="muted">${period(statement.from, statement.to)}</p>
+            </div>
+            <div>
+              <p><strong>${name}</strong> ${name !== user.username && html`<span class="muted">${user.username}</span>`}</p>
+              <p class="muted">${wallet.nickname}, ${currencyName(wallet.currency)}</p>
+            </div>
+          </div>
+
+          <dl class="figures">
+            ${[['Opening balance', statement.opening], ['Money in', statement.moneyIn],
+              ['Money out', statement.moneyOut], ['Closing balance', statement.closing]].map(([label, amount]) => html`
+              <div class="figure"><dt>${label}</dt><dd class="num">${money(amount, wallet.currency)}</dd></div>`)}
+          </dl>
+
+          ${statement.movements.length > 0 ? html`
+            <table class="table statement-rows" role="table" aria-labelledby="statement-title">
+              <thead role="rowgroup">
+                <tr role="row"><th role="columnheader">Date</th><th role="columnheader">Description</th><th role="columnheader" class="num">Amount</th><th role="columnheader" class="num">Balance</th></tr>
+              </thead>
+              <tbody role="rowgroup">
+                ${statement.movements.map((movement, index) => line(movementOf(movement), statement.balances[index]))}
+              </tbody>
+            </table>` : html`<p>Nothing moved in this wallet in ${month}.</p>`}
+
+          <p class="muted small">Created on ${dateTime(nowIso())}. Smart Wallet is not a bank. The money in this app is made up.</p>
+        </section>
+      </div>`;
+  });
+
+  // The browser suggests it as the name of the file
+  document.title = `${tabTitle} - Smart Wallet`;
+</script>
+</head>
+<body>
+<script src="js/app.js?v=2.21.0" defer></script>
+</body>
+</html>

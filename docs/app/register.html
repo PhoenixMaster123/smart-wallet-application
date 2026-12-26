@@ -6,17 +6,17 @@
   <title>Create an account - Smart Wallet</title>
   <meta name="theme-color" content="#1c1850" data-dark="#241f68">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.20.0"></script>
+  <script src="js/theme.js?v=2.21.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.20.0">
-  <link rel="stylesheet" href="css/base.css?v=2.20.0">
-  <link rel="stylesheet" href="css/components.css?v=2.20.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.20.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.21.0">
+  <link rel="stylesheet" href="css/base.css?v=2.21.0">
+  <link rel="stylesheet" href="css/components.css?v=2.21.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.21.0">
 </head>
 <body class="sign">
 <div class="sign-side">
-  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.20.0#mark"></use></svg>Smart Wallet</a>
+  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.21.0#mark"></use></svg>Smart Wallet</a>
   <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
     <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
     <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
@@ -40,7 +40,7 @@
         <label for="password">Password</label>
         <div class="secret">
           <input class="input" type="password" autocomplete="new-password" id="password" name="password">
-          <button class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal><svg class="icon" aria-hidden="true"><use href="images/icons.svg?v=2.20.0#eye"></use></svg></button>
+          <button class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal><svg class="icon" aria-hidden="true"><use href="images/icons.svg?v=2.21.0#eye"></use></svg></button>
         </div>
         <p class="hint">8 to 64 characters. A few words are fine, spaces too. It stays in this browser tab.</p>
       </div>
@@ -58,9 +58,9 @@
   </div>
 </main>
 <script type="module">
-  import { accountNamed, currentUser, register } from './js/store.js?v=2.20.0';
-  import { nameProblem, newPasswordProblem } from './js/security.js?v=2.20.0';
-  import { onSubmit, open } from './js/ui.js?v=2.20.0';
+  import { accountNamed, currentUser, register } from './js/store.js?v=2.21.0';
+  import { nameProblem, newPasswordProblem } from './js/security.js?v=2.21.0';
+  import { onSubmit, open } from './js/ui.js?v=2.21.0';
 
   if (currentUser()) {
     open('home.html');
@@ -91,6 +91,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.20.0" defer></script>
+<script src="js/app.js?v=2.21.0" defer></script>
 </body>
 </html>
