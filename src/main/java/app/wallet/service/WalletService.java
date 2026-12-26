@@ -482,7 +482,7 @@ public class WalletService {
         lockAll(List.of(from, into));
         requireActive(from, "wallet");
 
-        if (!isActiveWallet(into)) {
+        if (!canReceive(into)) {
             throw cannotReceive("wallet", into.getOwner().getUsername());
         }
 
@@ -531,14 +531,18 @@ public class WalletService {
         List<Wallet> wallets = walletRepository.findByOwnerUsername(recipientUsername);
 
         return wallets.stream()
-                .filter(this::isActiveWallet)
+                .filter(this::canReceive)
                 .min(Comparator.comparing((Wallet wallet) -> !wallet.getCurrency().equals(currency))
                         .thenComparing(wallet -> !wallet.isMain())
                         .thenComparing(Wallet::getCreatedOn))
                 .orElseThrow(() -> wallets.isEmpty()
-                        ? new RejectedException("recipientUsername",
-                                "Nobody here is called %s. Check the spelling.".formatted(recipientUsername))
+                        ? RejectedException.unknownPerson("recipientUsername", recipientUsername)
                         : cannotReceive("recipientUsername", recipientUsername));
+    }
+
+    /** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */
+    private boolean canReceive(Wallet wallet) {
+        return isActiveWallet(wallet) && wallet.getOwner().isActive();
     }
 
     private static RejectedException cannotReceive(String field, String username) {

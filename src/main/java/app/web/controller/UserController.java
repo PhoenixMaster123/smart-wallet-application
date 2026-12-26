@@ -94,8 +94,9 @@ public class UserController {
         return modelAndView;
     }
 
+    // Nobody can lock themselves out, so there is always somebody left who can let the others in
     @PatchMapping("/{userId}/status")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') and #userId != principal.userId")
     public String switchUserStatus(@PathVariable UUID userId) {
 
         userService.switchStatus(userId);
@@ -105,7 +106,7 @@ public class UserController {
     }
 
     @PatchMapping("/{userId}/role")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') and #userId != principal.userId")
     public String switchUserRole(@PathVariable UUID userId) {
 
         userService.switchRole(userId);

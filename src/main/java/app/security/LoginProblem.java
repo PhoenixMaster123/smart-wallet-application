@@ -16,7 +16,10 @@ public enum LoginProblem {
     TOO_MANY_ATTEMPTS("/login?wait", "Too many wrong attempts. Wait 15 minutes, then try again."),
     DEACTIVATED("/login?deactivated", "This account is deactivated. Ask an administrator to activate it again."),
     TOO_LATE("/login?late", "That took too long. Log in again."),
-    ACCOUNT_CHANGED("/login?ended", "Your password or your account was changed. Log in again.");
+    ACCOUNT_CHANGED("/login?ended", "Your password or your account was changed. Log in again."),
+    OUTDATED("/login?outdated", "That page was open for too long, or your browser blocks cookies. Log in again."),
+    OUTDATED_REGISTRATION("/register?outdated",
+            "That page was open for too long, or your browser blocks cookies. Fill it in again.");
 
     /** Where the browser goes on. The page finds the problem again by the end of its address. */
     private final String page;

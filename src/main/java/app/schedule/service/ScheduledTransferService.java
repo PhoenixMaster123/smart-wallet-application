@@ -10,6 +10,7 @@ import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.user.model.User;
 import app.user.service.UserService;
+import app.utils.ComingDays;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.ScheduleRequest;
@@ -60,6 +61,7 @@ public class ScheduledTransferService {
         if (!form.getFirstDay().isAfter(LocalDate.now())) {
             throw new RejectedException("firstDay", "Choose a day from tomorrow on");
         }
+        ComingDays.requireInReach(form.getFirstDay(), "firstDay");
 
         Wallet wallet = walletService.lockOwn(owner, form.getWallet());
         walletService.requireActive(wallet, "wallet");
