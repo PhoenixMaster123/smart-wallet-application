@@ -5,6 +5,8 @@ import app.card.model.CardColour;
 import app.card.model.CardStatus;
 import app.card.model.Shop;
 import app.card.service.CardService;
+import app.pocket.model.Pocket;
+import app.pocket.service.PocketService;
 import app.security.UserData;
 import app.user.model.User;
 import app.user.service.UserService;
@@ -35,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/cards")
@@ -44,14 +47,16 @@ public class CardController {
 
     private final UserService userService;
     private final CardService cardService;
+    private final PocketService pocketService;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
-    public CardController(UserService userService, CardService cardService, DialogForms dialogForms,
-                          ViewFormat format) {
+    public CardController(UserService userService, CardService cardService, PocketService pocketService,
+                          DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.cardService = cardService;
+        this.pocketService = pocketService;
         this.dialogForms = dialogForms;
         this.format = format;
     }
@@ -70,6 +75,9 @@ public class CardController {
         modelAndView.addObject("spentThisMonth", spentThisMonth);
         modelAndView.addObject("nextMonth", LocalDate.now().withDayOfMonth(1).plusMonths(1));
         modelAndView.addObject("wallets", user.getWallets());
+        modelAndView.addObject("collecting", pocketService.getAll(user.getId()).stream()
+                .filter(Pocket::isCollecting)
+                .collect(Collectors.toMap(pocket -> pocket.getWallet().getId(), Pocket::getName)));
         modelAndView.addObject("plan", user.getPlan());
         modelAndView.addObject("canCreate", cardService.canCreate(user));
         modelAndView.addObject("shops", Shop.values());

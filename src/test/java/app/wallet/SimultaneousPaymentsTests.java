@@ -258,6 +258,46 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
     }
 
     @Test
+    @DisplayName("Eight payments of 2.50 that are rounded up to 3.00, from a wallet with 20.00: six go through")
+    void whenPaymentsAreRoundedUpTogether_thenPriceAndChangeStayTogether() throws Exception {
+        walletService.topUp(dora, walletOf(dora), new BigDecimal("19.99"));
+        switchToPremium(dora);
+        dora = userService.getById(dora.getId());
+        List<Card> cards = List.of(createCard("Everyday", false), createCard("Travel", false));
+        Pocket pocket = createPocket();
+        pocketService.setRoundUps(dora, pocket.getId(), true);
+
+        List<Callable<Transaction>> payments = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            Card card = cards.get(i % 2);
+            payments.add(() -> pay(card, "2.50"));
+        }
+        List<Transaction> results = atOnce(payments);
+
+        assertThat(results).filteredOn(result -> result.getStatus() == TransactionStatus.SUCCEEDED).hasSize(6);
+        assertThat(balanceOf(dora)).isEqualByComparingTo("2.00");
+        assertThat(inPockets()).isEqualByComparingTo("3.00");
+    }
+
+    @Test
+    @DisplayName("A pocket that is closed while cards pay: no payment fails, and no cent is lost")
+    void whenThePocketIsClosedWhileCardsPay_thenEveryCentIsStillThere() throws Exception {
+        Card card = createCard("Everyday", false);
+        Pocket pocket = createPocket();
+        pocketService.setRoundUps(dora, pocket.getId(), true);
+        pocketService.moveIn(dora, pocket.getId(), new BigDecimal("5.00"));
+
+        List<Callable<Object>> actions = new ArrayList<>(Collections.nCopies(6, () -> pay(card, "1.30")));
+        actions.add(3, () -> pocketService.close(dora, pocket.getId()));
+        List<Object> results = atOnce(actions);
+
+        assertThat(results).filteredOn(Transaction.class::isInstance).hasSize(6)
+                .allMatch(result -> ((Transaction) result).getStatus() == TransactionStatus.SUCCEEDED);
+        assertThat(pocketService.getAll(dora.getId())).isEmpty();
+        assertThat(balanceOf(dora)).isEqualByComparingTo("12.20");
+    }
+
+    @Test
     @DisplayName("A request that is paid four times at once is paid once")
     void whenARequestIsPaidTogether_thenItIsPaidOnce() throws Exception {
         UUID request = ask(dora, emil, "4.00");

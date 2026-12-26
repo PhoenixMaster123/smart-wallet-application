@@ -157,6 +157,11 @@ pocket is closed. Wallets and pockets together always hold the same amount befor
 and after such a move. In the activity it is a movement of its own, and analytics
 leave it out because nothing was spent.
 
+One pocket of each wallet can collect the change of card payments. A payment of €4.30
+then takes another €0.70 out of the wallet and puts it into the pocket, as a movement
+of its own that is linked to the payment. A whole amount has no change. If too little
+is left in the wallet for the change, the payment goes through without it.
+
 ## Requests
 
 A request asks one other user for an amount and says which wallet it is for. Only

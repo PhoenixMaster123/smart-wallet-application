@@ -1498,6 +1498,12 @@ summary.chip .icon {
   color: var(--iris);
 }
 
+/* Something the pocket does by itself, apart from the buttons for moving money */
+.round-ups {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
 /* ------------------------------------------------------------------ plans */
 
 .plans {

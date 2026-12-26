@@ -2,6 +2,8 @@ package app.transaction.model;
 
 import lombok.Builder;
 
+import java.util.UUID;
+
 /**
  * What money was moved for. Only the description is always there.
  *
@@ -12,10 +14,10 @@ import lombok.Builder;
  */
 @Builder
 public record Purpose(String description, TransactionCategory category, String counterparty, String note,
-                      Conversion conversion, CardUsed card) {
+                      Conversion conversion, CardUsed card, UUID roundUpOf) {
 
     public static Purpose of(String description) {
-        return new Purpose(description, null, null, null, null, null);
+        return new Purpose(description, null, null, null, null, null, null);
     }
 
     /** What somebody typed as a note, or null if there was nothing in it. */

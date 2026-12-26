@@ -154,7 +154,7 @@ public class NotifierTests extends CommittedChanges {
         walletService.setFrozen(emil, walletOf(emil), true);
 
         Transaction refused = walletService.credit(walletOf(emil), new BigDecimal("5"),
-                new Purpose("Transfer", TransactionCategory.TRANSFER, "dora2026", null, null, null));
+                new Purpose("Transfer", TransactionCategory.TRANSFER, "dora2026", null, null, null, null));
 
         assertThat(refused.getStatus()).isEqualTo(TransactionStatus.FAILED);
         assertThat(toldTo(emil)).isEmpty();
