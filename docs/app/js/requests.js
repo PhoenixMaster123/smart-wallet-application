@@ -2,9 +2,9 @@
 // money. A request is answered only while it is open.
 
 import {
-  nowIso, payInto, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.15.0';
-import { price } from './rates.js?v=2.15.0';
+  nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
+} from './store.js?v=2.16.0';
+import { price } from './rates.js?v=2.16.0';
 
 const ANSWERED_SHOWN = 20;
 const PEOPLE_PER_BILL = 20;
@@ -100,11 +100,6 @@ function receiving(requester, walletId) {
     : { field: 'wallet', error: `${wallet.nickname} is frozen. Unfreeze it first.` };
 }
 
-function named(username, field) {
-  const user = rows('users').find((candidate) => candidate.username === username);
-  return user ? { user } : { field, error: `Nobody here is called ${username}. Check the spelling.` };
-}
-
 function save(requester, payer, wallet, amount, note) {
   const request = {
     id: uuid(),
@@ -127,7 +122,7 @@ export function ask(requester, { username, amount, wallet, note }) {
   if (into.error) {
     return into;
   }
-  const payer = named(username, 'username');
+  const payer = personNamed(username, 'username');
   if (payer.error) {
     return payer;
   }
@@ -151,13 +146,16 @@ export function split(requester, { amount, people, sharing, wallet, note }) {
   if (into.error) {
     return into;
   }
-  const payers = names.map((name) => named(name, 'people'));
+  const payers = names.map((name) => personNamed(name, 'people'));
   const unknown = payers.find(({ error }) => error);
   if (unknown) {
     return unknown;
   }
   if (payers.some(({ user }) => user.id === requester.id)) {
     return { field: 'people', error: 'Leave out your own username.' };
+  }
+  if (new Set(payers.map(({ user }) => user.id)).size < payers.length) {
+    return { field: 'people', error: 'Enter everybody only once.' };
   }
 
   const { shares } = divide(amount, names, sharing);

@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.15.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.15.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.15.0';
+} from './seed.js?v=2.16.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.16.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.16.0';
 
 export { localIso };
 
@@ -115,6 +115,16 @@ export function refresh(notice) {
   window.location.reload();
 }
 
+/** False if the browser blocks the storage. Every page would begin with nobody logged in. */
+export function canRemember() {
+  persist();
+  try {
+    return sessionStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Something for the page that comes next to say. */
 export function leaveNotice(notice) {
   try {
@@ -193,6 +203,22 @@ export function session() {
 /** The account with this name, in small or in capital letters. */
 export function accountNamed(username) {
   return state.users.find((u) => u.username.toLowerCase() === username.toLowerCase()) ?? null;
+}
+
+/** RejectedException.unknownPerson: real names are short, so the beginning of a long text is enough. */
+function unknownPerson(username) {
+  const signs = [...username];
+  return `Nobody here is called ${signs.length > 30 ? `${signs.slice(0, 30).join('')}…` : username}. Check the spelling.`;
+}
+
+/** UserService.getByUsername: somebody to have a payment with, or why that is not possible. */
+export function personNamed(username, field) {
+  const user = accountNamed(username);
+  if (!user) {
+    return { field, error: unknownPerson(username) };
+  }
+  // That the account is deactivated is only for its owner to know
+  return user.active ? { user } : { field, error: `Payments with ${user.username} are not possible at the moment.` };
 }
 
 export function signIn(user) {
@@ -645,6 +671,11 @@ function round(n) {
   return Math.round(n * 100) / 100;
 }
 
+/** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */
+function canReceive(wallet) {
+  return wallet.status === 'ACTIVE' && ownerOf(wallet).active;
+}
+
 /**
  * WalletService.transfer: a withdrawal from the sender paired with a deposit to
  * the recipient. It arrives in a wallet with the same currency if there is one,
@@ -653,13 +684,13 @@ function round(n) {
  * redirects to.
  */
 export function transfer(sender, walletId, recipientUsername, amount, note = null) {
-  const recipient = state.users.find((u) => u.username === recipientUsername);
+  const recipient = accountNamed(recipientUsername);
   if (!recipient) {
-    return { error: `Nobody here is called ${recipientUsername}. Check the spelling.` };
+    return { error: unknownPerson(recipientUsername) };
   }
 
   const wallet = ownWallet(sender, walletId);
-  const usable = walletsOf(recipient.id).filter((w) => w.status === 'ACTIVE');
+  const usable = walletsOf(recipient.id).filter(canReceive);
   const recipientWallet = usable.find((w) => w.currency === wallet.currency) ?? usable[0];
   if (!recipientWallet) {
     return { error: `${recipientUsername} cannot receive money at the moment.` };
@@ -685,7 +716,7 @@ export function payInto(into, arriving, sender, walletId, note) {
   if (from.status !== 'ACTIVE') {
     return { field: 'wallet', error: `${from.nickname} is frozen. Unfreeze it first.` };
   }
-  if (into.status !== 'ACTIVE') {
+  if (!canReceive(into)) {
     return { field: 'wallet', error: `${ownerOf(into).username} cannot receive money at the moment.` };
   }
 
@@ -771,6 +802,14 @@ export function upgrade(user, type, period, walletId) {
   openPlan(user, type, period);
 
   return { transaction: chargeTx };
+}
+
+/** SubscriptionService.switchToFree: ends the plan now, whatever is left of the time that was paid for. */
+export function switchToFree(user) {
+  const active = activeSubscriptionOf(user.id);
+  active.status = 'COMPLETED';
+  active.expiryOn = nowIso();
+  openPlan(user, 'DEFAULT', 'MONTHLY');
 }
 
 /** WalletService.topUp */
