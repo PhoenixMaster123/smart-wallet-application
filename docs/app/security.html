@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Security - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.13.0"></script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
+  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
+  <link rel="stylesheet" href="css/base.css?v=2.13.0">
+  <link rel="stylesheet" href="css/components.css?v=2.13.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
+</head>
+<body>
+<script type="module">
+  import { currentUser, refresh } from './js/store.js?v=2.13.0';
+  import {
+    beginSetUp, changePassword, passwordHint, renewRecoveryCodes, takeRecoveryCodes, turnOff,
+  } from './js/security.js?v=2.13.0';
+  import { page, html, icon, confirmDialog, passwordField, onSubmit, open } from './js/ui.js?v=2.13.0';
+  import { date } from './js/format.js?v=2.13.0';
+
+  function newCodes(codes) {
+    return html`
+      <section class="panel" aria-labelledby="codes-title">
+        <div class="panel-head">
+          <h2 id="codes-title">Keep these recovery codes</h2>
+          <span><button class="button button-soft button-small" type="button" data-copy="${codes.join('\n')}">${icon('copy')}Copy</button><span class="sr-only" role="status"></span></span>
+        </div>
+        <p class="muted">When you do not have your phone, each of them logs you in once. Keep them where only you find them. This page does not show them again.</p>
+        <ul class="codes after">${codes.map((code) => html`<li class="num">${code}</li>`)}</ul>
+      </section>`;
+  }
+
+  function off() {
+    return html`
+      <p class="muted">Logging in then takes a code from your phone as well, so nobody gets in with your password alone.</p>
+      <div class="button-row after"><button class="button" type="button" data-open="set-up">Set up</button></div>`;
+  }
+
+  function on({ createdOn, recoveryCodes }) {
+    return html`
+      <p class="muted">Logging in takes your password and a code from your authenticator app.</p>
+      <dl class="facts">
+        <div><dt>On since</dt><dd>${date(createdOn)}</dd></div>
+        <div><dt>Recovery codes</dt><dd>${recoveryCodes.length === 0 ? 'None left' : `${recoveryCodes.length} left`}</dd></div>
+      </dl>
+      <div class="button-row after">
+        <button class="button button-soft" type="button" data-open="recovery-codes">Get new codes</button>
+        <button class="button button-danger" type="button" data-open="turn-off">Turn off</button>
+      </div>`;
+  }
+
+  page('Security', 'security', (user) => {
+    const codes = takeRecoveryCodes();
+    const hint = passwordHint(user);
+    return html`
+      ${codes && newCodes(codes)}
+      <div class="columns">
+        <section class="panel" aria-labelledby="password-title">
+          <div class="panel-head"><h2 id="password-title">Password</h2></div>
+          <form class="form" data-do="password" novalidate>
+            <input type="text" name="username" autocomplete="username" value="${user.username}" hidden>
+            ${passwordField('password', 'currentPassword', 'Current password', 'current-password', { hint })}
+            ${passwordField('password', 'newPassword', 'New password', 'new-password', { hint: 'Exactly 6 characters.' })}
+            ${passwordField('password', 'repeatedPassword', 'New password again', 'new-password')}
+            <p class="hint">This logs you out everywhere but here.</p>
+            <div class="button-row"><button class="button" type="submit">Change password</button></div>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="two-step-title">
+          <div class="panel-head"><h2 id="two-step-title">Two-step login</h2>${
+            user.twoStep ? html`<span class="badge badge-gain">On</span>` : html`<span class="badge">Off</span>`}</div>
+          ${user.twoStep ? on(user.twoStep) : off()}
+        </section>
+      </div>
+      ${user.twoStep ? html`
+        ${confirmDialog('recovery-codes', 'Get new recovery codes', 'The codes you have now stop working.', 'Get new codes', { hint })}
+        ${confirmDialog('turn-off', 'Turn off two-step login?', 'Your password is then enough to log in.', 'Turn off', { hint, danger: true })}`
+      : confirmDialog('set-up', 'Set up two-step login', 'You need an authenticator app on your phone. Enter your password to go on.', 'Continue', { hint })}`;
+  });
+
+  onSubmit({
+    password: (values) => changePassword(currentUser(), values)
+      ?? refresh('Your password is changed. You are logged out everywhere else.'),
+    'set-up': ({ password }) => beginSetUp(currentUser(), password) ?? open('two-step.html'),
+    'recovery-codes': ({ password }) => renewRecoveryCodes(currentUser(), password) ?? refresh(),
+    'turn-off': ({ password }) => turnOff(currentUser(), password) ?? refresh('Two-step login is off.'),
+  });
+</script>
+<script src="js/app.js?v=2.13.0" defer></script>
+</body>
+</html>

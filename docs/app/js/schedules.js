@@ -5,8 +5,8 @@
 
 import {
   decline, nowIso, persist, rows, transactionById, transfer, uuid, walletsOf,
-} from './store.js?v=2.12.0';
-import { dayOf, nextAfter } from './dates.js?v=2.12.0';
+} from './store.js?v=2.13.0';
+import { dayOf, nextAfter } from './dates.js?v=2.13.0';
 
 const DONE_SHOWN = 10;
 

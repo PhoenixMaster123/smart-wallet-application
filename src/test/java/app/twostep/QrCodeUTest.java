@@ -9,6 +9,8 @@ import com.google.zxing.qrcode.QRCodeReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -42,6 +44,21 @@ class QrCodeUTest {
             assertThat(number(bar, 1) + number(bar, 3)).isLessThanOrEqualTo(code.size() - 4);
         });
         assertThat(BAR.matcher(code.path()).replaceAll("")).as("what is no bar").isEmpty();
+    }
+
+    @Test
+    @DisplayName("The demo has the picture as a file. It leads to the key that the demo calculates its codes with")
+    void whenTheDemoShowsItsPicture_thenItIsTheOneOfItsKey() throws Exception {
+        String picture = Files.readString(Path.of("docs/app/images/two-step-key.svg"));
+        String script = Files.readString(Path.of("docs/app/js/security.js"));
+        int size = Integer.parseInt(find("viewBox=\"0 0 (\\d+) ", picture));
+
+        assertThat(read(new QrCode(size, find(" d=\"([^\"]+)\"", picture))))
+                .isEqualTo(find("LINK = `([^`]+)`", script).replace("${KEY}", find("KEY = '([A-Z2-7]{32})'", script)));
+    }
+
+    private static String find(String pattern, String text) {
+        return Pattern.compile(pattern).matcher(text).results().findFirst().orElseThrow().group(1);
     }
 
     /** Fills the bars like a browser and looks at the picture. */

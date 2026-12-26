@@ -6,21 +6,21 @@
   <title>Notifications - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.12.0"></script>
+  <script src="js/theme.js?v=2.13.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.12.0">
-  <link rel="stylesheet" href="css/base.css?v=2.12.0">
-  <link rel="stylesheet" href="css/components.css?v=2.12.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.12.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
+  <link rel="stylesheet" href="css/base.css?v=2.13.0">
+  <link rel="stylesheet" href="css/components.css?v=2.13.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
 </head>
 <body>
 <script type="module">
-  import { byDay } from './js/activity.js?v=2.12.0';
-  import { day, time } from './js/format.js?v=2.12.0';
-  import { latestNotifications, markAllAsRead, markAsRead } from './js/notifications.js?v=2.12.0';
-  import { currentUser, refresh } from './js/store.js?v=2.12.0';
-  import { empty, html, icon, page } from './js/ui.js?v=2.12.0';
+  import { byDay } from './js/activity.js?v=2.13.0';
+  import { day, time } from './js/format.js?v=2.13.0';
+  import { latestNotifications, markAllAsRead, markAsRead } from './js/notifications.js?v=2.13.0';
+  import { currentUser, refresh } from './js/store.js?v=2.13.0';
+  import { empty, html, icon, page } from './js/ui.js?v=2.13.0';
 
   function row({ id, title, detail, warning, unread, createdOn, icon: symbol }) {
     return html`
@@ -90,6 +90,6 @@
     draw();
   }
 </script>
-<script src="js/app.js?v=2.12.0" defer></script>
+<script src="js/app.js?v=2.13.0" defer></script>
 </body>
 </html>

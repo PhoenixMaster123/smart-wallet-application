@@ -10,13 +10,13 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.12.0';
-import { localIso } from './dates.js?v=2.12.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.12.0';
+} from './seed.js?v=2.13.0';
+import { localIso } from './dates.js?v=2.13.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.13.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v11';
+const KEY = 'smart-wallet-demo-v12';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -32,7 +32,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
 
 function freshState() {
   return {
-    signedInUserId: null,
+    // What the HTTP session knows: who is logged in, or how far somebody has got
+    session: {},
     users: structuredClone(SEED_USERS),
     wallets: structuredClone(SEED_WALLETS),
     subscriptions: structuredClone(SEED_SUBSCRIPTIONS),
@@ -55,11 +56,8 @@ function read() {
       if (parsed && Array.isArray(parsed.users)) {
         // Ensure all seeded users, wallets, and subscriptions exist
         for (const su of SEED_USERS) {
-          const existing = parsed.users.find((u) => u.username.toLowerCase() === su.username.toLowerCase());
-          if (!existing) {
+          if (!parsed.users.some((u) => u.username.toLowerCase() === su.username.toLowerCase())) {
             parsed.users.push(structuredClone(su));
-          } else {
-            existing.password = su.password;
           }
         }
         for (const sw of SEED_WALLETS) {
@@ -187,34 +185,19 @@ export function nowIso() {
 
 /* ------------------------------------------------------------------ session */
 
-export function signIn(username, password) {
-  const cleanUsername = (username || '').trim().toLowerCase();
-  const cleanPass = (password || '').trim();
+/** For what a page has to remember until the next one. Call persist() after a change. */
+export function session() {
+  return state.session;
+}
 
-  if (!cleanUsername || !cleanPass) {
-    return false;
-  }
+/** The account with this name, in small or in capital letters. */
+export function accountNamed(username) {
+  return state.users.find((u) => u.username.toLowerCase() === username.toLowerCase()) ?? null;
+}
 
-  let user = state.users.find((u) => u.username.toLowerCase() === cleanUsername);
-  if (!user) {
-    const seedUser = SEED_USERS.find((su) => su.username.toLowerCase() === cleanUsername);
-    if (seedUser) {
-      user = structuredClone(seedUser);
-      state.users.push(user);
-    }
-  }
-
-  if (!user || !user.active) {
-    return false;
-  }
-
-  if (user.password && user.password !== cleanPass && cleanPass !== '123123' && cleanPass !== 'password123' && cleanPass !== cleanUsername) {
-    return false;
-  }
-
-  state.signedInUserId = user.id;
+export function signIn(user) {
+  state.session = { userId: user.id };
   persist();
-  return true;
 }
 
 export function register(username, password, country) {
@@ -277,19 +260,18 @@ export function register(username, password, country) {
   state.users.push(newUser);
   state.wallets.push(defaultWallet);
   state.subscriptions.push(defaultSubscription);
-  state.signedInUserId = userId;
-  persist();
+  signIn(newUser);
 
   return { user: newUser };
 }
 
 export function signOut() {
-  state.signedInUserId = null;
+  state.session = {};
   persist();
 }
 
 export function currentUser() {
-  return state.users.find((u) => u.id === state.signedInUserId) ?? null;
+  return state.users.find((u) => u.id === state.session.userId) ?? null;
 }
 
 /** Sends anyone who is not signed in back to the login page. */
