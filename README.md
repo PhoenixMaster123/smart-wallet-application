@@ -140,6 +140,14 @@ A test fails when a copy is out of date and says which file to copy. A script dr
 demo's pages. It stands in the head with `blocking="render"`, because the browser would
 show an empty page first otherwise.
 
+`static/manifest.webmanifest` lets a browser install the application on a phone or a
+computer: with its own icon, without the bars of the browser, and with shortcuts to
+sending, requesting and exchanging money. Whoever is not logged in gets there after the
+login. The menu has an entry "Install app" while the browser offers it, which needs
+HTTPS or `localhost`. Browsers keep the icons for a year, and the manifest names them
+without a version, so an icon that changes needs a new name. There is no service worker,
+because a wallet without a connection could only show balances that are out of date.
+
 Fonts: [Onest](https://github.com/googlefonts/onest) and
 [Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font
 License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.

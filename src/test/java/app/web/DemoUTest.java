@@ -30,12 +30,13 @@ class DemoUTest {
 
     private static final Path APPLICATION = Path.of("src/main/resources/static");
     private static final Path DEMO = Path.of("docs/app");
+    private static final String MANIFEST = "manifest.webmanifest";
 
     static List<Path> sharedFiles() throws IOException {
         try (Stream<Path> files = Files.walk(APPLICATION)) {
             return files
                     .filter(Files::isRegularFile)
-                    .filter(file -> !file.toString().endsWith(".png"))
+                    .filter(file -> !file.toString().endsWith(".png") && !file.endsWith(MANIFEST))
                     .map(APPLICATION::relativize)
                     .toList();
         }
@@ -51,6 +52,28 @@ class DemoUTest {
         assertThat(read(DEMO.resolve(file)))
                 .as("Copy src/main/resources/static/%s to docs/app/%s", file, file)
                 .isEqualTo(read(APPLICATION.resolve(file)));
+    }
+
+    @Test
+    @DisplayName("can be installed like the application, with the same icons. Only its name and addresses differ")
+    void canBeInstalledToo() throws IOException {
+        String manifest = read(APPLICATION.resolve(MANIFEST));
+
+        assertThat(read(DEMO.resolve(MANIFEST))).isEqualTo(manifest
+                .replace("\"name\": \"Smart Wallet\"", "\"name\": \"Smart Wallet demo\"")
+                .replace("\"id\": \"smart-wallet\"", "\"id\": \"smart-wallet-demo\"")
+                .replace("\"start_url\": \"home\"", "\"start_url\": \"index.html\"")
+                .replaceAll("\"url\": \"([a-z]+)", "\"url\": \"$1.html"));
+        assertThat(Pattern.compile("images/[a-z0-9-]+\\.png").matcher(manifest).results().map(MatchResult::group))
+                .hasSize(6)
+                .allSatisfy(icon -> assertThat(DEMO.resolve(icon)).hasSameBinaryContentAs(APPLICATION.resolve(icon)));
+        assertThat(DEMO.resolve("images/app-180.png")).exists();
+        try (Stream<Path> pages = Files.list(DEMO)) {
+            assertThat(pages.filter(page -> page.toString().endsWith(".html")))
+                    .allSatisfy(page -> assertThat(read(page)).contains(
+                            "<link rel=\"manifest\" href=\"manifest.webmanifest\">",
+                            "<link rel=\"apple-touch-icon\" href=\"images/app-180.png\">"));
+        }
     }
 
     @Test
