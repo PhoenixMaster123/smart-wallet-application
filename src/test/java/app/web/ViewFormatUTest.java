@@ -107,6 +107,17 @@ public class ViewFormatUTest {
     }
 
     @Test
+    void whenMoment_thenItFitsIntoASentence() {
+        LocalDate today = LocalDate.now();
+
+        assertThat(format.moment(today.atTime(9, 5))).isEqualTo("today at 09:05");
+        assertThat(format.moment(today.minusDays(1).atTime(18, 36))).isEqualTo("yesterday at 18:36");
+        assertThat(format.moment(LocalDateTime.of(2025, 12, 31, 0, 0))).isEqualTo("31 Dec 2025 at 00:00");
+        assertThat(format.moment(today.minusDays(2).atTime(12, 0)))
+                .isEqualTo(format.date(today.minusDays(2)) + " at 12:00");
+    }
+
+    @Test
     @DisplayName("Recent days have names, and the year only appears once it is needed")
     void whenDay_thenTodayYesterdayOrTheDate() {
         LocalDate today = LocalDate.of(2026, 12, 25);

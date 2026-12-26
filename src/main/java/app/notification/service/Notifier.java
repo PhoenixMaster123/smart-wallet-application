@@ -4,6 +4,9 @@ import app.budget.model.BudgetChange;
 import app.budget.model.BudgetProgress;
 import app.budget.model.BudgetState;
 import app.budget.service.BudgetService;
+import app.device.model.KnownBrowser;
+import app.device.repository.KnownBrowserRepository;
+import app.event.NewBrowserUsed;
 import app.event.PlanDue;
 import app.event.PlanEnded;
 import app.event.PlanRenewed;
@@ -55,23 +58,27 @@ public class Notifier {
     private static final String BUDGETS_LINK = "/budgets";
     private static final String PLANS_LINK = "/subscriptions";
     private static final String RATES_LINK = "/exchange";
+    private static final String SECURITY_LINK = "/security";
 
     private final NotificationRepository notificationRepository;
     private final TransactionService transactionService;
     private final PaymentRequestRepository requestRepository;
     private final BudgetService budgetService;
     private final PlanRenewalService renewalService;
+    private final KnownBrowserRepository browserRepository;
     private final ViewFormat format;
 
     @Autowired
     public Notifier(NotificationRepository notificationRepository, TransactionService transactionService,
                     PaymentRequestRepository requestRepository, BudgetService budgetService,
-                    PlanRenewalService renewalService, ViewFormat format) {
+                    PlanRenewalService renewalService, KnownBrowserRepository browserRepository,
+                    ViewFormat format) {
         this.notificationRepository = notificationRepository;
         this.transactionService = transactionService;
         this.requestRepository = requestRepository;
         this.budgetService = budgetService;
         this.renewalService = renewalService;
+        this.browserRepository = browserRepository;
         this.format = format;
     }
 
@@ -209,6 +216,17 @@ public class Notifier {
             tell(plan, NotificationKind.PLAN_UNPAID, title, "%s could not be paid: %s. %s".formatted(
                     amountOf(payment), payment.getFailureReason(), now));
         }
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(NewBrowserUsed event) {
+
+        KnownBrowser browser = browserRepository.findById(event.browserId()).orElseThrow();
+
+        tell(browser.getOwner(), NotificationKind.NEW_BROWSER, "New login with %s".formatted(browser.getName()),
+                "If that was not you, change your password.", SECURITY_LINK, browser.getLastLogin());
     }
 
     private PaymentRequest getRequest(UUID id) {

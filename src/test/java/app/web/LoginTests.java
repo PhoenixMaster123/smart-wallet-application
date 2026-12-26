@@ -171,7 +171,8 @@ class LoginTests extends LoginPages {
         forget();
 
         enterCode(session, code()).andExpect(redirectedUrl("/login?ended"));
-        assertThat(page("/login?ended", session)).contains("Your password or your account was changed. Log in again.");
+        assertThat(page("/login?ended", session)).contains(
+                "You were logged out from another browser, or your account was changed. Log in again.");
         assertNotSignedIn(session);
     }
 

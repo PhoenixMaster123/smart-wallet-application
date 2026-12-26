@@ -55,6 +55,24 @@
         </section>
     </div>
 
+    <section class="panel" aria-labelledby="devices-title" th:unless="${devices.empty}">
+        <div class="panel-head">
+            <h2 id="devices-title">Where you are logged in</h2>
+            <form th:action="@{/security/devices}" th:method="delete" th:if="${devices.size() > 1}"><button class="button button-soft button-small" type="submit">Log out everywhere else</button></form>
+        </div>
+        <ul class="rows">
+            <li class="row" th:each="device : ${devices}" th:with="since=${'Logged in ' + @format.moment(device.since)}">
+                <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon(${device.browser.icon()})}"></svg></span>
+                <span class="row-text">
+                    <strong th:text="${device.browser}">Chrome on Windows</strong>
+                    <span th:text="${device.here ? since : since + ', last used ' + @format.moment(device.lastUsed)}">Logged in today at 18:36, last used today at 19:02</span>
+                </span>
+                <span class="badge badge-iris" th:if="${device.here}">This browser</span>
+                <form th:unless="${device.here}" th:action="@{/security/devices/{id}(id=${device.id})}" th:method="delete"><button class="button button-soft button-small" type="submit" th:aria-label="|Log out in ${device.browser}|">Log out</button></form>
+            </li>
+        </ul>
+    </section>
+
     <th:block th:unless="${twoStep}">
         <dialog th:replace="~{fragments/forms :: confirm('set-up', 'Set up two-step login', 'You need an authenticator app on your phone. Enter your password to go on.', '/security/two-step', 'post', 'Continue')}"></dialog>
     </th:block>
