@@ -5,6 +5,7 @@ import app.security.LoginFailureHandler;
 import app.security.LoginProblem;
 import app.security.PasswordLogin;
 import app.web.OutdatedForms;
+import app.web.PaymentLinks;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +16,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -34,7 +37,8 @@ public class WebConfiguration implements WebMvcConfigurer {
                 // An error raised for somebody who is not signed in has to reach its page too
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 // The common locations know neither fonts nor an icon with its version in the name
-                .requestMatchers("/", "/login", CodeLogin.PAGE, "/register", "/fonts/**", "/favicon-*.svg").permitAll()
+                .requestMatchers("/", "/login", CodeLogin.PAGE, "/register", PaymentLinks.PAGE,
+                        "/fonts/**", "/favicon-*.svg").permitAll()
 //              .requestMatchers("admin-panel").hasRole("ADMIN")
 //              This is for the admin panel, but we will do it on methods
                 .anyRequest().authenticated()
@@ -43,7 +47,7 @@ public class WebConfiguration implements WebMvcConfigurer {
         .formLogin(formLogin -> formLogin
                         .loginPage("/login")
                         //.usernameParameter("email") // if we login with email | our id = email in the login form
-                        .defaultSuccessUrl("/home", true)
+                        .defaultSuccessUrl("/home")
                         .failureHandler(loginFailureHandler)
                         .permitAll()
 
@@ -62,6 +66,15 @@ public class WebConfiguration implements WebMvcConfigurer {
         );
 
         return httpSecurity.build();
+    }
+
+    /** After the login people get back to a link they have opened before it. All others get to their home page. */
+    @Bean
+    public RequestCache requestCache() {
+        HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+        requestCache.setRequestMatcher(new AntPathRequestMatcher(PaymentLinks.PAGE, "GET"));
+
+        return requestCache;
     }
 
     @Bean

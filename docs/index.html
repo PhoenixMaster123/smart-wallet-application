@@ -269,6 +269,10 @@
     <p>Ask another user for an amount, or split a bill: one request for each person, with shares that add up to the exact total. Only the person asked can pay or decline, only the one who asked can cancel, and a request is paid once at most. Somebody with another currency sees what it takes, and the amount arrives in full.</p>
   </div>
   <div class="card">
+    <h3>Payment links</h3>
+    <p>Everybody has a link and a QR code for getting paid, with an amount and a note if they like. Opening it only fills in a transfer. Whoever is not logged in sees who asks for how much, logs in or registers, and is back at the link.</p>
+  </div>
+  <div class="card">
     <h3>Scheduled transfers</h3>
     <p>Money that is sent later: once, every week or every month. Each date is paid once, and made up for if the application was down that day. A payment that is not possible says why, and the next one follows as planned. Repeating transfers can be paused.</p>
   </div>
@@ -391,8 +395,10 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/cards</code></td><td>User</td><td>Create virtual cards, try them out, freeze, limit and delete them</td></tr>
     <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside, take it back, round up card payments, set a target and close a pocket</td></tr>
     <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send money to another user, with an optional note. <code>?to=username</code> fills in the name</td></tr>
+    <tr><td><span class="method">GET</span> <code>/pay</code></td><td>Public</td><td>Where a payment link leads: to a transfer that is filled in, or to who asks for how much before the login. <code>?to=</code>, <code>asked=</code>, <code>currency=</code> and <code>note=</code></td></tr>
     <tr><td><span class="method">GET</span> <code>/requests</code></td><td>User</td><td>Request money, and pay, decline or cancel a request</td></tr>
     <tr><td><span class="method">GET</span> <code>/requests/split</code></td><td>User</td><td>Split a bill between several people</td></tr>
+    <tr><td><span class="method">GET</span> <code>/requests/link</code></td><td>User</td><td>The own payment link and its QR code, with an amount and a note</td></tr>
     <tr><td><span class="method">GET</span> <code>/scheduled</code></td><td>User</td><td>Schedule transfers, and pause, resume or delete them</td></tr>
     <tr><td><span class="method">GET</span> <code>/exchange</code></td><td>User</td><td>Exchange money between two of your own wallets, see how the rate has moved and set rate alerts. <code>?from=</code>, <code>to=</code>, <code>amount=</code> and <code>days=</code> fill in the page</td></tr>
     <tr><td><span class="method">GET</span> <code>/transactions</code></td><td>User</td><td>Every movement by day, with search and filters</td></tr>

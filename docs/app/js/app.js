@@ -7,6 +7,8 @@
 //   data-add="id"      adds the button's value to the list in that field, or removes it
 //   data-theme-toggle  switches between the light and the dark theme
 //   data-copy="text"   copies the text, and says so with a tick and in the status after it
+//   data-share="link"  sends the link with whatever the device has for that. Without anything
+//                      like it the button is hidden
 //   data-swap="a b"    exchanges the values of the fields with these two ids
 //   data-reveal        shows what was typed into the password field before it, or hides it
 //   data-open-now      on a dialog: open it as soon as the page loads, which is
@@ -15,6 +17,8 @@
 //                      changes, and shows its new version of the elements with these ids
 //   data-days="id"     on the slider of a chart: shows the day it stands at. The rows of
 //                      the table body with that id are the days, the latest one first
+//   data-prices="id"   on a choice of wallets: another one puts its data-price into the field
+//                      with that id, as long as nobody has typed anything else into it
 //
 // A link can lead to a dialog as well: /wallets?open=open-wallet
 
@@ -156,6 +160,12 @@ document.addEventListener('click', async (event) => {
     }
   }
 
+  const share = event.target.closest('[data-share]');
+  if (share) {
+    // It fails if somebody changes their mind
+    navigator.share({ url: share.dataset.share }).catch(() => {});
+  }
+
   // The profile menu closes when anything outside it is clicked.
   document.querySelectorAll('details.menu[open]').forEach((menu) => {
     if (!menu.contains(event.target)) {
@@ -170,6 +180,17 @@ document.addEventListener('input', (event) => {
   }
   if (event.target.matches('[data-days]')) {
     showDay(event.target, event.target.value);
+  }
+});
+
+document.addEventListener('change', ({ target }) => {
+  if (!target.matches('[data-prices]')) {
+    return;
+  }
+  const amount = document.getElementById(target.dataset.prices);
+  const prices = [...target.options].map((option) => option.dataset.price).filter(Boolean);
+  if (prices.includes(amount.value)) {
+    amount.value = target.selectedOptions[0].dataset.price;
   }
 });
 
@@ -284,6 +305,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
   document.querySelectorAll('[data-theme-toggle]').forEach(label);
 });
 document.querySelectorAll('[data-theme-toggle]').forEach(label);
+document.documentElement.classList.toggle('can-share', 'share' in navigator);
 document.querySelectorAll('[data-add]').forEach((button) => mark(document.getElementById(button.dataset.add)));
 document.querySelectorAll('dialog[data-open-now]').forEach((dialog) => dialog.showModal());
 

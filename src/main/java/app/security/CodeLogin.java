@@ -11,10 +11,11 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter;
-import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.stereotype.Component;
 
@@ -46,12 +47,20 @@ public class CodeLogin extends AbstractHttpConfigurer<CodeLogin, HttpSecurity> {
         this.clock = clock;
     }
 
-    /** Gives its filter what the one of the form login gets: a fresh session, and where to remember the login. */
+    /**
+     * Gives its filter what the one of the form login gets: a fresh session, where to remember the login,
+     * and where it leads.
+     */
     @Override
     public void configure(HttpSecurity http) {
 
+        SavedRequestAwareAuthenticationSuccessHandler successHandler =
+                new SavedRequestAwareAuthenticationSuccessHandler();
+        successHandler.setDefaultTargetUrl("/home");
+        successHandler.setRequestCache(http.getSharedObject(RequestCache.class));
+
         CodeFilter filter = new CodeFilter();
-        filter.setAuthenticationSuccessHandler(new SimpleUrlAuthenticationSuccessHandler("/home"));
+        filter.setAuthenticationSuccessHandler(successHandler);
         filter.setAuthenticationFailureHandler(failureHandler);
         filter.setSessionAuthenticationStrategy(http.getSharedObject(SessionAuthenticationStrategy.class));
         filter.setSecurityContextRepository(http.getSharedObject(SecurityContextRepository.class));
