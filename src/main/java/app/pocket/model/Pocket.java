@@ -48,6 +48,9 @@ public class Pocket {
     @Column(nullable = false)
     private BigDecimal balance;
 
+    /** What the change of card payments has brought so far. Null if it was nothing yet. */
+    private BigDecimal roundedUp;
+
     /** How much there should be one day, or null. */
     private BigDecimal targetAmount;
 
@@ -56,6 +59,17 @@ public class Pocket {
 
     @Column(nullable = false)
     private LocalDateTime createdOn;
+
+    /** Puts the change of a card payment in. */
+    public void collect(BigDecimal change) {
+        balance = balance.add(change);
+        roundedUp = roundedUp == null ? change : roundedUp.add(change);
+    }
+
+    /** Whether card payments from its wallet are rounded up into it. */
+    public boolean isCollecting() {
+        return id != null && id.equals(wallet.getRoundUpsInto());
+    }
 
     /** What is still missing to the target. */
     public BigDecimal getMissing() {

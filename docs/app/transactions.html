@@ -6,20 +6,20 @@
   <title>Activity - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.11.0"></script>
+  <script src="js/theme.js?v=2.12.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.11.0">
-  <link rel="stylesheet" href="css/base.css?v=2.11.0">
-  <link rel="stylesheet" href="css/components.css?v=2.11.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.11.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.12.0">
+  <link rel="stylesheet" href="css/base.css?v=2.12.0">
+  <link rel="stylesheet" href="css/components.css?v=2.12.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.12.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf } from './js/store.js?v=2.11.0';
-  import { page, html, icon, movement, empty } from './js/ui.js?v=2.11.0';
-  import { day, time } from './js/format.js?v=2.11.0';
-  import { filterFrom, linkWith, search, byDay, statement, TYPES, STATUSES, PERIOD_LABELS } from './js/activity.js?v=2.11.0';
+  import { walletsOf } from './js/store.js?v=2.12.0';
+  import { page, html, icon, movement, empty } from './js/ui.js?v=2.12.0';
+  import { day, time } from './js/format.js?v=2.12.0';
+  import { filterFrom, linkWith, search, byDay, statement, TYPES, STATUSES, PERIOD_LABELS } from './js/activity.js?v=2.12.0';
 
   const PAGE_SIZE = 25;
 
@@ -90,6 +90,6 @@
         : empty('history', 'No transactions yet', 'Money you send and receive shows up here.', html`<a class="button" href="transfers.html">Send money</a>`)}</section>`}`;
   });
 </script>
-<script src="js/app.js?v=2.11.0" defer></script>
+<script src="js/app.js?v=2.12.0" defer></script>
 </body>
 </html>

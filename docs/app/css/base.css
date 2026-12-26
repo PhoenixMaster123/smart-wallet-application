@@ -329,6 +329,7 @@ select.input {
 
 /* A checkbox drawn as a switch: it is the control people expect for something
    that is simply on or off. */
+/* A label with its checkbox, or a button that changes something at once, with a span instead */
 .switch {
   display: flex;
   align-items: center;
@@ -337,7 +338,16 @@ select.input {
   cursor: pointer;
 }
 
-.switch input {
+button.switch {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+
+.switch > :is(input, span) {
   appearance: none;
   flex: none;
   position: relative;
@@ -350,7 +360,7 @@ select.input {
   transition: background .15s;
 }
 
-.switch input::after {
+.switch > :is(input, span)::after {
   content: "";
   position: absolute;
   inset: 3px auto 3px 3px;
@@ -360,11 +370,13 @@ select.input {
   transition: translate .15s;
 }
 
-.switch input:checked {
+.switch > :checked,
+.switch[aria-checked="true"] > span {
   background: var(--iris);
 }
 
-.switch input:checked::after {
+.switch > :checked::after,
+.switch[aria-checked="true"] > span::after {
   translate: 18px 0;
 }
 

@@ -21,6 +21,8 @@
                 <div><dt>Rate</dt><dd class="num" th:text="${@format.rate(movement.conversion.rate, movement.paidIn, movement.arrivedIn)}">1 EUR = 1.0695 USD</dd></div>
                 <div th:if="${movement.conversion.fee != null and movement.conversion.fee.signum() > 0}"><dt>Fee</dt><dd class="num" th:text="${@format.money(movement.conversion.fee, movement.paidIn)}">€0.50</dd></div>
             </th:block>
+            <div th:if="${roundUp}"><dt>Round-up</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${roundUp.id})}" th:text="|${@format.money(roundUp.amount, roundUp.currency)} ${#strings.unCapitalize(roundUp.title)}|">€0.70 to Holiday</a></dd></div>
+            <div th:if="${payment}"><dt>Payment</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${payment.id})}" th:text="|${@format.money(payment.amount, payment.currency)} at ${payment.title}|">€4.30 at Corner Market</a></dd></div>
             <div><dt>Date</dt><dd th:text="${@format.dateTime(movement.createdOn)}">24 Dec 2026, 18:30</dd></div>
             <div th:if="*{card}"><dt>Card</dt><dd th:text="*{card}">Everyday •• 0421</dd></div>
             <div th:if="${wallet}"><dt>Wallet</dt><dd th:text="${wallet}">Vault Zero</dd></div>

@@ -143,6 +143,21 @@ public class DtoMapperUTest {
         assertThat(row.isPerson()).isFalse();
     }
 
+    @Test
+    @DisplayName("A round-up names the pocket, and that the money came from a payment")
+    void whenToMovement_andChangeWasPutAside_thenThePocketIsShown() {
+        Transaction change = transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
+                "Round-up to pocket Holiday");
+        change.setCategory(TransactionCategory.ROUND_UP);
+        change.setCounterparty("Holiday");
+
+        Movement row = DtoMapper.toMovement(change, "Vik1234");
+
+        assertThat(row.getTitle()).isEqualTo("To Holiday");
+        assertThat(row.getAction()).isEqualTo("Round-up");
+        assertThat(row.getIcon()).isEqualTo("coins");
+    }
+
     private static Transaction converted(TransactionType type, TransactionCategory category) {
         Transaction transaction = transaction(type, TransactionStatus.SUCCEEDED, "Upgrade request for MONTHLY PREMIUM");
         transaction.setCategory(category);

@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.11.0';
-import { localIso } from './dates.js?v=2.11.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.11.0';
+} from './seed.js?v=2.12.0';
+import { localIso } from './dates.js?v=2.12.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.12.0';
 
 export { localIso };
 
@@ -407,6 +407,7 @@ export const CATEGORIES = {
   EXCHANGE: { label: 'Exchanges', icon: 'repeat', wording: 'Exchange', internal: true },
   OWN_WALLETS: { label: 'Own wallets', icon: 'arrow-left-right', wording: 'Between your wallets', internal: true },
   POCKET: { label: 'Pockets', icon: 'piggy-bank', wording: 'Pocket', internal: true },
+  ROUND_UP: { label: 'Round-ups', icon: 'coins', wording: 'Round-up', internal: true },
   GROCERIES: { label: 'Groceries', icon: 'shopping-cart', wording: 'Groceries', shop: true },
   RESTAURANTS: { label: 'Restaurants', icon: 'utensils', wording: 'Restaurants', shop: true },
   TRANSPORT: { label: 'Transport', icon: 'train-front', wording: 'Transport', shop: true },
@@ -572,7 +573,7 @@ function recordTransaction(tx) {
  * does, and a rejected charge is still recorded as a FAILED transaction.
  *
  * `purpose` says what the money was moved for, like Purpose does:
- * { description, category, counterparty, note, conversion, card }
+ * { description, category, counterparty, note, conversion, card, roundUpOf }
  */
 export function charge(user, walletId, amount, purpose) {
   const wallet = state.wallets.find((w) => w.id === walletId);

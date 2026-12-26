@@ -157,6 +157,7 @@ public class WalletService {
                 .note(purpose.note())
                 .conversion(purpose.conversion())
                 .card(purpose.card())
+                .roundUpOf(purpose.roundUpOf())
                 .createdOn(LocalDateTime.now())
                 .build();
     }

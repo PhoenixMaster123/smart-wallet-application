@@ -225,7 +225,7 @@
 <div class="grid">
   <div class="card">
     <h3>What works</h3>
-    <p>Sign in, register new accounts, send money with a note, now or on a schedule, request it, split a bill, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, put money aside in pockets, search and filter your activity, download it as CSV, change your plan, edit your profile, read your analytics, set budgets and see what happened while you were away. In light and dark.</p>
+    <p>Sign in, register new accounts, send money with a note, now or on a schedule, request it, split a bill, open wallets in seven currencies, add money and exchange it, create virtual cards and pay with them, put money aside in pockets, let card payments fill them with their change, search and filter your activity, download it as CSV, change your plan, edit your profile, read your analytics, set budgets and see what happened while you were away. In light and dark.</p>
   </div>
   <div class="card">
     <h3>Seeded state</h3>
@@ -254,7 +254,7 @@
   </div>
   <div class="card">
     <h3>Pockets</h3>
-    <p>Money put aside from a wallet, with a target and a date if there is one. The page shows how full a pocket is and what it takes each month to get there. What is in it cannot be spent by accident, does not count as spending and returns to its wallet when the pocket is closed.</p>
+    <p>Money put aside from a wallet, with a target and a date if there is one. The page shows how full a pocket is and what it takes each month to get there. What is in it cannot be spent by accident, does not count as spending and returns to its wallet when the pocket is closed. One pocket of each wallet can collect the change of card payments: they are rounded up to the next whole amount, and the difference goes into the pocket.</p>
   </div>
   <div class="card">
     <h3>Exchange</h3>
@@ -384,7 +384,7 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/home</code></td><td>User</td><td>Balance, latest activity, spending and plan</td></tr>
     <tr><td><span class="method">GET</span> <code>/wallets</code></td><td>User</td><td>Balances and latest activity, add money, open, rename, freeze and choose the main wallet</td></tr>
     <tr><td><span class="method">GET</span> <code>/cards</code></td><td>User</td><td>Create virtual cards, try them out, freeze, limit and delete them</td></tr>
-    <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside, take it back, set a target and close a pocket</td></tr>
+    <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside, take it back, round up card payments, set a target and close a pocket</td></tr>
     <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send money to another user, with an optional note</td></tr>
     <tr><td><span class="method">GET</span> <code>/requests</code></td><td>User</td><td>Request money, and pay, decline or cancel a request</td></tr>
     <tr><td><span class="method">GET</span> <code>/requests/split</code></td><td>User</td><td>Split a bill between several people</td></tr>
