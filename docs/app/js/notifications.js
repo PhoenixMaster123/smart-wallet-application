@@ -4,10 +4,10 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.21.0';
-import { SEEN_UNTIL } from './seed.js?v=2.21.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.21.0';
-import { date, money } from './format.js?v=2.21.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.22.0';
+import { SEEN_UNTIL } from './seed.js?v=2.22.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.22.0';
+import { date, money } from './format.js?v=2.22.0';
 
 const SHOWN = 50;
 
@@ -26,6 +26,7 @@ const KINDS = {
   PLAN_ENDED: { icon: 'crown' },
   PLAN_UNPAID: { icon: 'crown', warning: true },
   RATE_REACHED: { icon: 'bell-ring' },
+  NEW_BROWSER: { icon: 'shield-check' },
 };
 
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
@@ -113,6 +114,16 @@ function tellAboutRequest(request) {
   }
 }
 
+/** KnownBrowsers.loggedIn: all of them are new, but the first one that somebody uses is no news. */
+function tellAboutDevices({ id: ownerId, devices = [] }) {
+  devices.forEach(({ id, browser, since }) => tell(ownerId, 'NEW_BROWSER', id, {
+    title: `New login with ${browser}`,
+    detail: 'If that was not you, change your password.',
+    link: 'security.html',
+    createdOn: since,
+  }));
+}
+
 /** Tells people about everything that has happened since the last time. */
 export function tellNews() {
   const news = rows('news');
@@ -121,6 +132,7 @@ export function tellNews() {
     tellAboutPayment(payments[news.payments]);
   }
   rows('requests').forEach(tellAboutRequest);
+  rows('users').forEach(tellAboutDevices);
   persist();
 }
 
