@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Security', 'security', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <!--/* Only on the page that follows when they are made. The database has hashes of them. */-->
+    <section class="panel" aria-labelledby="codes-title" th:if="${recoveryCodes}">
+        <div class="panel-head">
+            <h2 id="codes-title">Keep these recovery codes</h2>
+            <span><button class="button button-soft button-small" type="button" th:data-copy="${#strings.listJoin(recoveryCodes, '&#10;')}"><svg th:replace="~{fragments/parts :: icon('copy')}"></svg>Copy</button><span class="sr-only" role="status"></span></span>
+        </div>
+        <p class="muted">When you do not have your phone, each of them logs you in once. Keep them where only you find them. This page does not show them again.</p>
+        <ul class="codes after">
+            <li class="num" th:each="code : ${recoveryCodes}" th:text="${code}">48213 77095</li>
+        </ul>
+    </section>
+
+    <div class="columns">
+        <section class="panel" aria-labelledby="password-title">
+            <div class="panel-head"><h2 id="password-title">Password</h2></div>
+            <form class="form" th:action="@{/security/password}" th:method="put" novalidate>
+                <!--/* Tells a password manager which of its entries to update. */-->
+                <input type="text" name="username" autocomplete="username" th:value="${me.username}" hidden>
+                <div th:replace="~{fragments/forms :: password('password', 'currentPassword', 'Current password', 'current-password', null, false)}"></div>
+                <div th:replace="~{fragments/forms :: password('password', 'newPassword', 'New password', 'new-password', 'Exactly 6 characters.', false)}"></div>
+                <div th:replace="~{fragments/forms :: password('password', 'repeatedPassword', 'New password again', 'new-password', null, false)}"></div>
+                <p class="hint">This logs you out everywhere but here.</p>
+                <div class="button-row"><button class="button" type="submit">Change password</button></div>
+            </form>
+        </section>
+
+        <section class="panel" aria-labelledby="two-step-title">
+            <div class="panel-head">
+                <h2 id="two-step-title">Two-step login</h2>
+                <span class="badge badge-gain" th:if="${twoStep}">On</span>
+                <span class="badge" th:unless="${twoStep}">Off</span>
+            </div>
+            <th:block th:unless="${twoStep}">
+                <p class="muted">Logging in then takes a code from your phone as well, so nobody gets in with your password alone.</p>
+                <div class="button-row after"><button class="button" type="button" data-open="set-up">Set up</button></div>
+            </th:block>
+            <th:block th:if="${twoStep}">
+                <p class="muted">Logging in takes your password and a code from your authenticator app.</p>
+                <dl class="facts" th:with="left=${#sets.size(twoStep.recoveryCodes)}">
+                    <div><dt>On since</dt><dd th:text="${@format.date(twoStep.createdOn)}">26 Dec 2026</dd></div>
+                    <div><dt>Recovery codes</dt><dd th:text="${left == 0 ? 'None left' : left + ' left'}">8 left</dd></div>
+                </dl>
+                <div class="button-row after">
+                    <button class="button button-soft" type="button" data-open="recovery-codes">Get new codes</button>
+                    <button class="button button-danger" type="button" data-open="turn-off">Turn off</button>
+                </div>
+            </th:block>
+        </section>
+    </div>
+
+    <th:block th:unless="${twoStep}">
+        <dialog th:replace="~{fragments/forms :: confirm('set-up', 'Set up two-step login', 'You need an authenticator app on your phone. Enter your password to go on.', '/security/two-step', 'post', 'Continue')}"></dialog>
+    </th:block>
+    <th:block th:if="${twoStep}">
+        <dialog th:replace="~{fragments/forms :: confirm('recovery-codes', 'Get new recovery codes', 'The codes you have now stop working.', '/security/two-step/recovery-codes', 'put', 'Get new codes')}"></dialog>
+        <dialog th:replace="~{fragments/forms :: confirm('turn-off', 'Turn off two-step login?', 'Your password is then enough to log in.', '/security/two-step', 'delete', 'Turn off')}"></dialog>
+    </th:block>
+</main>
+</body>
+</html>

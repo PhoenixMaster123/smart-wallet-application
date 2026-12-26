@@ -91,6 +91,11 @@ public class ViewFormat {
         return full.substring(full.lastIndexOf('.'));
     }
 
+    /** With a space after every fourth sign, for those who have to type it somewhere else. */
+    public String inFours(String text) {
+        return text.replaceAll("(.{4})(?=.)", "$1 ");
+    }
+
     /** First and last name give one letter each, a single name its first two. */
     public String initials(String name) {
         if (name == null || name.isBlank()) {

@@ -9,6 +9,7 @@ import org.springframework.validation.FieldError;
 import java.beans.PropertyDescriptor;
 import java.io.Serializable;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -18,6 +19,9 @@ import java.util.Map;
 public final class RejectedForm implements Serializable {
 
     public static final RejectedForm NONE = new RejectedForm(null);
+
+    /** What was typed into a field with this in its name is never sent back. */
+    private static final String SECRET = "password";
 
     private final String dialog;
 
@@ -34,9 +38,11 @@ public final class RejectedForm implements Serializable {
         RejectedForm rejected = new RejectedForm(dialog);
 
         for (PropertyDescriptor property : BeanUtils.getPropertyDescriptors(form.getTarget().getClass())) {
-            Object value = property.getWriteMethod() == null ? null : form.getFieldValue(property.getName());
+            String field = property.getName();
+            Object value = property.getWriteMethod() == null || field.toLowerCase(Locale.ROOT).contains(SECRET)
+                    ? null : form.getFieldValue(field);
             if (value != null) {
-                rejected.values.put(property.getName(), value.toString());
+                rejected.values.put(field, value.toString());
             }
         }
         for (FieldError error : form.getFieldErrors()) {

@@ -6,18 +6,18 @@
   <title>Log in - Smart Wallet</title>
   <meta name="theme-color" content="#1c1850" data-dark="#241f68">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.12.0"></script>
+  <script src="js/theme.js?v=2.13.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.12.0">
-  <link rel="stylesheet" href="css/base.css?v=2.12.0">
-  <link rel="stylesheet" href="css/components.css?v=2.12.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.12.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.12.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
+  <link rel="stylesheet" href="css/base.css?v=2.13.0">
+  <link rel="stylesheet" href="css/components.css?v=2.13.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.13.0">
 </head>
 <body class="sign">
 <div class="sign-side">
-  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.12.0#mark"></use></svg>Smart Wallet</a>
+  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.13.0#mark"></use></svg>Smart Wallet</a>
   <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
     <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
     <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
@@ -53,16 +53,25 @@
   </div>
 </main>
 <script type="module">
-  import { signIn, signOut, currentUser } from './js/store.js?v=2.12.0';
-  import { onSubmit, open } from './js/ui.js?v=2.12.0';
+  import { signOut, currentUser } from './js/store.js?v=2.13.0';
+  import { logIn, PROBLEMS } from './js/security.js?v=2.13.0';
+  import { onSubmit, open } from './js/ui.js?v=2.13.0';
 
-  if (new URLSearchParams(window.location.search).has('logout')) {
+  const query = new URLSearchParams(window.location.search);
+  const form = document.querySelector('form');
+
+  function say(problem) {
+    const notice = document.getElementById('problem');
+    notice.textContent = PROBLEMS[problem];
+    notice.hidden = false;
+  }
+
+  if (query.has('logout')) {
     signOut();
   } else if (currentUser()) {
     open('home.html');
   }
-
-  const form = document.querySelector('form');
+  Object.keys(PROBLEMS).filter((problem) => query.has(problem)).forEach(say);
 
   document.querySelectorAll('[data-account]').forEach((button) => button.addEventListener('click', () => {
     form.elements.username.value = button.dataset.account;
@@ -72,16 +81,15 @@
 
   onSubmit({
     login({ username, password }) {
-      if (signIn(username, password)) {
-        return open('home.html');
+      const { problem, next } = logIn(username, password);
+      if (next) {
+        return open(next);
       }
-      const problem = document.getElementById('problem');
-      problem.textContent = 'Wrong username or password.';
-      problem.hidden = false;
+      say(problem);
       return {};
     },
   });
 </script>
-<script src="js/app.js?v=2.12.0" defer></script>
+<script src="js/app.js?v=2.13.0" defer></script>
 </body>
 </html>

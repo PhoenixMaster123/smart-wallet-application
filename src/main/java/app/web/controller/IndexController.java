@@ -7,6 +7,9 @@ import app.exchange.service.ExchangeRates;
 import app.pocket.service.PocketService;
 import app.request.model.RequestEntry;
 import app.request.service.PaymentRequestService;
+import app.security.CodeLogin;
+import app.security.LoginProblem;
+import app.security.PendingLogin;
 import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
@@ -23,10 +26,12 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 @Controller
 public class IndexController {
@@ -71,16 +76,28 @@ public class IndexController {
     }
 
     @GetMapping("/login")
-    public ModelAndView getLoginPage(
-            @RequestParam(name = "loginAttemptMessage", required = false) String message,
-            @RequestParam(name = "error", required = false) String errorMessage) {
+    public ModelAndView getLoginPage(@RequestParam Map<String, String> parameters) {
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("login");
         modelAndView.addObject("loginRequest", new LoginRequest());
-        modelAndView.addObject("loginAttemptMessage", message);
-        if (errorMessage != null) {
-            modelAndView.addObject("errorMessage", "Wrong username or password. Check both and try again.");
+        modelAndView.addObject("problem", LoginProblem.at("/login", parameters.keySet()).orElse(null));
+
+        return modelAndView;
+    }
+
+    /** Asks for the code of somebody who has just entered the right password. */
+    @GetMapping(CodeLogin.PAGE)
+    public ModelAndView getCodePage(
+            @SessionAttribute(name = PendingLogin.ATTRIBUTE, required = false) PendingLogin pendingLogin,
+            @RequestParam Map<String, String> parameters) {
+
+        if (pendingLogin == null) {
+            return new ModelAndView("redirect:/login");
         }
+
+        ModelAndView modelAndView = new ModelAndView();
+        modelAndView.setViewName("login-code");
+        modelAndView.addObject("problem", LoginProblem.at(CodeLogin.PAGE, parameters.keySet()).orElse(null));
 
         return modelAndView;
     }

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Enter your code', 'hero')}"></head>
+<body class="sign">
+<div class="sign-side">
+    <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+    <svg th:replace="~{fragments/parts :: mark}"></svg>
+</div>
+<main class="sign-main">
+    <div class="sign-box">
+        <h1>Enter your code</h1>
+        <p class="muted">Your authenticator app shows six digits for Smart Wallet.</p>
+        <form class="form" th:action="@{/login/code}" method="post">
+            <div class="field">
+                <label for="code">Code</label>
+                <input class="input input-code" type="text" inputmode="numeric" autocomplete="one-time-code" required autofocus id="code" name="code"
+                       th:aria-invalid="${problem != null} ? 'true'" aria-describedby="code-error code-hint">
+                <p class="error" id="code-error" th:if="${problem}" th:text="${problem.message}">That code did not work.</p>
+                <p class="hint" id="code-hint">Without your phone, enter one of your recovery codes instead.</p>
+            </div>
+            <button class="button button-wide" type="submit">Log in</button>
+        </form>
+        <p class="muted"><a th:href="@{/login}">Log in with another account</a></p>
+    </div>
+</main>
+</body>
+</html>
