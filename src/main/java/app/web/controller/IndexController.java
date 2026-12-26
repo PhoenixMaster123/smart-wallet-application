@@ -17,6 +17,7 @@ import app.user.service.UserService;
 import app.web.dto.LoginRequest;
 import app.web.dto.RegisterRequest;
 import app.web.mapper.DtoMapper;
+import app.web.view.RecentPeople;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
@@ -60,11 +61,13 @@ public class IndexController {
 
     private final BudgetService budgetService;
 
+    private final RecentPeople recentPeople;
+
     @Autowired
     public IndexController(UserService userService, TransactionService transactionService,
                            AnalyticsService analyticsService, ExchangeRates exchangeRates,
                            PocketService pocketService, PaymentRequestService requestService,
-                           BudgetService budgetService) {
+                           BudgetService budgetService, RecentPeople recentPeople) {
         this.userService = userService;
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
@@ -72,6 +75,7 @@ public class IndexController {
         this.pocketService = pocketService;
         this.requestService = requestService;
         this.budgetService = budgetService;
+        this.recentPeople = recentPeople;
     }
 
     /** Phone keyboards like to add a space after a word. In a password it counts, as it does when logging in. */
@@ -182,6 +186,7 @@ public class IndexController {
                 .map(wallet -> exchangeRates.inEuro(wallet.getBalance(), wallet.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         modelAndView.addObject("inPockets", pocketService.totalInEuro(pocketService.getAll(user.getId())));
+        modelAndView.addObject("recipients", recentPeople.paidBy(user));
         modelAndView.addObject("toPay", requestService.getOpen(user.getId()).stream()
                 .filter(RequestEntry::toPay).toList());
         modelAndView.addObject("budgets", budgetService.getProgress(user.getId()).stream()

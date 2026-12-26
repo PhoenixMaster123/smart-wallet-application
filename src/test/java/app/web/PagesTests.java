@@ -138,6 +138,18 @@ public class PagesTests extends SignedInPages {
     }
 
     @Test
+    @DisplayName("At the bottom of a phone there is room for five, and what is missing there is in the menu")
+    void whenAPageRenders_thenAPhoneReachesEverythingFromIt() throws Exception {
+        String html = page("/wallets", UserRole.USER);
+        String bottom = html.substring(html.indexOf("<nav class=\"tabs\""));
+        String menu = html.substring(html.indexOf("menu-panel"), html.indexOf("</header>"));
+
+        assertThat(bottom).containsSubsequence("/home", "/wallets", "/transfers", "/cards", "/transactions")
+                .doesNotContain("/analytics", "/exchange");
+        assertThat(menu).contains("/analytics", "/exchange");
+    }
+
+    @Test
     @DisplayName("The home page shows the real balance and the person the money went to")
     void whenHome_thenBalanceAndLatestMovementsAreTheUsersOwn() throws Exception {
         String html = page("/home", UserRole.USER);

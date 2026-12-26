@@ -6,42 +6,54 @@
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <nav th:replace="~{fragments/parts :: payment-tabs('send', ${waiting})}"></nav>
 
-    <section class="panel narrow">
-        <form class="form" th:action="@{/transfers}" method="post" th:object="${transferRequest}" novalidate>
-            <div class="field">
-                <label for="amount">Amount</label>
-                <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
-                       th:field="*{amount}" th:aria-invalid="${#fields.hasErrors('amount')} ? 'true'" aria-describedby="amount-error">
-                <p class="error" id="amount-error" th:if="${#fields.hasErrors('amount')}" th:text="${#fields.errors('amount')[0]}">Enter an amount</p>
-            </div>
-            <div class="field">
-                <label for="recipientUsername">To</label>
-                <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username"
-                       th:field="*{recipientUsername}" th:aria-invalid="${#fields.hasErrors('recipientUsername')} ? 'true'" aria-describedby="recipient-error">
-                <p class="error" id="recipient-error" th:if="${#fields.hasErrors('recipientUsername')}" th:text="${#fields.errors('recipientUsername')[0]}">Enter a username</p>
-                <div class="people" role="group" aria-label="People you paid lately" th:unless="${recipients.isEmpty()}">
-                    <button class="person" type="button" th:each="name : ${recipients}" data-fill="recipientUsername" th:value="${name}"><span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span><span th:text="${name}">ivan123</span></button>
+    <div class="beside">
+        <section class="panel">
+            <form class="form" th:action="@{/transfers}" method="post" th:object="${transferRequest}" novalidate>
+                <div class="field">
+                    <label for="amount">Amount</label>
+                    <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
+                           th:field="*{amount}" th:aria-invalid="${#fields.hasErrors('amount')} ? 'true'" aria-describedby="amount-error">
+                    <p class="error" id="amount-error" th:if="${#fields.hasErrors('amount')}" th:text="${#fields.errors('amount')[0]}">Enter an amount</p>
                 </div>
+                <div class="field">
+                    <label for="recipientUsername">To</label>
+                    <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username"
+                           th:field="*{recipientUsername}" th:aria-invalid="${#fields.hasErrors('recipientUsername')} ? 'true'" aria-describedby="recipient-error">
+                    <p class="error" id="recipient-error" th:if="${#fields.hasErrors('recipientUsername')}" th:text="${#fields.errors('recipientUsername')[0]}">Enter a username</p>
+                    <div class="people" role="group" aria-label="People you paid lately" th:unless="${recipients.isEmpty()}">
+                        <button class="person" type="button" th:each="name : ${recipients}" data-fill="recipientUsername" th:value="${name}"><span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span><span th:text="${name}">ivan123</span></button>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="walletId">From</label>
+                    <select class="input" th:field="*{walletId}" th:aria-invalid="${#fields.hasErrors('walletId')} ? 'true'" aria-describedby="wallet-hint wallet-error">
+                        <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
+                                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
+                    </select>
+                    <p class="hint" id="wallet-hint" th:if="${user.multiCurrency}">The amount is in the currency of this wallet. If the other person has none in it, it is converted without a fee.</p>
+                    <p class="error" id="wallet-error" th:if="${#fields.hasErrors('walletId')}" th:text="${#fields.errors('walletId')[0]}">Choose a wallet</p>
+                </div>
+                <div class="field">
+                    <label for="note">Note (optional)</label>
+                    <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for"
+                           th:field="*{note}" th:aria-invalid="${#fields.hasErrors('note')} ? 'true'" aria-describedby="note-hint note-error">
+                    <p class="hint" id="note-hint">The other person sees it too.</p>
+                    <p class="error" id="note-error" th:if="${#fields.hasErrors('note')}" th:text="${#fields.errors('note')[0]}">Use at most 140 characters</p>
+                </div>
+                <button class="button button-wide" type="submit">Send money</button>
+            </form>
+        </section>
+
+        <!--/* Whether something was paid already */-->
+        <section class="panel" th:unless="${latest.empty}">
+            <div class="panel-head">
+                <h2>Latest transfers</h2>
             </div>
-            <div class="field">
-                <label for="walletId">From</label>
-                <select class="input" th:field="*{walletId}" th:aria-invalid="${#fields.hasErrors('walletId')} ? 'true'" aria-describedby="wallet-hint wallet-error">
-                    <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
-                            th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
-                </select>
-                <p class="hint" id="wallet-hint" th:if="${user.multiCurrency}">The amount is in the currency of this wallet. If the other person has none in it, it is converted without a fee.</p>
-                <p class="error" id="wallet-error" th:if="${#fields.hasErrors('walletId')}" th:text="${#fields.errors('walletId')[0]}">Choose a wallet</p>
+            <div class="rows">
+                <th:block th:each="row : ${latest}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.date(row.createdOn)})}"></a></th:block>
             </div>
-            <div class="field">
-                <label for="note">Note (optional)</label>
-                <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for"
-                       th:field="*{note}" th:aria-invalid="${#fields.hasErrors('note')} ? 'true'" aria-describedby="note-hint note-error">
-                <p class="hint" id="note-hint">The other person sees it too.</p>
-                <p class="error" id="note-error" th:if="${#fields.hasErrors('note')}" th:text="${#fields.errors('note')[0]}">Use at most 140 characters</p>
-            </div>
-            <button class="button button-wide" type="submit">Send money</button>
-        </form>
-    </section>
+        </section>
+    </div>
 </main>
 </body>
 </html>

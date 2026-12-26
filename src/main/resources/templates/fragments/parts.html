@@ -42,8 +42,10 @@
         th:text="${(row.incoming ? '+' : '-') + @format.money(row.amount, row.currency)}">+€12.75</strong>
 
 <!--/* One row of a feed. `when` is what the page wants to say about the time. */-->
-<a th:fragment="movement(row, when)" class="row" th:classappend="${row.failed} ? 'row-failed'"
-   th:href="@{/transactions/{id}(id=${row.id})}">
+<a th:fragment="movement(row, when)" th:replace="~{fragments/parts :: movement-to(${row}, ${when}, @{/transactions/{id}(id=${row.id})})}"></a>
+
+<!--/* The same row, but it leads to another page. */-->
+<a th:fragment="movement-to(row, when, address)" class="row" th:classappend="${row.failed} ? 'row-failed'" th:href="${address}">
     <th:block th:if="${row.person}"><span th:replace="~{fragments/parts :: avatar(${row.title}, null)}"></span></th:block>
     <span class="avatar" aria-hidden="true" th:unless="${row.person}"><svg th:replace="~{fragments/parts :: icon(${row.icon})}"></svg></span>
     <span class="row-text">

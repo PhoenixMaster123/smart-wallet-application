@@ -113,6 +113,16 @@ public class TransactionService {
         return transactionRepository.findByOwnerIdOrderByCreatedOnDesc(userId, Limit.of(count));
     }
 
+    /** With one person or shop, the newest first. Some that do not say who it was are among them. */
+    public List<Transaction> getAllWith(UUID userId, String name) {
+        return transactionRepository.findAllWith(userId, name);
+    }
+
+    /** What was paid with any of the user's cards, the newest first. */
+    public List<Transaction> getLatestByCard(UUID userId, int count) {
+        return transactionRepository.findLatestByCard(userId, Limit.of(count));
+    }
+
     /** One page of the user's transactions that match, the newest first. */
     public Page<Transaction> search(UUID userId, TransactionFilter filter, int page, int size) {
         return transactionRepository.findAll(
