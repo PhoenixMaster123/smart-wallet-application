@@ -3,14 +3,14 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.16.0';
-import { initials, money, tone } from './format.js?v=2.16.0';
-import { lastComingDay } from './dates.js?v=2.16.0';
-import { countUnread, tellNews } from './notifications.js?v=2.16.0';
-import { runDue } from './schedules.js?v=2.16.0';
-import { runRenewals } from './plans.js?v=2.16.0';
+} from './store.js?v=2.17.0';
+import { initials, money, tone } from './format.js?v=2.17.0';
+import { lastComingDay } from './dates.js?v=2.17.0';
+import { countUnread, tellNews } from './notifications.js?v=2.17.0';
+import { runDue } from './schedules.js?v=2.17.0';
+import { runRenewals } from './plans.js?v=2.17.0';
 
-const ICONS = 'images/icons.svg?v=2.16.0';
+const ICONS = 'images/icons.svg?v=2.17.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -124,14 +124,19 @@ export function movementOf(transaction) {
   }
 }
 
+/** An amount with its sign. Money in is green; money out stays neutral, because spending is normal. */
+export function amount(row) {
+  return html`<strong class="num${row.incoming && !row.failed && ' gain'}">${row.incoming ? '+' : '-'}${money(row.amount, row.currency)}</strong>`;
+}
+
 /** One row of a feed. `when` is what the page wants to say about the time. */
-export function movement(row, when) {
+export function movement(row, when, address = `transaction.html?id=${encodeURIComponent(row.id)}`) {
   return html`
-    <a class="row${row.failed && ' row-failed'}" href="transaction.html?id=${encodeURIComponent(row.id)}">
+    <a class="row${row.failed && ' row-failed'}" href="${address}">
       ${row.person ? avatar(row.title) : iconAvatar(row.icon)}
       <span class="row-text"><strong>${row.title}</strong><span>${row.failed ? row.failureReason : row.action}, ${when}${row.note && ` “${row.note}”`}</span></span>
       <span class="row-end">
-        <strong class="num${row.incoming && !row.failed && ' gain'}">${row.incoming ? '+' : '-'}${money(row.amount, row.currency)}</strong>
+        ${amount(row)}
         ${row.failed && html`<span>Failed</span>`}
       </span>
     </a>`;
@@ -268,8 +273,8 @@ const PAGES = [
   ['transactions', 'history', 'Activity'],
   ['analytics', 'chart-no-axes-column', 'Analytics'],
 ];
-// On a phone these are one tap away on the home page.
-const NOT_IN_TABS = ['transfers', 'exchange'];
+// There is room for five on a phone. The others are in the menu there.
+const IN_TABS = ['home', 'wallets', 'transfers', 'cards', 'transactions'];
 const ADMIN_PAGES = [
   ['users', 'users', 'Users'],
   ['reports', 'chart-pie', 'Reports'],
@@ -278,6 +283,11 @@ const ADMIN_PAGES = [
 function links(pages, active) {
   return pages.map(([page, symbol, text]) => html`
     <a href="${page}.html" ${page === active && html`aria-current="page"`}>${icon(symbol)}<span>${text}</span></a>`);
+}
+
+/** What the menu holds on a phone, because the sidebar is not there. */
+function menuLinks(pages) {
+  return pages.map(([page, symbol, text]) => html`<a href="${page}.html">${icon(symbol)}${text}</a>`);
 }
 
 function frame(title, active, user, content) {
@@ -307,11 +317,12 @@ function frame(title, active, user, content) {
         <div class="menu-panel">
           <p class="menu-who"><strong>${name}</strong><span class="muted small">${user.username}, ${planOf(user.id).name} plan</span></p>
           <hr>
+          <div class="menu-phone">${menuLinks(PAGES.filter(([page]) => !IN_TABS.includes(page)))}<hr></div>
           <a href="profile.html">${icon('user')}Profile</a>
           <a href="security.html">${icon('shield-check')}Security</a>
           <a href="subscriptions.html">${icon('crown')}Plans</a>
           <button type="button" data-theme-toggle>${icon('moon')}<span>Use dark theme</span></button>
-          ${admin && html`<div class="menu-phone"><hr>${ADMIN_PAGES.map(([page, symbol, text]) => html`<a href="${page}.html">${icon(symbol)}${text}</a>`)}</div>`}
+          ${admin && html`<div class="menu-phone"><hr>${menuLinks(ADMIN_PAGES)}</div>`}
           <hr>
           <a href="index.html?logout=true">${icon('log-out')}Log out</a>
         </div>
@@ -319,12 +330,15 @@ function frame(title, active, user, content) {
     </header>
     <main class="main" id="main">${notice && html`<p class="notice" role="status">${icon('circle-check')}<span>${notice}</span></p>`}${content}</main>
     <footer class="foot">© 2026 Smart Wallet</footer>
-    <nav class="tabs" aria-label="Main">${links(PAGES.filter(([page]) => !NOT_IN_TABS.includes(page)), active)}</nav>`;
+    <nav class="tabs" aria-label="Main">${links(IN_TABS.map((name) => PAGES.find(([page]) => page === name)), active)}</nav>`;
 }
 
 /**
  * Draws a signed-in page: the frame, and in it what `content` returns for the
  * user. Sends visitors who may not see it somewhere else, like the application.
+ *
+ * The script that calls this stands in the head with blocking="render", so a
+ * page is shown together with its content and not empty before that.
  */
 export function page(title, active, content, { adminOnly = false } = {}) {
   const user = requireUser();

@@ -49,14 +49,16 @@ public class TransferController {
     /**
      * @param wallet the wallet to send from
      * @param again  a transfer to repeat, or one to answer if the money came in
+     * @param to     the username of somebody to send to
      */
     @GetMapping
     public ModelAndView getTransferPage(@AuthenticationPrincipal UserData userData,
                                         @RequestParam(required = false) UUID wallet,
-                                        @RequestParam(required = false) UUID again) {
+                                        @RequestParam(required = false) UUID again,
+                                        @RequestParam(required = false) String to) {
 
         TransferRequest transferRequest = again == null
-                ? TransferRequest.builder().walletId(wallet).build()
+                ? TransferRequest.builder().walletId(wallet).recipientUsername(to).build()
                 : repeat(transactionService.getOwnById(again, userData.getUserId()), userData.getUsername());
 
         return getForm(userService.getById(userData.getUserId()))
@@ -83,6 +85,7 @@ public class TransferController {
         modelAndView.setViewName("transfer");
         modelAndView.addObject("user", user);
         modelAndView.addObject("recipients", recentPeople.paidBy(user));
+        modelAndView.addObject("latest", recentPeople.transfersOf(user));
         modelAndView.addObject("waiting", requestService.countToPay(user.getId()));
 
         return modelAndView;

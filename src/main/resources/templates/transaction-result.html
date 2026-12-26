@@ -3,42 +3,73 @@
       th:replace="~{fragments/layout :: page('Transaction', 'transactions', ~{::main})}">
 <body>
 <main class="main" id="main">
-    <section class="panel narrow" th:object="${movement}">
-        <div class="outcome">
-            <th:block th:if="*{person}"><span th:replace="~{fragments/parts :: avatar(*{title}, null)}"></span></th:block>
-            <span class="avatar" aria-hidden="true" th:unless="*{person}"><svg th:replace="~{fragments/parts :: icon(*{icon})}"></svg></span>
-            <h2 th:text="*{person} ? |*{failed ? 'Transfer' : action} *{incoming ? 'from' : 'to'} *{title}| : *{title}">Sent to ivan123</h2>
-            <p class="outcome-amount num" th:classappend="*{failed} ? 'muted'" th:text="|*{incoming ? '+' : '-'}${@format.money(movement.amount, movement.currency)}|">-€12.75</p>
-            <span class="badge badge-gain" th:unless="*{failed}"><svg th:replace="~{fragments/parts :: icon('circle-check')}"></svg>Completed</span>
-            <span class="badge badge-loss" th:if="*{failed}"><svg th:replace="~{fragments/parts :: icon('circle-x')}"></svg>Failed</span>
+    <div class="beside">
+        <div class="stack">
+            <section class="panel" th:object="${movement}">
+                <div class="outcome">
+                    <th:block th:if="*{person}"><span th:replace="~{fragments/parts :: avatar(*{title}, null)}"></span></th:block>
+                    <span class="avatar" aria-hidden="true" th:unless="*{person}"><svg th:replace="~{fragments/parts :: icon(*{icon})}"></svg></span>
+                    <h2 th:text="*{person} ? |*{failed ? 'Transfer' : action} *{incoming ? 'from' : 'to'} *{title}| : *{title}">Sent to ivan123</h2>
+                    <p class="outcome-amount num" th:classappend="*{failed} ? 'muted'" th:text="|*{incoming ? '+' : '-'}${@format.money(movement.amount, movement.currency)}|">-€12.75</p>
+                    <span class="badge badge-gain" th:unless="*{failed}"><svg th:replace="~{fragments/parts :: icon('circle-check')}"></svg>Completed</span>
+                    <span class="badge badge-loss" th:if="*{failed}"><svg th:replace="~{fragments/parts :: icon('circle-x')}"></svg>Failed</span>
+                </div>
+
+                <dl class="facts">
+                    <div th:if="*{failed}"><dt>Reason</dt><dd th:text="*{failureReason}">Not enough funds</dd></div>
+                    <div th:if="*{note}"><dt>Note</dt><dd th:text="*{note}">Pizza night</dd></div>
+                    <th:block th:if="*{conversion}">
+                        <div><dt th:text="*{otherSide}">You got</dt><dd class="num" th:text="${@format.money(movement.conversion.amount, movement.conversion.currency)}">$106.41</dd></div>
+                        <div><dt>Rate</dt><dd class="num" th:text="${@format.rate(movement.conversion.rate, movement.paidIn, movement.arrivedIn)}">1 EUR = 1.0695 USD</dd></div>
+                        <div th:if="${movement.conversion.fee != null and movement.conversion.fee.signum() > 0}"><dt>Fee</dt><dd class="num" th:text="${@format.money(movement.conversion.fee, movement.paidIn)}">€0.50</dd></div>
+                    </th:block>
+                    <div th:if="${roundUp}"><dt>Round-up</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${roundUp.id})}" th:text="|${@format.money(roundUp.amount, roundUp.currency)} ${#strings.unCapitalize(roundUp.title)}|">€0.70 to Holiday</a></dd></div>
+                    <div th:if="${payment}"><dt>Payment</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${payment.id})}" th:text="|${@format.money(payment.amount, payment.currency)} at ${payment.title}|">€4.30 at Corner Market</a></dd></div>
+                    <div><dt>Date</dt><dd th:text="${@format.dateTime(movement.createdOn)}">24 Dec 2026, 18:30</dd></div>
+                    <div th:if="*{card}"><dt>Card</dt><dd th:text="*{card}">Everyday •• 0421</dd></div>
+                    <div th:if="${wallet}"><dt>Wallet</dt><dd th:text="${wallet}">Vault Zero</dd></div>
+                    <div><dt>Balance after</dt><dd class="num" th:text="${@format.money(movement.balanceLeft, movement.currency)}">€7.25</dd></div>
+                    <div>
+                        <dt>Transaction ID</dt>
+                        <dd><button type="button" class="id" th:data-copy="*{id}" aria-label="Copy the transaction ID"><span th:text="*{id}">0642dd9b-bd24-48c6-b874-87d02be410ec</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span></dd>
+                    </div>
+                </dl>
+            </section>
+            <div class="button-row">
+                <a class="button" th:href="@{/home}">Done</a>
+                <a class="button button-soft" th:href="@{/requests/split(bill=${movement.id})}" th:if="${movement.card != null and !movement.failed}">Split this bill</a>
+                <a class="button button-soft" th:href="@{/cards}" th:if="${movement.card}">See your cards</a>
+                <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person}"
+                   th:text="${movement.failed} ? 'Try again' : (${movement.incoming} ? 'Send money' : 'Send again')">Send again</a>
+            </div>
         </div>
 
-        <dl class="facts">
-            <div th:if="*{failed}"><dt>Reason</dt><dd th:text="*{failureReason}">Not enough funds</dd></div>
-            <div th:if="*{note}"><dt>Note</dt><dd th:text="*{note}">Pizza night</dd></div>
-            <th:block th:if="*{conversion}">
-                <div><dt th:text="*{otherSide}">You got</dt><dd class="num" th:text="${@format.money(movement.conversion.amount, movement.conversion.currency)}">$106.41</dd></div>
-                <div><dt>Rate</dt><dd class="num" th:text="${@format.rate(movement.conversion.rate, movement.paidIn, movement.arrivedIn)}">1 EUR = 1.0695 USD</dd></div>
-                <div th:if="${movement.conversion.fee != null and movement.conversion.fee.signum() > 0}"><dt>Fee</dt><dd class="num" th:text="${@format.money(movement.conversion.fee, movement.paidIn)}">€0.50</dd></div>
-            </th:block>
-            <div th:if="${roundUp}"><dt>Round-up</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${roundUp.id})}" th:text="|${@format.money(roundUp.amount, roundUp.currency)} ${#strings.unCapitalize(roundUp.title)}|">€0.70 to Holiday</a></dd></div>
-            <div th:if="${payment}"><dt>Payment</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${payment.id})}" th:text="|${@format.money(payment.amount, payment.currency)} at ${payment.title}|">€4.30 at Corner Market</a></dd></div>
-            <div><dt>Date</dt><dd th:text="${@format.dateTime(movement.createdOn)}">24 Dec 2026, 18:30</dd></div>
-            <div th:if="*{card}"><dt>Card</dt><dd th:text="*{card}">Everyday •• 0421</dd></div>
-            <div th:if="${wallet}"><dt>Wallet</dt><dd th:text="${wallet}">Vault Zero</dd></div>
-            <div><dt>Balance after</dt><dd class="num" th:text="${@format.money(movement.balanceLeft, movement.currency)}">€7.25</dd></div>
-            <div>
-                <dt>Transaction ID</dt>
-                <dd><button type="button" class="id" th:data-copy="*{id}" aria-label="Copy the transaction ID"><span th:text="*{id}">0642dd9b-bd24-48c6-b874-87d02be410ec</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span></dd>
+        <section class="panel" th:if="${dealings != null}">
+            <div class="panel-head">
+                <h2 th:text="${dealings.person} ? |You and ${dealings.name}| : |At ${dealings.name}|">You and ivan123</h2>
+                <a th:href="@{/transactions(q=${dealings.name})}" th:unless="${others.empty}">See all</a>
             </div>
-        </dl>
-    </section>
-    <div class="button-row">
-        <a class="button" th:href="@{/home}">Done</a>
-        <a class="button button-soft" th:href="@{/requests/split(bill=${movement.id})}" th:if="${movement.card != null and !movement.failed}">Split this bill</a>
-        <a class="button button-soft" th:href="@{/cards}" th:if="${movement.card}">See your cards</a>
-        <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person}"
-           th:text="${movement.failed} ? 'Try again' : (${movement.incoming} ? 'Send money' : 'Send again')">Send again</a>
+            <dl class="figures">
+                <div class="figure"><dt th:text="${dealings.person} ? 'Sent' : 'Paid'">Sent</dt><dd class="num" th:text="${@format.euro(dealings.paid)}">€86.84</dd></div>
+                <div class="figure" th:if="${dealings.person}"><dt>Received</dt><dd class="num" th:text="${@format.euro(dealings.received)}">€15.00</dd></div>
+                <div class="figure" th:unless="${dealings.person}"><dt>Payments</dt><dd class="num" th:text="${dealings.payments}">4</dd></div>
+            </dl>
+            <p class="hint after" th:if="${dealings.mixed}">In euros, at the rates of those days.</p>
+            <p class="muted after" th:if="${others.empty}">This is the first one.</p>
+            <!--/* Who it was with is in the heading, so a row begins with its day. */-->
+            <div class="rows after" th:unless="${others.empty}">
+                <a class="row row-plain" th:each="row : ${others}" th:classappend="${row.failed} ? 'row-failed'" th:href="@{/transactions/{id}(id=${row.id})}">
+                    <span class="row-text">
+                        <strong th:text="${@format.date(row.createdOn)}">22 Dec 2026</strong>
+                        <span th:text="|${row.failed ? row.failureReason : (row.card ?: row.action)}${row.note == null ? '' : ' “' + row.note + '”'}|">Sent “Museum tickets”</span>
+                    </span>
+                    <span class="row-end">
+                        <strong th:replace="~{fragments/parts :: amount(${row})}">-€24.00</strong>
+                        <span th:if="${row.failed}">Failed</span>
+                    </span>
+                </a>
+            </div>
+        </section>
     </div>
 </main>
 </body>

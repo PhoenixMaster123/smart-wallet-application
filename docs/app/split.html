@@ -6,23 +6,21 @@
   <title>Split a bill - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.16.0"></script>
+  <script src="js/theme.js?v=2.17.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.16.0">
-  <link rel="stylesheet" href="css/base.css?v=2.16.0">
-  <link rel="stylesheet" href="css/components.css?v=2.16.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.16.0">
-</head>
-<body>
-<script type="module">
-  import { currentUser, leaveNotice, otherUsers, transactionById, walletsOf } from './js/store.js?v=2.16.0';
+  <link rel="stylesheet" href="css/tokens.css?v=2.17.0">
+  <link rel="stylesheet" href="css/base.css?v=2.17.0">
+  <link rel="stylesheet" href="css/components.css?v=2.17.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.17.0">
+<script type="module" blocking="render">
+  import { currentUser, leaveNotice, otherUsers, transactionById, walletsOf } from './js/store.js?v=2.17.0';
   import {
-    page, html, movementOf, people, amountProblem, toAmount, walletOptions, paymentTabs, accountsHint, onSubmit, open,
-  } from './js/ui.js?v=2.16.0';
-  import { money } from './js/format.js?v=2.16.0';
-  import { peopleAround } from './js/activity.js?v=2.16.0';
-  import { countToPay, divide, namesIn, split } from './js/requests.js?v=2.16.0';
+    page, html, movement, movementOf, people, amountProblem, toAmount, walletOptions, paymentTabs, accountsHint, onSubmit, open,
+  } from './js/ui.js?v=2.17.0';
+  import { date, money } from './js/format.js?v=2.17.0';
+  import { latestBills, peopleAround } from './js/activity.js?v=2.17.0';
+  import { countToPay, divide, namesIn, split } from './js/requests.js?v=2.17.0';
 
   /** A payment to divide, if there is one in the address. */
   function start(user) {
@@ -53,35 +51,43 @@
 
   page('Split a bill', 'transfers', (user) => {
     const { amount = '', wallet, note } = start(user);
+    const bills = latestBills(user);
 
     return html`
       ${paymentTabs('requests', countToPay(user))}
-      <section class="panel narrow">
-        <form class="form" data-do="split" novalidate>
-          <div class="field">
-            <label for="amount">Total</label>
-            <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
-          </div>
-          <div class="field">
-            <label for="people">With</label>
-            <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas" id="people" name="people">
-            ${people(peopleAround(user), html`aria-pressed="false" data-add="people"`)}
-            ${accountsHint(otherUsers(user.id))}
-          </div>
-          <div class="field">
-            <label class="switch">I pay a share, too<input type="checkbox" name="sharing" checked></label>
-          </div>
-          <div class="field">
-            <label for="wallet">Into</label>
-            <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), wallet)}</select>
-          </div>
-          <div class="field">
-            <label for="note">Note (optional)</label>
-            <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for" id="note" name="note" value="${note}">
-          </div>
-          <div class="quote" id="shares" aria-live="polite">${sharesPart(null, { amount, people: '', sharing: true })}</div>
-        </form>
-      </section>`;
+      <div class="beside">
+        <section class="panel">
+          <form class="form" data-do="split" novalidate>
+            <div class="field">
+              <label for="amount">Total</label>
+              <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
+            </div>
+            <div class="field">
+              <label for="people">With</label>
+              <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas" id="people" name="people">
+              ${people(peopleAround(user), html`aria-pressed="false" data-add="people"`)}
+              ${accountsHint(otherUsers(user.id))}
+            </div>
+            <div class="field">
+              <label class="switch">I pay a share, too<input type="checkbox" name="sharing" checked></label>
+            </div>
+            <div class="field">
+              <label for="wallet">Into</label>
+              <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), wallet)}</select>
+            </div>
+            <div class="field">
+              <label for="note">Note (optional)</label>
+              <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for" id="note" name="note" value="${note}">
+            </div>
+            <div class="quote" id="shares" aria-live="polite">${sharesPart(null, { amount, people: '', sharing: true })}</div>
+          </form>
+        </section>
+        ${bills.length > 0 && html`
+          <section class="panel">
+            <div class="panel-head"><h2>Split a card payment</h2></div>
+            <div class="rows">${bills.map((row) => movement(row, date(row.createdOn), `split.html?bill=${encodeURIComponent(row.id)}`))}</div>
+          </section>`}
+      </div>`;
   });
 
   document.querySelector('[data-do="split"]')?.addEventListener('input', (event) => {
@@ -119,6 +125,8 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.16.0" defer></script>
+</head>
+<body>
+<script src="js/app.js?v=2.17.0" defer></script>
 </body>
 </html>

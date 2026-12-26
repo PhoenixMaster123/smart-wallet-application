@@ -1,6 +1,7 @@
 package app.analytics.service;
 
 import app.analytics.model.AmountShare;
+import app.analytics.model.Dealings;
 import app.analytics.model.SpendingSummary;
 import app.analytics.model.WeeklyChart;
 import app.exchange.service.ExchangeRates;
@@ -21,6 +22,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -40,6 +42,8 @@ public class AnalyticsService {
     private static final Pattern TRANSFER_PARTIES = Pattern.compile("^Transfer (.+?) <> (.+?) \\(");
 
     private static final int COUNTERPARTIES_CHARTED = 5;
+
+    private static final int OTHERS_SHOWN = 5;
 
     private final TransactionService transactionService;
     private final ExchangeRates exchangeRates;
@@ -123,6 +127,31 @@ public class AnalyticsService {
                 .axis(chart.axis())
                 .movements(current.size())
                 .build();
+    }
+
+    /** The same person or shop in everything else. Empty for a payment that has nobody on the other side. */
+    public Optional<Dealings> dealingsAround(Transaction payment, String username) {
+        boolean person = isTransfer(payment);
+        if (!person && payment.getCard() == null) {
+            return Optional.empty();
+        }
+
+        // A pocket can have the name of a shop, and a shop the name of a person
+        String name = counterpartyOf(payment, username);
+        List<Transaction> all = transactionService.getAllWith(payment.getOwner().getId(), name).stream()
+                .filter(other -> person ? isTransfer(other) : other.getCard() != null)
+                .filter(other -> name.equals(counterpartyOf(other, username)))
+                .toList();
+        List<Transaction> settled = settled(all);
+
+        return Optional.of(new Dealings(name, person, total(settled, TransactionType.WITHDRAWAL),
+                total(settled, TransactionType.DEPOSIT), settled.size(),
+                settled.stream().anyMatch(other -> !other.getCurrency().equals(ExchangeRates.EURO)),
+                all.stream().filter(other -> !other.getId().equals(payment.getId())).limit(OTHERS_SHOWN).toList()));
+    }
+
+    private static boolean isTransfer(Transaction transaction) {
+        return TransactionCategory.of(transaction) == TransactionCategory.TRANSFER;
     }
 
     /** What was spent from that moment on, in euros. */

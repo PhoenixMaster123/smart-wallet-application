@@ -141,6 +141,21 @@ public class PlanPagesTests extends SignedInPages {
     }
 
     @Test
+    @DisplayName("A smaller plan can be chosen just as well, but only a larger one is recommended")
+    void whenThePlansAreShown_thenTheWayBackIsQuieterThanAnUpgrade() throws Exception {
+        assertThat(page("/subscriptions", anna)).containsPattern(button("button button-soft", "DEFAULT"))
+                .containsPattern(button("button", "ULTIMATE"));
+
+        assertThat(page("/subscriptions", switchTo(SubscriptionType.ULTIMATE, anna)))
+                .containsPattern(button("button button-soft", "DEFAULT"))
+                .containsPattern(button("button button-soft", "PREMIUM"));
+    }
+
+    private static String button(String look, String plan) {
+        return "class=\"" + look + "\" type=\"button\" data-open=\"plan-" + plan + "\"";
+    }
+
+    @Test
     @DisplayName("Switching to the free plan ends the other one at once, so the dialog names the way to keep it")
     void whenSwitchingToTheFreePlan_thenTheDialogSaysHowToKeepThePlanUntilItsLastDay() throws Exception {
         String advice = "To keep it until " + format.date(DAY) + ", turn off its renewal instead.";
