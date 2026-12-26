@@ -25,6 +25,11 @@ export function rateOf(from, to) {
   return Number(RATES[to]) / Number(RATES[from]);
 }
 
+/** What one unit of a currency buys of each of the others. */
+export function ratesOf(from) {
+  return CURRENCIES.filter((currency) => currency !== from).map((currency) => ({ currency, rate: rateOf(from, currency) }));
+}
+
 function exchange(amount, from, to, roundUp) {
   const product = BigInt(Math.round(amount * 100)) * RATES[to];
   return Number((product + roundUp(RATES[from])) / RATES[from]) / 100;

@@ -3,8 +3,8 @@
 
 import {
   nowIso, persist, rows, spentSince, uuid, CATEGORIES,
-} from './store.js?v=2.17.0';
-import { inEuro } from './rates.js?v=2.17.0';
+} from './store.js?v=2.18.0';
+import { inEuro } from './rates.js?v=2.18.0';
 
 /** From how many percent on it is time to be careful. */
 const CLOSE_FROM = 80;

@@ -6,19 +6,31 @@
   <title>Exchange - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.17.0"></script>
+  <script src="js/theme.js?v=2.18.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.17.0">
-  <link rel="stylesheet" href="css/base.css?v=2.17.0">
-  <link rel="stylesheet" href="css/components.css?v=2.17.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.17.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.18.0">
+  <link rel="stylesheet" href="css/base.css?v=2.18.0">
+  <link rel="stylesheet" href="css/components.css?v=2.18.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.18.0">
 <script type="module" blocking="render">
-  import { walletsOf, planOf, walletLimitLabel, canOpenWallet, exchangeFeeLabel, currentUser } from './js/store.js?v=2.17.0';
-  import { page, html, icon, empty, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.17.0';
-  import { money, date, rateText } from './js/format.js?v=2.17.0';
-  import { RATES_DATE } from './js/rates.js?v=2.17.0';
-  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.17.0';
+  import {
+    walletsOf, planOf, walletLimitLabel, canOpenWallet, exchangeFeeLabel, currentUser, refresh,
+  } from './js/store.js?v=2.18.0';
+  import {
+    page, html, icon, iconAvatar, empty, walletOptions, dialog, amountField, amountProblem, toAmount, onSubmit, open,
+  } from './js/ui.js?v=2.18.0';
+  import { money, date, dayAndMonth, rateText, rateNumber, change } from './js/format.js?v=2.18.0';
+  import { RATES_DATE, currencyName, ratesOf, rateOf } from './js/rates.js?v=2.18.0';
+  import { rateChart } from './js/rate-history.js?v=2.18.0';
+  import { alertsOf, createAlert, deleteAlert, reachAlerts, rateProblem } from './js/rate-alerts.js?v=2.18.0';
+  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.18.0';
+
+  /** How many days the chart can look back. */
+  const LOOK_BACKS = [30, 90];
+
+  const asked = new URLSearchParams(window.location.search);
+  const lookBack = LOOK_BACKS.find((days) => String(days) === asked.get('days')) ?? LOOK_BACKS[0];
 
   /** The rate, the fee and what arrives, for what is typed so far. */
   function quotePart(user, from, to, amount) {
@@ -43,6 +55,94 @@
       ${quote.converted && html`<p class="hint">European Central Bank rates of ${date(RATES_DATE)}</p>`}`;
   }
 
+  function chartPanel({ from, to }, chosen) {
+    const chart = rateChart(from, to, lookBack);
+    const { days, now, lowest, highest, earlier, worse } = chart;
+    return html`
+      <section class="panel">
+        <div class="panel-head">
+          <h2>1 ${from} in ${to}</h2>
+          <nav class="segments" aria-label="Period">
+            ${LOOK_BACKS.map((length) => html`<a href="exchange.html?${new URLSearchParams({ ...chosen, days: length })}#rates" ${length === lookBack && html`aria-current="true"`}>${length} days</a>`)}
+          </nav>
+        </div>
+        <p class="rate"><strong class="num" id="rate-shown">${rateNumber(now.rate)}</strong> <span id="rate-day">${date(now.day)}</span></p>
+        <div class="line" style="--x: ${now.x}; --y: ${now.y}">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${chart.path}"></path></svg>
+          <input type="range" min="0" max="${earlier}" value="${earlier}" data-days="rate-days" aria-label="Day" aria-valuetext="${date(now.day)}: ${rateNumber(now.rate)}">
+        </div>
+        <p class="line-ends" aria-hidden="true"><span>${dayAndMonth(days[0].day)}</span><span>${dayAndMonth(now.day)}</span></p>
+        <p class="after">${worse === 0 ? `1 ${from} has not bought less ${to} in these ${lookBack} days.`
+          : `1 ${from} buys more ${to} than on ${worse === earlier ? 'any' : worse} of the ${earlier} days before.`}</p>
+        <dl class="figures after">
+          <div class="figure"><dt>Lowest, ${dayAndMonth(lowest.day)}</dt><dd class="num">${rateNumber(lowest.rate)}</dd></div>
+          <div class="figure"><dt>Highest, ${dayAndMonth(highest.day)}</dt><dd class="num">${rateNumber(highest.rate)}</dd></div>
+          <div class="figure"><dt>In ${lookBack} days</dt><dd class="num">${change(chart.change)}</dd></div>
+        </dl>
+        <details class="more">
+          <summary>Show as a table</summary>
+          <div class="table-wrap table-long" tabindex="0" role="region" aria-label="Rates by day">
+            <table class="table">
+              <thead><tr><th scope="col">Day</th><th scope="col" class="num">${to}</th></tr></thead>
+              <tbody id="rate-days">${chart.latestFirst.map(({ day, rate, x, y }) => html`<tr data-x="${x}" data-y="${y}"><td>${date(day)}</td><td class="num">${rateNumber(rate)}</td></tr>`)}</tbody>
+            </table>
+          </div>
+        </details>
+      </section>`;
+  }
+
+  function alertRow({ id, from, to, target, rising }) {
+    const wanted = `1 ${from} = ${target} ${to}`;
+    return html`
+      <div class="row">
+        ${iconAvatar('bell-ring')}
+        <span class="row-text"><strong>${wanted}</strong><span>${rising ? 'When it rises' : 'When it falls'}, now ${rateNumber(rateOf(from, to))}</span></span>
+        <form data-do="forget"><input type="hidden" name="alert" value="${id}"><button class="button button-soft button-small" type="submit" aria-label="Delete the alert for ${wanted}">Delete</button></form>
+      </div>`;
+  }
+
+  function alertsPanel(alerts, pair) {
+    return html`
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Rate alerts</h2>
+          ${pair && html`<button class="button button-soft button-small" type="button" data-open="rate-alert">Add an alert</button>`}
+        </div>
+        ${alerts.length === 0 ? html`<p class="muted">Get a notification when 1 ${pair.from} is worth what you want.</p>` : html`
+          <div class="rows">${alerts.map(alertRow)}</div>
+          <p class="hint after">The rates in this demo never change. See what happens when they do:</p>
+          <form class="after" data-do="reach"><button class="button button-soft button-small" type="submit">Let them get there</button></form>`}
+      </section>`;
+  }
+
+  /** What the rate was before, and what the user wants to be told about. */
+  function ratesPart(user, chosen) {
+    const quote = quoteFor(user, chosen.from, chosen.to, 0);
+    const pair = quote?.converted ? quote : null;
+    const alerts = alertsOf(user);
+    return html`
+      ${pair && chartPanel(pair, chosen)}
+      ${(pair || alerts.length > 0) && alertsPanel(alerts, pair)}
+      ${pair && dialog('rate-alert', 'New rate alert', html`
+        <form class="form" data-do="watch" novalidate>
+          <input type="hidden" name="from" value="${pair.from}">
+          <input type="hidden" name="to" value="${pair.to}">
+          ${amountField('rate-alert', 'rate', `${pair.to} for 1 ${pair.from}`)}
+          <p class="hint">It is ${rateNumber(pair.rate)} now. You get one notification when it is there.</p>
+          <button class="button button-wide" type="submit">Add alert</button>
+        </form>`)}`;
+  }
+
+  /** For somebody who could open a wallet in one of the other currencies. */
+  function todaysRates(currency) {
+    return html`
+      <section class="panel">
+        <h2>What 1 ${currency} buys</h2>
+        <dl class="facts after">${ratesOf(currency).map((other) => html`<div><dt>${currencyName(other.currency)}</dt><dd class="num">${rateNumber(other.rate)}</dd></div>`)}</dl>
+        <p class="hint after">European Central Bank rates of ${date(RATES_DATE)}</p>
+      </section>`;
+  }
+
   function hint(user, wallets) {
     if (wallets.length > 1) {
       return ['Unfreeze another one of yours, so there is somewhere for the money to go.', 'wallets.html', 'See your wallets'];
@@ -60,21 +160,26 @@
     const usable = usableWallets(user);
     if (usable.length < 2) {
       const [text, address, action] = hint(user, wallets);
-      return html`<section class="panel narrow">${empty('repeat', 'It takes two wallets to exchange money', text,
-        html`<a class="button" href="${address}">${action}</a>`)}</section>`;
+      return html`
+        <div class="beside">
+          <section class="panel">${empty('repeat', 'It takes two wallets to exchange money', text,
+            html`<a class="button" href="${address}">${action}</a>`)}</section>
+          <div class="stack rates" id="rates">${todaysRates(usable[0]?.currency ?? 'EUR')}${ratesPart(user, {})}</div>
+        </div>`;
     }
 
-    const wanted = new URLSearchParams(window.location.search).get('from');
-    const from = usable.find((wallet) => wallet.id === wanted) ?? usable[0];
+    const from = usable.find((wallet) => wallet.id === asked.get('from')) ?? usable[0];
     const others = usable.filter((wallet) => wallet !== from);
-    const to = others.find((wallet) => wallet.currency !== from.currency) ?? others[0];
+    const to = others.find((wallet) => wallet.id === asked.get('to'))
+      ?? others.find((wallet) => wallet.currency !== from.currency) ?? others[0];
+    const amount = asked.get('amount') ?? '';
 
     return html`
-      <section class="panel narrow">
+      <div class="beside"><section class="panel">
         <form class="form" data-do="exchange" novalidate>
           <div class="field">
             <label for="amount">Amount</label>
-            <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount">
+            <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
           </div>
           <div class="field">
             <label for="from">From</label>
@@ -85,14 +190,23 @@
             <label for="to">To</label>
             <select class="input" id="to" name="to">${walletOptions(wallets, to.id)}</select>
           </div>
-          <div class="quote" id="quote" aria-live="polite">${quotePart(user, from.id, to.id, '')}</div>
+          <div class="quote" id="quote" aria-live="polite">${quotePart(user, from.id, to.id, amount)}</div>
         </form>
-      </section>`;
+      </section>
+      <div class="stack rates" id="rates">${ratesPart(user, { from: from.id, to: to.id, amount })}</div></div>`;
   });
 
   document.querySelector('[data-do="exchange"]')?.addEventListener('input', (event) => {
     const { from, to, amount } = event.currentTarget.elements;
-    document.getElementById('quote').innerHTML = quotePart(currentUser(), from.value, to.value, amount.value.trim());
+    const chosen = { from: from.value, to: to.value, amount: amount.value.trim() };
+    // The page looks the same after it was drawn again
+    window.history.replaceState(null, '', `?${new URLSearchParams({ ...chosen, days: lookBack })}`);
+    document.getElementById('quote').innerHTML = quotePart(currentUser(), chosen.from, chosen.to, chosen.amount);
+
+    const rates = document.getElementById('rates');
+    const open = rates.querySelector('details')?.open;
+    rates.innerHTML = ratesPart(currentUser(), chosen);
+    rates.querySelector('details')?.toggleAttribute('open', Boolean(open));
   });
 
   onSubmit({
@@ -104,10 +218,26 @@
       const { transaction, field, error } = exchange(currentUser(), from, to, toAmount(amount));
       return error ? { [field]: error } : open(`transaction.html?id=${encodeURIComponent(transaction.id)}`);
     },
+    watch({ from, to, rate }) {
+      const problem = rateProblem(rate);
+      if (problem) {
+        return { rate: problem };
+      }
+      const { alert, field, error } = createAlert(currentUser(), from, to, toAmount(rate));
+      return error ? { [field]: error } : refresh(`You will be told when 1 ${from} = ${alert.target} ${to}.`);
+    },
+    forget({ alert }) {
+      deleteAlert(currentUser(), alert);
+      refresh('The alert is deleted.');
+    },
+    reach() {
+      reachAlerts(currentUser());
+      refresh('It got there. The bell has a notification for you.');
+    },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.17.0" defer></script>
+<script src="js/app.js?v=2.18.0" defer></script>
 </body>
 </html>
