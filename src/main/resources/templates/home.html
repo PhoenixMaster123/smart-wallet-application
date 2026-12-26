@@ -34,6 +34,15 @@
     </section>
 
     <div class="columns">
+        <section class="panel again" th:unless="${recipients.empty}">
+            <div class="panel-head">
+                <h2>Send again</h2>
+            </div>
+            <div class="people">
+                <a class="person" th:each="name : ${recipients}" th:href="@{/transfers(to=${name})}"><span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span><span th:text="${name}">ivan123</span></a>
+            </div>
+        </section>
+
         <section class="panel">
             <div class="panel-head">
                 <h2>Latest activity</h2>

@@ -1,9 +1,9 @@
 // What the activity page works with: TransactionFilter, TransactionPeriod,
 // TransactionSearch and Statement of the application, in JavaScript.
 
-import { transactionsOf, walletsOf } from './store.js?v=2.16.0';
-import { movementOf } from './ui.js?v=2.16.0';
-import { time } from './format.js?v=2.16.0';
+import { transactionsOf, walletsOf } from './store.js?v=2.17.0';
+import { movementOf } from './ui.js?v=2.17.0';
+import { time } from './format.js?v=2.17.0';
 
 export const TYPES = { DEPOSIT: 'Money in', WITHDRAWAL: 'Money out' };
 export const STATUSES = { SUCCEEDED: 'Completed', FAILED: 'Failed' };
@@ -80,14 +80,28 @@ export function byDay(rows) {
 }
 
 const PEOPLE_SUGGESTED = 5;
+const PAYMENTS_SHOWN = 5;
+
+function rowsOf(user) {
+  return transactionsOf(user.id).map((transaction) => movementOf(transaction));
+}
 
 /** RecentPeople: who the user exchanged money with, the latest first. */
 function recentPeople(user, wanted) {
-  const names = transactionsOf(user.id)
-    .map((transaction) => movementOf(transaction))
+  const names = rowsOf(user)
     .filter((row) => row.person && !row.failed && wanted(row))
     .map((row) => row.title);
   return [...new Set(names)].slice(0, PEOPLE_SUGGESTED);
+}
+
+/** The latest transfers in both directions, also those that failed. */
+export function latestTransfers(user) {
+  return rowsOf(user).filter((row) => row.person).slice(0, PAYMENTS_SHOWN);
+}
+
+/** The latest payments with a card, without those that were declined. */
+export function latestBills(user) {
+  return rowsOf(user).filter((row) => row.card && !row.failed).slice(0, PAYMENTS_SHOWN);
 }
 
 /** Those who got money from the user. */

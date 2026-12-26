@@ -109,7 +109,9 @@ The look is defined in four stylesheets in `src/main/resources/static/css`:
 ```
 
 `fragments/parts.html` holds the pieces that appear on several pages, and
-`@format` (`app.web.view.ViewFormat`) writes amounts, names and dates.
+`@format` (`app.web.view.ViewFormat`) writes amounts, names and dates. `.beside` puts
+two panels next to each other, such as a form and the latest transfers. On a narrow
+screen the second one is below the first.
 
 Most forms open in a dialog on the page they belong to. `fragments/forms.html` has
 their fields. `app.web.DialogForms` handles what they send: it redirects back to
@@ -122,7 +124,9 @@ addresses change with their content: `@{/css/base.css}` in a template becomes
 that is written in any other way would show the old file after a change.
 
 The demo in `docs/app` uses copies of the stylesheets, scripts, fonts and icons.
-A test fails when a copy is out of date and says which file to copy.
+A test fails when a copy is out of date and says which file to copy. A script draws the
+demo's pages. It stands in the head with `blocking="render"`, because the browser would
+show an empty page first otherwise.
 
 Fonts: [Onest](https://github.com/googlefonts/onest) and
 [Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font

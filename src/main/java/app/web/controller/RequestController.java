@@ -50,6 +50,9 @@ public class RequestController {
 
     private static final String REQUESTED = "You requested %s from %s.";
 
+    /** Card payments beside the form to split one of them. */
+    private static final int BILLS_SHOWN = 5;
+
     private final UserService userService;
     private final WalletService walletService;
     private final TransactionService transactionService;
@@ -194,6 +197,8 @@ public class RequestController {
         modelAndView.addObject("currency", into.getCurrency());
         modelAndView.addObject("wallets", user.getWallets());
         modelAndView.addObject("suggestions", recentPeople.around(user));
+        modelAndView.addObject("bills", transactionService.getLatestByCard(user.getId(), BILLS_SHOWN).stream()
+                .map(payment -> DtoMapper.toMovement(payment, user.getUsername())).toList());
         modelAndView.addObject("waiting", requestService.countToPay(user.getId()));
 
         return modelAndView;
