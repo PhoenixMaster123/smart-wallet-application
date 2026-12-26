@@ -2,6 +2,8 @@ package app.user.service;
 
 import app.exception.RejectedException;
 import app.notification.service.NotificationService;
+import app.security.LoginAttempts;
+import app.security.LoginProblem;
 import app.security.UserData;
 import app.subscription.model.Subscription;
 import app.subscription.service.SubscriptionService;
@@ -12,6 +14,7 @@ import app.user.repository.UserRepository;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.EditProfileRequest;
+import app.web.dto.PasswordRequest;
 import app.web.dto.RegisterRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,17 +42,20 @@ public class UserService implements UserDetailsService {
     private final SubscriptionService subscriptionService;
     private final NotificationService notificationService;
     private final UserProperties userProperties;
+    private final LoginAttempts loginAttempts;
 
     @Autowired
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        WalletService walletService, SubscriptionService subscriptionService,
-                       NotificationService notificationService, UserProperties userProperties) {
+                       NotificationService notificationService, UserProperties userProperties,
+                       LoginAttempts loginAttempts) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.walletService = walletService;
         this.subscriptionService = subscriptionService;
         this.notificationService = notificationService;
         this.userProperties = userProperties;
+        this.loginAttempts = loginAttempts;
     }
 
     /////////////////////////// We don't need this anymore because Spring Security is doing it /////////////////////////
@@ -160,6 +166,48 @@ public class UserService implements UserDetailsService {
         user.setLastName(editProfileRequest.getLastName());
         user.setEmail(editProfileRequest.getEmail());
         user.setProfilePicture(editProfileRequest.getProfilePicture());
+
+        userRepository.save(user);
+    }
+
+    /**
+     * Asks for the password once more, before something that is not for somebody
+     * who only finds the browser open.
+     *
+     * @param field where the form shows that it is wrong
+     */
+    public User requirePassword(UUID id, String password, String field) {
+
+        User user = getById(id);
+
+        if (!loginAttempts.begin(id)) {
+            throw new RejectedException(field, LoginProblem.TOO_MANY_ATTEMPTS.getMessage());
+        }
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new RejectedException(field, "This is not your password.");
+        }
+        loginAttempts.succeeded(id);
+
+        return user;
+    }
+
+    @Transactional
+    @CacheEvict(value = "users", allEntries = true)
+    public void changePassword(UUID id, PasswordRequest passwordRequest) {
+
+        String newPassword = passwordRequest.getNewPassword();
+
+        if (!newPassword.equals(passwordRequest.getRepeatedPassword())) {
+            throw new RejectedException("repeatedPassword", "This is not the same as the new password.");
+        }
+        if (newPassword.equals(passwordRequest.getCurrentPassword())) {
+            throw new RejectedException("newPassword", "This is the current one. Choose another password.");
+        }
+
+        User user = requirePassword(id, passwordRequest.getCurrentPassword(), "currentPassword");
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setUpdatedOn(LocalDateTime.now());
 
         userRepository.save(user);
     }

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Enter your code - Smart Wallet</title>
+  <meta name="theme-color" content="#1c1850" data-dark="#241f68">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.13.0"></script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
+  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
+  <link rel="stylesheet" href="css/base.css?v=2.13.0">
+  <link rel="stylesheet" href="css/components.css?v=2.13.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.13.0">
+</head>
+<body class="sign">
+<div class="sign-side">
+  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.13.0#mark"></use></svg>Smart Wallet</a>
+  <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
+    <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
+    <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
+    <path d="M90 26a26 26 0 0 1 52 0V129.7A33 33 0 0 0 90 129.7z"/>
+    <path d="M90 150a26 26 0 0 1 52 0v37a26 26 0 0 1-52 0z"/>
+    <path d="M180 74a26 26 0 0 1 52 0V138.7A33 33 0 0 0 180 138.7z"/>
+    <path d="M180 159a26 26 0 0 1 52 0v75a26 26 0 0 1-52 0z"/>
+  </svg>
+</div>
+<main class="sign-main">
+  <div class="sign-box">
+    <h1>Enter your code</h1>
+    <p class="muted">Your authenticator app shows six digits for Smart Wallet.</p>
+    <div class="demo-accounts">
+      <p>This is a demo. If you have no app, fill in what it would show:</p>
+      <div class="button-row" id="from-the-app"></div>
+    </div>
+    <form class="form" data-do="code">
+      <div class="field">
+        <label for="code">Code</label>
+        <input class="input input-code" type="text" inputmode="numeric" autocomplete="one-time-code" required autofocus id="code" name="code">
+        <p class="hint">Without your phone, enter one of your recovery codes instead.</p>
+      </div>
+      <button class="button button-wide" type="submit">Log in</button>
+    </form>
+    <p class="muted"><a href="index.html">Log in with another account</a></p>
+  </div>
+</main>
+<script type="module">
+  import { enterCode, pendingUser, showCode } from './js/security.js?v=2.13.0';
+  import { onSubmit, open } from './js/ui.js?v=2.13.0';
+
+  if (pendingUser()) {
+    showCode(pendingUser(), 'code');
+  } else {
+    open('index.html');
+  }
+
+  onSubmit({
+    async code({ code }, form) {
+      const { next, problem, error } = await enterCode(code);
+      if (error) {
+        form.reset();
+        return { code: error };
+      }
+      return open(next ?? `index.html?${problem}`);
+    },
+  });
+</script>
+<script src="js/app.js?v=2.13.0" defer></script>
+</body>
+</html>

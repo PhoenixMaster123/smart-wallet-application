@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Two-step login - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.13.0"></script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
+  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
+  <link rel="stylesheet" href="css/base.css?v=2.13.0">
+  <link rel="stylesheet" href="css/components.css?v=2.13.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.13.0">
+</head>
+<body>
+<script type="module">
+  import { currentUser } from './js/store.js?v=2.13.0';
+  import { isSettingUp, showCode, turnOn, KEY, LINK } from './js/security.js?v=2.13.0';
+  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.13.0';
+
+  page('Two-step login', 'security', () => html`
+    <section class="panel narrow">
+      <ol class="steps">
+        <li>
+          <h2>Add Smart Wallet to your authenticator app</h2>
+          <p class="muted">Scan this code with any authenticator app. Many password managers can do it too.</p>
+          <img class="qr" src="images/two-step-key.svg?v=2.13.0" alt="QR code with your key" width="220" height="220">
+          <p>Is the app on this device? <a href="${LINK}">Open it with your key</a></p>
+          <div>
+            <p>Or type the key into the app:</p>
+            <button type="button" class="id" data-copy="${KEY}" aria-label="Copy the key"><span>${KEY.match(/.{4}/g).join(' ')}</span>${icon('copy')}</button><span class="sr-only" role="status"></span>
+          </div>
+        </li>
+        <li>
+          <h2>Enter the code it shows</h2>
+          <div class="demo-accounts">
+            <p>This is a demo. If you have no app, fill in what it would show:</p>
+            <div class="button-row" id="from-the-app"></div>
+          </div>
+          <form class="form" data-do="two-step" novalidate>
+            <div class="field">
+              <label for="two-step-code">Code</label>
+              <input class="input input-code" type="text" inputmode="numeric" autocomplete="one-time-code" id="two-step-code" name="code">
+            </div>
+            <div class="button-row">
+              <button class="button" type="submit">Turn on</button>
+              <a class="button button-soft" href="security.html">Cancel</a>
+            </div>
+          </form>
+        </li>
+      </ol>
+    </section>`);
+
+  if (currentUser() && isSettingUp(currentUser())) {
+    showCode(currentUser(), 'two-step-code');
+  } else if (currentUser()) {
+    open('security.html');
+  }
+
+  onSubmit({
+    async 'two-step'({ code }, form) {
+      const errors = await turnOn(currentUser(), code);
+      if (errors) {
+        form.reset();
+      }
+      return errors ?? open('security.html');
+    },
+  });
+</script>
+<script src="js/app.js?v=2.13.0" defer></script>
+</body>
+</html>
