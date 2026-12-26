@@ -68,11 +68,11 @@ class SecurityPagesTests extends LoginPages {
 
     @Test
     void whenThePasswordIsChanged_thenOnlyTheNewOneWorks() throws Exception {
-        assertThat(submitAndFollow(password(PASSWORD, "abc-77", "abc-77"), session))
+        assertThat(submitAndFollow(password(PASSWORD, "river-77", "river-77"), session))
                 .contains("Your password is changed. You are logged out everywhere else.");
 
         enterPassword(new MockHttpSession(), "anna2026", PASSWORD).andExpect(redirectedUrl("/login?error"));
-        enterPassword(new MockHttpSession(), "anna2026", "abc-77").andExpect(redirectedUrl("/home"));
+        enterPassword(new MockHttpSession(), "anna2026", "river-77").andExpect(redirectedUrl("/home"));
     }
 
     @Test
@@ -83,7 +83,7 @@ class SecurityPagesTests extends LoginPages {
         assertSignedIn(phone);
         String before = session.getId();
 
-        submit(password(PASSWORD, "abc-77", "abc-77"), session);
+        submit(password(PASSWORD, "river-77", "river-77"), session);
 
         mockMvc.perform(get("/home").session(phone)).andExpect(redirectedUrl("/login?ended"));
         assertSignedIn(session);
@@ -98,19 +98,20 @@ class SecurityPagesTests extends LoginPages {
         enterPassword(phone, "anna2026", PASSWORD);
         enterCode(phone, code()).andExpect(redirectedUrl("/home"));
 
-        submit(password(PASSWORD, "abc-77", "abc-77"), session);
+        submit(password(PASSWORD, "river-77", "river-77"), session);
 
         mockMvc.perform(get("/home").session(phone)).andExpect(redirectedUrl("/login?ended"));
     }
 
     @ParameterizedTest
     @CsvSource(textBlock = """
-            321321, abc-77,  abc-77,  This is not your password.
-            '',     abc-77,  abc-77,  Enter your current password
-            123123, abc-777, abc-777, Password must be exactly 6 characters
-            123123, abc-77,  abc-78,  This is not the same as the new password.
-            123123, abc-77,  '',      This is not the same as the new password.
-            123123, 123123,  123123,  This is the current one. Choose another password.
+            321321, river-77, river-77, This is not your password.
+            '',     river-77, river-77, Enter your current password
+            123123, river-7,  river-7,  Use at least 8 characters
+            123123, password, password, This is easy to guess. Choose another one.
+            123123, river-77, river-78, This is not the same as the new password.
+            123123, river-77, '',       This is not the same as the new password.
+            123123, ANNA2026!, ANNA2026!, Leave out your username. It is the first that others try.
             """)
     @DisplayName("A form that is turned down says why, changes nothing and does not send the passwords back")
     void whenThePasswordCannotBeChanged_thenTheFormSaysWhy(String current, String wanted, String repeated,
@@ -118,14 +119,25 @@ class SecurityPagesTests extends LoginPages {
         String html = submitAndFollow(password(current, wanted, repeated), session);
 
         assertThat(html).contains(problem, "aria-invalid=\"true\"")
-                .doesNotContain("abc-7", "321321", "value=\"123123\"");
+                .doesNotContain("river-7", "321321", "value=\"123123\"");
         enterPassword(new MockHttpSession(), "anna2026", PASSWORD).andExpect(redirectedUrl("/home"));
+    }
+
+    @Test
+    @DisplayName("A password from before the rules still works. Whoever changes it can only choose one that follows them")
+    void whenThePasswordIsTheSameAgain_thenNothingIsChanged() throws Exception {
+        submitAndFollow(password(PASSWORD, "river-77", "river-77"), session);
+
+        assertThat(submitAndFollow(password("river-77", "river-77", "river-77"), session))
+                .contains("This is the current one. Choose another password.");
+        assertThat(submitAndFollow(password("river-77", PASSWORD, PASSWORD), session))
+                .contains("Use at least 8 characters");
     }
 
     @Test
     @DisplayName("What was typed as a password is not even kept until the form is shown again")
     void whenThePasswordCannotBeChanged_thenTheSessionDoesNotKnowIt() throws Exception {
-        RejectedForm form = (RejectedForm) submit(password("321321", "abc-77", "abc-78"), session)
+        RejectedForm form = (RejectedForm) submit(password("321321", "river-77", "river-78"), session)
                 .andReturn().getFlashMap().get(DialogForms.REJECTED);
 
         assertThat(form.isFor("password")).isTrue();
@@ -147,11 +159,11 @@ class SecurityPagesTests extends LoginPages {
     @DisplayName("An open browser is no way to try out passwords either")
     void whenPasswordsAreTriedOutOnThePage_thenItStops() throws Exception {
         for (int i = 0; i < 5; i++) {
-            assertThat(submitAndFollow(password("32132" + i, "abc-77", "abc-77"), session))
+            assertThat(submitAndFollow(password("32132" + i, "river-77", "river-77"), session))
                     .contains("This is not your password.");
         }
 
-        assertThat(submitAndFollow(password(PASSWORD, "abc-77", "abc-77"), session))
+        assertThat(submitAndFollow(password(PASSWORD, "river-77", "river-77"), session))
                 .contains("Too many wrong attempts. Wait 15 minutes, then try again.");
         enterPassword(new MockHttpSession(), "anna2026", PASSWORD).andExpect(redirectedUrl("/login?wait"));
         assertSignedIn(session);

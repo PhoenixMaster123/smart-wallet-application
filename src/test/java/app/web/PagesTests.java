@@ -180,7 +180,7 @@ public class PagesTests extends SignedInPages {
     @DisplayName("A taken username is a message at the field")
     void whenRegister_andTheUsernameIsTaken_thenTheFormSaysSo() throws Exception {
         mockMvc.perform(post("/register").with(csrf())
-                        .param("username", "boris99").param("password", "123123").param("country", "BULGARIA"))
+                        .param("username", "boris99").param("password", "river-77").param("country", "BULGARIA"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("already taken")))
                 .andExpect(content().string(containsString("value=\"boris99\"")));
@@ -191,7 +191,7 @@ public class PagesTests extends SignedInPages {
     @DisplayName("Others read a username as a name, so it cannot look like two of them or like part of a page")
     void whenRegister_andTheUsernameHasOtherSigns_thenTheFormSaysSo(String username) throws Exception {
         mockMvc.perform(post("/register").with(csrf())
-                        .param("username", username).param("password", "123123").param("country", "BULGARIA"))
+                        .param("username", username).param("password", "river-77").param("country", "BULGARIA"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Use only letters, digits, dots, dashes and underscores")));
     }
@@ -200,8 +200,23 @@ public class PagesTests extends SignedInPages {
     @ValueSource(strings = {"carla77", "\u0418\u0432\u0430\u043D77", "j\u00FCrgen.k_1-2"})
     void whenRegister_andTheUsernameIsFree_thenTheLoginPageFollows(String username) throws Exception {
         mockMvc.perform(post("/register").with(csrf())
-                        .param("username", username).param("password", "123123").param("country", "GERMANY"))
+                        .param("username", username).param("password", "river-77").param("country", "GERMANY"))
                 .andExpect(redirectedUrl("/login"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            '',               Choose a password
+            river-7,          Use at least 8 characters
+            12345678,         This is easy to guess. Choose another one.
+            hello carla77!!,  Leave out your username. It is the first that others try.
+            """)
+    void whenRegister_andThePasswordIsNoGood_thenTheFormSaysWhy(String password, String problem) throws Exception {
+        mockMvc.perform(post("/register").with(csrf())
+                        .param("username", "carla77").param("password", password).param("country", "BULGARIA"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(problem)))
+                .andExpect(content().string(not(containsString("value=\"river-7"))));
     }
 
     @Test
@@ -209,10 +224,23 @@ public class PagesTests extends SignedInPages {
     void whenRegister_andThePasswordIsTooLong_thenTheFormSaysSo() throws Exception {
         mockMvc.perform(get("/register")).andExpect(content().string(not(containsString("maxlength"))));
 
-        mockMvc.perform(post("/register").with(csrf())
-                        .param("username", "carla77").param("password", "1231234").param("country", "BULGARIA"))
+        mockMvc.perform(post("/register").with(csrf()).param("username", "carla77")
+                        .param("password", "river-77".repeat(8) + "9").param("country", "BULGARIA"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("must be exactly 6 characters")));
+                .andExpect(content().string(containsString("Use at most 64 characters")));
+    }
+
+    @Test
+    @DisplayName("Whoever types a long password can look at it. The button is there for every field")
+    void whenAPageAsksForAPassword_thenItCanBeShown() throws Exception {
+        for (String path : List.of("/login", "/register")) {
+            String html = mockMvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+            assertThat(html).containsSubsequence("type=\"password\"", "aria-label=\"Show password\"",
+                    "aria-pressed=\"false\"", "data-reveal", "</form>");
+        }
+
+        String security = page("/security", UserRole.USER);
+        assertThat(security.split("data-reveal", -1)).as("three to change it, one to confirm").hasSize(5);
     }
 
     @Test

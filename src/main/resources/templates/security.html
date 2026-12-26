@@ -24,7 +24,7 @@
                 <!--/* Tells a password manager which of its entries to update. */-->
                 <input type="text" name="username" autocomplete="username" th:value="${me.username}" hidden>
                 <div th:replace="~{fragments/forms :: password('password', 'currentPassword', 'Current password', 'current-password', null, false)}"></div>
-                <div th:replace="~{fragments/forms :: password('password', 'newPassword', 'New password', 'new-password', 'Exactly 6 characters.', false)}"></div>
+                <div th:replace="~{fragments/forms :: password('password', 'newPassword', 'New password', 'new-password', '8 to 64 characters. A few words are fine, spaces too.', false)}"></div>
                 <div th:replace="~{fragments/forms :: password('password', 'repeatedPassword', 'New password again', 'new-password', null, false)}"></div>
                 <p class="hint">This logs you out everywhere but here.</p>
                 <div class="button-row"><button class="button" type="submit">Change password</button></div>

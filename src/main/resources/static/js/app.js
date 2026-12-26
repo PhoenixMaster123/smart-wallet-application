@@ -8,6 +8,7 @@
 //   data-theme-toggle  switches between the light and the dark theme
 //   data-copy="text"   copies the text, and says so with a tick and in the status after it
 //   data-swap="a b"    exchanges the values of the fields with these two ids
+//   data-reveal        shows what was typed into the password field before it, or hides it
 //   data-open-now      on a dialog: open it as soon as the page loads, which is
 //                      how a form that came back with errors is shown again
 //   data-live="id"     on a form: asks the server for the page again whenever a field
@@ -46,6 +47,13 @@ function showCopied(copied) {
     symbol.setAttribute('href', symbol.getAttribute('href').replace(/#.*/, button === copied ? '#check' : '#copy'));
     button.nextElementSibling.textContent = button === copied ? 'Copied' : '';
   });
+}
+
+function reveal(button, shown) {
+  button.setAttribute('aria-pressed', shown);
+  button.previousElementSibling.type = shown ? 'text' : 'password';
+  const symbol = button.querySelector('use');
+  symbol.setAttribute('href', symbol.getAttribute('href').replace(/#.*/, shown ? '#eye-off' : '#eye'));
 }
 
 /** Shows which of the buttons for a list are already in it. */
@@ -95,6 +103,12 @@ document.addEventListener('click', async (event) => {
     const [one, other] = swapper.dataset.swap.split(' ').map((id) => document.getElementById(id));
     [one.value, other.value] = [other.value, one.value];
     one.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+
+  const revealer = event.target.closest('[data-reveal]');
+  if (revealer) {
+    reveal(revealer, revealer.getAttribute('aria-pressed') !== 'true');
     return;
   }
 
@@ -162,6 +176,11 @@ document.addEventListener('submit', (event) => {
     event.stopImmediatePropagation();
     unfinished.reportValidity();
   }
+}, true);
+
+// Browsers remember what was typed into fields that anybody can read.
+document.addEventListener('submit', (event) => {
+  event.target.querySelectorAll('[data-reveal][aria-pressed="true"]').forEach((button) => reveal(button, false));
 }, true);
 
 // Sending the same form twice would move the money twice.

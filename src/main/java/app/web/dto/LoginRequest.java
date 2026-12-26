@@ -18,7 +18,6 @@ public class LoginRequest {
     String username;
 
     @NotBlank
-    @Size(min = 6, max = 6, message = "Password must be exactly 6 characters")
     String password;
 
 }

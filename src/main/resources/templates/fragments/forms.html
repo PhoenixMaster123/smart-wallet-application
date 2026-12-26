@@ -78,11 +78,17 @@
        `first`: whether to type into it as soon as its dialog opens. */-->
 <div th:fragment="password(dialog, field, label, autocomplete, hint, first)" class="field">
     <label th:for="|${dialog}-${field}|" th:text="${label}">Your password</label>
-    <input class="input" type="password" th:autofocus="${first}" th:autocomplete="${autocomplete}" th:id="|${dialog}-${field}|" th:name="${field}"
-           th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-hint ${dialog}-${field}-error|">
-    <p class="hint" th:id="|${dialog}-${field}-hint|" th:if="${hint}" th:text="${hint}">Exactly 6 characters.</p>
+    <div class="secret">
+        <input class="input" type="password" th:autofocus="${first}" th:autocomplete="${autocomplete}" th:id="|${dialog}-${field}|" th:name="${field}"
+               th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-hint ${dialog}-${field}-error|">
+        <button th:replace="~{fragments/forms :: reveal}"></button>
+    </div>
+    <p class="hint" th:id="|${dialog}-${field}-hint|" th:if="${hint}" th:text="${hint}">8 to 64 characters.</p>
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter your password</p>
 </div>
+
+<!--/* Shows what was typed into the password field before it. */-->
+<button th:fragment="reveal" class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal><svg th:replace="~{fragments/parts :: icon('eye')}"></svg></button>
 
 <!--/* A dialog that asks for the password before it goes on. */-->
 <dialog th:fragment="confirm(dialog, title, explanation, address, method, action)" class="dialog" th:id="${dialog}"
