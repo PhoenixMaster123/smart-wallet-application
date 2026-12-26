@@ -131,14 +131,21 @@ License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
 
 ## Currencies
 
-`application.properties` says what one euro buys (`exchange.rates.USD=1.0695`) and
-from which day the rates are. Every currency with a rate can be chosen for a
-wallet. The rates change only when this file does; the demo has its own copy in
-`docs/app/js/rates.js`, and a test compares the two.
+The rates are the daily [reference rates of the European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html).
+The application loads them when it starts and every hour, without an account or a
+key. Until that works, and whenever the bank cannot be reached, it uses the rates in
+`application.properties` (`exchange.rates.USD=1.0695`) or the last ones it could load.
+Every currency with a rate in that file can be chosen for a wallet. Set
+`exchange.live=false` to stay with these rates and send no requests. The demo always
+does: it has a copy of them in `docs/app/js/rates.js`, and a test compares the two.
+
+Every payment is stored with what it was worth in euros at that time, so budgets,
+analytics and reports do not change with the rates. A price that the page has
+converted is only charged if the rates are still the same.
 
 Money that arrives in another currency is rounded down to whole cents and prices
-are rounded up, so exchanging there and back never creates money. Totals and
-analytics are in euros.
+are rounded up, so exchanging there and back never creates money. Totals are in
+euros.
 
 ## Cards
 

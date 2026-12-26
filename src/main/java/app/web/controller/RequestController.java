@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exception.RejectedException;
+import app.exchange.service.ExchangeRates;
 import app.request.model.PaymentRequest;
 import app.request.model.RequestEntry;
 import app.request.model.Split;
@@ -53,6 +54,7 @@ public class RequestController {
     private final WalletService walletService;
     private final TransactionService transactionService;
     private final PaymentRequestService requestService;
+    private final ExchangeRates exchangeRates;
     private final RecentPeople recentPeople;
     private final DialogForms dialogForms;
     private final ViewFormat format;
@@ -60,11 +62,13 @@ public class RequestController {
     @Autowired
     public RequestController(UserService userService, WalletService walletService,
                              TransactionService transactionService, PaymentRequestService requestService,
-                             RecentPeople recentPeople, DialogForms dialogForms, ViewFormat format) {
+                             ExchangeRates exchangeRates, RecentPeople recentPeople, DialogForms dialogForms,
+                             ViewFormat format) {
         this.userService = userService;
         this.walletService = walletService;
         this.transactionService = transactionService;
         this.requestService = requestService;
+        this.exchangeRates = exchangeRates;
         this.recentPeople = recentPeople;
         this.dialogForms = dialogForms;
         this.format = format;
@@ -85,6 +89,7 @@ public class RequestController {
         modelAndView.addObject("asked", open.get(false));
         modelAndView.addObject("answered", requestService.getAnswered(user.getId()));
         modelAndView.addObject("waiting", toPay.size());
+        modelAndView.addObject("ratesDate", exchangeRates.getDate());
         modelAndView.addObject("wallets", user.getWallets());
         modelAndView.addObject("suggestions", recentPeople.around(user));
 
@@ -105,7 +110,7 @@ public class RequestController {
     public String pay(@PathVariable UUID id, @Valid PayRequest payRequest, BindingResult bindingResult,
                       @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submitAndLeave("pay-" + id, bindingResult, redirectAttributes, PAGE, () ->
-                "/transactions/" + requestService.pay(signedIn(userData), id, payRequest.getWallet()).getId());
+                "/transactions/" + requestService.pay(signedIn(userData), id, payRequest).getId());
     }
 
     @PatchMapping("/{id}/declined")

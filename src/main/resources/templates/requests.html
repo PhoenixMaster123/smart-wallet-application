@@ -70,6 +70,7 @@
             th:id="${pay}" th:aria-labelledby="|${pay}-title|" th:data-open-now="${rejected.isFor(pay)} ? 'true'">
         <div th:replace="~{fragments/forms :: dialog-head(${pay}, |Pay ${request.person}|)}"></div>
         <form class="form" method="post" th:action="@{/requests/{id}/payment(id=${request.id})}" novalidate>
+            <input type="hidden" name="ratesDate" th:value="${ratesDate}">
             <div class="outcome">
                 <p class="outcome-amount num" th:text="${amount}">€12.50</p>
                 <p class="muted" th:if="${request.note}" th:text="|“${request.note}”|">“Pizza night”</p>

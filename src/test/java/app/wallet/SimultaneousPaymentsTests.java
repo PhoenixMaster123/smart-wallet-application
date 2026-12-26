@@ -25,6 +25,7 @@ import app.web.dto.AskRequest;
 import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
 import app.web.dto.ExchangeRequest;
+import app.web.dto.PayRequest;
 import app.web.dto.PocketRequest;
 import app.web.dto.TransferRequest;
 import app.web.dto.UpgradeRequest;
@@ -297,13 +298,17 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
         assertThat(balanceOf(dora)).isEqualByComparingTo("12.20");
     }
 
+    private static PayRequest from(User payer) {
+        return PayRequest.builder().wallet(walletOf(payer)).build();
+    }
+
     @Test
     @DisplayName("A request that is paid four times at once is paid once")
     void whenARequestIsPaidTogether_thenItIsPaidOnce() throws Exception {
         UUID request = ask(dora, emil, "4.00");
 
         List<Transaction> results = atOnce(Collections.nCopies(4,
-                orNull(() -> requestService.pay(emil, request, walletOf(emil)))));
+                orNull(() -> requestService.pay(emil, request, from(emil)))));
 
         assertThat(results).filteredOn(Objects::nonNull).hasSize(1);
         assertThat(balanceOf(emil)).isEqualByComparingTo("16.00");
@@ -316,7 +321,7 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
         UUID request = ask(dora, emil, "4.00");
 
         List<Object> results = atOnce(List.of(
-                orNull(() -> requestService.pay(emil, request, walletOf(emil))),
+                orNull(() -> requestService.pay(emil, request, from(emil))),
                 orNull(() -> requestService.cancel(dora, request))));
 
         boolean paid = results.get(0) != null;
@@ -333,8 +338,8 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
         for (int i = 0; i < 3; i++) {
             UUID toEmil = ask(dora, emil, "1.00");
             UUID toDora = ask(emil, dora, "2.00");
-            payments.add(() -> requestService.pay(emil, toEmil, walletOf(emil)));
-            payments.add(() -> requestService.pay(dora, toDora, walletOf(dora)));
+            payments.add(() -> requestService.pay(emil, toEmil, from(emil)));
+            payments.add(() -> requestService.pay(dora, toDora, from(dora)));
         }
 
         atOnce(payments);

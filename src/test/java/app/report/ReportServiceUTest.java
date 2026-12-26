@@ -65,17 +65,17 @@ public class ReportServiceUTest {
 
     private static DayTotal paid(LocalDate day, TransactionCategory category, long count, String amount) {
         return new DayTotal(day, TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED, category, "", null,
-                EUR, count, new BigDecimal(amount));
+                EUR, count, new BigDecimal(amount), BigDecimal.ZERO);
     }
 
     private static DayTotal received(LocalDate day, TransactionCategory category, String amount) {
         return new DayTotal(day, TransactionType.DEPOSIT, TransactionStatus.SUCCEEDED, category, "", null,
-                EUR, 1, new BigDecimal(amount));
+                EUR, 1, new BigDecimal(amount), BigDecimal.ZERO);
     }
 
     private static DayTotal failed(LocalDate day, String reason, long count) {
         return new DayTotal(day, TransactionType.WITHDRAWAL, TransactionStatus.FAILED, TransactionCategory.GROCERIES, "",
-                reason, EUR, count, new BigDecimal("1000"));
+                reason, EUR, count, new BigDecimal("1000"), BigDecimal.ZERO);
     }
 
     @Test
@@ -104,8 +104,9 @@ public class ReportServiceUTest {
                 paid(TODAY, TransactionCategory.EXCHANGE, 2, "80.00"),
                 received(TODAY, TransactionCategory.TOP_UP, "90.00"),
                 paid(TODAY.minusDays(4), TransactionCategory.GROCERIES, 1, "30.00"),
+                // Dollars that were worth €8.00, and four older ones for which nobody knows
                 new DayTotal(TODAY, TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
-                        TransactionCategory.GROCERIES, "", null, USD, 1, new BigDecimal("20.00")));
+                        TransactionCategory.GROCERIES, "", null, USD, 1, new BigDecimal("8.00"), new BigDecimal("4.00")));
 
         assertThat(report.payments()).isEqualTo(5);
         assertThat(report.paid()).isEqualByComparingTo("100.00");
@@ -201,7 +202,7 @@ public class ReportServiceUTest {
 
     private static DayTotal older(TransactionType type, String description, String amount) {
         return new DayTotal(TODAY, type, TransactionStatus.SUCCEEDED, null, description, null, EUR, 1,
-                new BigDecimal(amount));
+                BigDecimal.ZERO, new BigDecimal(amount));
     }
 
     @Test
