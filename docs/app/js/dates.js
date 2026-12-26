@@ -23,6 +23,17 @@ function plusMonths(year, month, day, months) {
   return new Date(year, month - 1 + months, Math.min(day, lastDay));
 }
 
+/** SubscriptionPeriod.after: the day on which a period is over that begins on this one. */
+export function periodAfter(period, day) {
+  const [year, month, date] = day.split('-').map(Number);
+  return dayOf(plusMonths(year, month, date, period === 'YEARLY' ? 12 : 1));
+}
+
+export function daysAfter(day, count) {
+  const [year, month, date] = day.split('-').map(Number);
+  return dayOf(new Date(year, month - 1, date + count));
+}
+
 /**
  * Frequency.after: the next date after a certain day, or null if there is none.
  * It is always counted from the first one, so the 31st becomes the last day of

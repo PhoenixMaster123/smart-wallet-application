@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.13.0';
-import { localIso } from './dates.js?v=2.13.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.13.0';
+} from './seed.js?v=2.14.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.14.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.14.0';
 
 export { localIso };
 
@@ -214,9 +214,6 @@ export function register(username, password, country) {
 
   const userId = uuid();
   const now = nowIso();
-  const expiryDate = new Date();
-  expiryDate.setMonth(expiryDate.getMonth() + 1);
-  expiryDate.setHours(0, 0, 0, 0);
 
   const newUser = {
     id: userId,
@@ -245,21 +242,9 @@ export function register(username, password, country) {
     updatedOn: now,
   };
 
-  const defaultSubscription = {
-    id: uuid(),
-    ownerId: userId,
-    status: 'ACTIVE',
-    period: 'MONTHLY',
-    type: 'DEFAULT',
-    price: 0.00,
-    renewalAllowed: true,
-    createdOn: now,
-    expiryOn: localIso(expiryDate),
-  };
-
   state.users.push(newUser);
   state.wallets.push(defaultWallet);
-  state.subscriptions.push(defaultSubscription);
+  openPlan(newUser, 'DEFAULT', 'MONTHLY');
   signIn(newUser);
 
   return { user: newUser };
@@ -731,6 +716,31 @@ function send(sender, from, into, amount, arriving, note) {
   return withdrawalTx;
 }
 
+/** The plan a user has from now on. A yearly one is only paid again if its owner wants that. */
+export function openPlan(user, type, period) {
+  state.subscriptions.push({
+    id: uuid(),
+    ownerId: user.id,
+    status: 'ACTIVE',
+    period,
+    type,
+    price: SUBSCRIPTION_PRICES[type][period],
+    renewalAllowed: period === 'MONTHLY',
+    createdOn: nowIso(),
+    expiryOn: `${periodAfter(period, dayOf(new Date()))}T00:00:00`,
+    announcedFor: null,
+  });
+  persist();
+}
+
+/** WalletService.chargePrice: charges a wallet for something that has a price in euros. */
+export function chargePrice(user, walletId, euros, purpose) {
+  const currency = ownWallet(user, walletId)?.currency ?? 'EUR';
+  const conversion = currency === 'EUR' || euros === 0
+    ? null : { amount: euros, currency: 'EUR', rate: rateOf(currency, 'EUR'), fee: 0 };
+  return charge(user, walletId, priceIn(euros, currency), { ...purpose, conversion });
+}
+
 /**
  * SubscriptionService.upgrade: charge the chosen wallet, then complete the
  * current subscription and open the new one. A failed charge changes nothing.
@@ -746,44 +756,19 @@ export function upgrade(user, type, period, walletId) {
     return { error: `You already have the ${planOf(user.id).name} plan. Nothing was charged.` };
   }
 
-  const description = `Upgrade request for ${period} ${type}`;
-  const currency = ownWallet(user, walletId)?.currency ?? 'EUR';
-  const conversion = currency === 'EUR' || price === 0
-    ? null : { amount: price, currency: 'EUR', rate: rateOf(currency, 'EUR'), fee: 0 };
-  const chargeTx = charge(user, walletId, priceIn(price, currency), { description, category: 'SUBSCRIPTION', conversion });
+  const chargeTx = chargePrice(user, walletId, price,
+    { description: `Upgrade request for ${period} ${type}`, category: 'SUBSCRIPTION' });
 
   if (chargeTx.status === 'FAILED') {
     return { transaction: chargeTx };
   }
 
-  const now = new Date();
-  const expiry = new Date(now);
-  if (period === 'MONTHLY') {
-    expiry.setMonth(expiry.getMonth() + 1);
-  } else {
-    expiry.setFullYear(expiry.getFullYear() + 1);
+  if (active) {
+    active.status = 'COMPLETED';
+    active.expiryOn = nowIso();
   }
-  expiry.setHours(0, 0, 0, 0);
+  openPlan(user, type, period);
 
-  const current = activeSubscriptionOf(user.id);
-  if (current) {
-    current.status = 'COMPLETED';
-    current.expiryOn = nowIso();
-  }
-
-  state.subscriptions.push({
-    id: uuid(),
-    ownerId: user.id,
-    status: 'ACTIVE',
-    period,
-    type,
-    price,
-    renewalAllowed: period === 'MONTHLY',
-    createdOn: nowIso(),
-    expiryOn: localIso(expiry),
-  });
-
-  persist();
   return { transaction: chargeTx };
 }
 

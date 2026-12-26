@@ -6,19 +6,19 @@
   <title>Past plans - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.13.0"></script>
+  <script src="js/theme.js?v=2.14.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
-  <link rel="stylesheet" href="css/base.css?v=2.13.0">
-  <link rel="stylesheet" href="css/components.css?v=2.13.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.14.0">
+  <link rel="stylesheet" href="css/base.css?v=2.14.0">
+  <link rel="stylesheet" href="css/components.css?v=2.14.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.14.0">
 </head>
 <body>
 <script type="module">
-  import { subscriptionsOf, PLANS } from './js/store.js?v=2.13.0';
-  import { page, html, iconAvatar } from './js/ui.js?v=2.13.0';
-  import { money, date } from './js/format.js?v=2.13.0';
+  import { subscriptionsOf, PLANS } from './js/store.js?v=2.14.0';
+  import { page, html, iconAvatar } from './js/ui.js?v=2.14.0';
+  import { money, date } from './js/format.js?v=2.14.0';
 
   page('Past plans', 'subscriptions', (user) => html`
     <section class="panel">
@@ -28,17 +28,17 @@
             ${iconAvatar('crown')}
             <span class="row-text">
               <strong>${PLANS.find(({ type }) => type === subscription.type).name}</strong>
-              <span>${date(subscription.createdOn)} to ${date(subscription.expiryOn)}</span>
+              <span>${subscription.status === 'ACTIVE' ? `Since ${date(subscription.createdOn)}` : `${date(subscription.createdOn)} to ${date(subscription.expiryOn)}`}</span>
             </span>
             <span class="row-end">
               <strong class="num">${subscription.price === 0 ? 'Free' : `${money(subscription.price)} ${subscription.period === 'YEARLY' ? 'a year' : 'a month'}`}</strong>
-              <span>${subscription.status === 'ACTIVE' ? 'Current plan' : 'Ended'}</span>
+              <span>${{ ACTIVE: 'Current plan', TERMINATED: 'Ended, not paid' }[subscription.status] ?? 'Ended'}</span>
             </span>
           </li>`)}
       </ul>
     </section>
     <p><a href="subscriptions.html">Compare plans</a></p>`);
 </script>
-<script src="js/app.js?v=2.13.0" defer></script>
+<script src="js/app.js?v=2.14.0" defer></script>
 </body>
 </html>
