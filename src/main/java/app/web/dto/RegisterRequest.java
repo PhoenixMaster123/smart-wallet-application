@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 //    @Size(min = 6, max = 20, message = "Username must be between 6 and 20 characters")
 //    String username,
 //    @NotBlank
-//    @Size(min = 6, max = 6, message = "Password must be exactly 6 characters")
+//    @Password
 //    String password,
 //    @NotNull
 //    Country country

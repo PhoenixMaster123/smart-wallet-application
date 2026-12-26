@@ -6,19 +6,19 @@
   <title>Analytics - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.14.0"></script>
+  <script src="js/theme.js?v=2.15.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.14.0">
-  <link rel="stylesheet" href="css/base.css?v=2.14.0">
-  <link rel="stylesheet" href="css/components.css?v=2.14.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.14.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.15.0">
+  <link rel="stylesheet" href="css/base.css?v=2.15.0">
+  <link rel="stylesheet" href="css/components.css?v=2.15.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.15.0">
 </head>
 <body>
 <script type="module">
-  import { analyticsOf } from './js/store.js?v=2.14.0';
-  import { page, html, ranked, weeks, analyticsTabs } from './js/ui.js?v=2.14.0';
-  import { money } from './js/format.js?v=2.14.0';
+  import { analyticsOf } from './js/store.js?v=2.15.0';
+  import { page, html, ranked, weeks, analyticsTabs } from './js/ui.js?v=2.15.0';
+  import { money } from './js/format.js?v=2.15.0';
 
   const PERIODS = [['30', '30 days'], ['90', '90 days'], ['all', 'All time']];
   const asked = new URLSearchParams(window.location.search).get('period');
@@ -68,6 +68,6 @@
       </div>`;
   });
 </script>
-<script src="js/app.js?v=2.14.0" defer></script>
+<script src="js/app.js?v=2.15.0" defer></script>
 </body>
 </html>
