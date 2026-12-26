@@ -5,6 +5,7 @@ import app.budget.model.Budget;
 import app.budget.model.BudgetChange;
 import app.budget.model.BudgetProgress;
 import app.budget.repository.BudgetRepository;
+import app.event.AccountClosed;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.transaction.model.Transaction;
@@ -13,6 +14,7 @@ import app.user.model.User;
 import app.wallet.service.WalletService;
 import app.web.dto.BudgetRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -129,6 +131,11 @@ public class BudgetService {
         budgetRepository.delete(budget);
 
         return budget;
+    }
+
+    @EventListener
+    public void on(AccountClosed event) {
+        budgetRepository.deleteAllByOwnerId(event.userId());
     }
 
     private Budget getOwn(User user, UUID budgetId) {

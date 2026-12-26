@@ -13,6 +13,7 @@ import app.wallet.service.WalletService;
 import app.web.dto.UpgradeRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -110,11 +111,21 @@ public class SubscriptionService {
                     .formatted(SubscriptionType.DEFAULT.getDisplayName()));
         }
 
+        end(plan);
+
+        return createDefaultSubscription(user);
+    }
+
+    /** For somebody who leaves, so no other plan follows. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void endFor(User user) {
+        end(lockActive(user));
+    }
+
+    private void end(Subscription plan) {
         plan.setStatus(SubscriptionStatus.COMPLETED);
         plan.setExpiryOn(LocalDateTime.now());
         subscriptionRepository.save(plan);
-
-        return createDefaultSubscription(user);
     }
 
     /** There is none only for a moment, while the renewal or a click in another tab replaces it. */

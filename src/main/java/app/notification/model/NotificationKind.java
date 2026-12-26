@@ -15,6 +15,7 @@ public enum NotificationKind {
     BUDGET_REACHED("gauge"),
     SCHEDULE_PAID("calendar-clock"),
     SCHEDULE_FAILED("calendar-clock"),
+    SCHEDULE_ENDED("calendar-clock"),
     PLAN_DUE("crown"),
     PLAN_RENEWED("crown"),
     PLAN_ENDED("crown"),

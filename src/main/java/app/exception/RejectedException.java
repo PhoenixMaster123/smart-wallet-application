@@ -25,6 +25,11 @@ public class RejectedException extends RuntimeException {
         this(null, message);
     }
 
+    /** For somebody who was here once. */
+    public static RejectedException closedAccount(String field, String username) {
+        return new RejectedException(field, "%s has closed their account.".formatted(username));
+    }
+
     /** For a name that was typed into the field and that nobody has. */
     public static RejectedException unknownPerson(String field, String name) {
         String shown = name.codePointCount(0, name.length()) <= NAME_SHOWN

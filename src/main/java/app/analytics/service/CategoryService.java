@@ -1,6 +1,7 @@
 package app.analytics.service;
 
 import app.analytics.model.Dealings;
+import app.event.AccountClosed;
 import app.exception.RejectedException;
 import app.transaction.model.CategoryRule;
 import app.transaction.model.Transaction;
@@ -13,6 +14,7 @@ import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.wallet.service.WalletService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -90,6 +92,11 @@ public class CategoryService {
         }
 
         return dealings;
+    }
+
+    @EventListener
+    public void on(AccountClosed event) {
+        ruleRepository.deleteAllByOwnerId(event.userId());
     }
 
     private Transaction getChangeable(User user, UUID paymentId, TransactionCategory category) {

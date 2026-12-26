@@ -146,6 +146,9 @@ public class UserService implements UserDetailsService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> RejectedException.unknownPerson(field, username));
 
+        if (user.isClosed()) {
+            throw RejectedException.closedAccount(field, user.getUsername());
+        }
         if (!user.isActive()) {
             // That the account is deactivated is only for its owner to know
             throw new RejectedException(field, "Payments with %s are not possible at the moment."
@@ -176,6 +179,9 @@ public class UserService implements UserDetailsService {
 
         User user = getById(id);
 
+        if (user.isClosed()) {
+            throw new RejectedException("This account is closed.");
+        }
         if (editProfileRequest.getEmail() != null
                 && userRepository.existsByEmailAndIdNot(editProfileRequest.getEmail(), id)) {
             throw emailTaken();
@@ -260,6 +266,10 @@ public class UserService implements UserDetailsService {
 
         User user = getById(userId);
 
+        if (user.isClosed()) {
+            return;
+        }
+
         // true -> false
         // false -> true
         user.setActive(!user.isActive());
@@ -273,6 +283,10 @@ public class UserService implements UserDetailsService {
     public void switchRole(UUID userId) {
 
         User user = getById(userId);
+
+        if (user.isClosed()) {
+            return;
+        }
 
         if (user.getRole() == UserRole.USER) {
             user.setRole(UserRole.ADMIN);

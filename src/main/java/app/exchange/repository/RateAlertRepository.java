@@ -17,6 +17,8 @@ public interface RateAlertRepository extends JpaRepository<RateAlert, UUID> {
 
     Optional<RateAlert> findByIdAndOwnerId(UUID id, UUID ownerId);
 
+    void deleteAllByOwnerId(UUID ownerId);
+
     /** Whoever comes second waits, and then finds that it is gone. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RateAlert> findWithLockById(UUID id);

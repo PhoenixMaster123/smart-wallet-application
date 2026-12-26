@@ -5,7 +5,12 @@
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <div class="columns">
-        <section class="panel">
+        <section class="panel" th:if="${user.closed}">
+            <div class="panel-head"><h2 th:text="|Closed on ${@format.date(user.closedOn)}|">Closed on 26 Dec 2026</h2></div>
+            <p>The name, the e-mail address and the picture are deleted. The payments stay on record.</p>
+        </section>
+
+        <section class="panel" th:unless="${user.closed}">
             <form class="form" th:action="@{/users/{id}/profile(id=${user.id})}" th:method="put" th:object="${editProfileRequest}" novalidate>
                 <div class="field-pair">
                     <div class="field">
@@ -38,13 +43,15 @@
             <div class="panel-head">
                 <h2 th:text="${user.username}">Vik1234</h2>
                 <span class="badge badge-gain" th:if="${user.active}">Active</span>
-                <span class="badge badge-loss" th:unless="${user.active}">Deactivated</span>
+                <span class="badge badge-loss" th:unless="${user.active or user.closed}">Deactivated</span>
+                <span class="badge" th:if="${user.closed}">Closed</span>
             </div>
             <dl class="facts">
                 <div><dt>Role</dt><dd th:text="${user.role.displayName}">User</dd></div>
-                <div><dt>Country</dt><dd th:text="${@format.label(user.country)}">Bulgaria</dd></div>
+                <div th:if="${user.country}"><dt>Country</dt><dd th:text="${@format.label(user.country)}">Bulgaria</dd></div>
                 <div><dt>Joined</dt><dd th:text="${@format.date(user.createdOn)}">9 Dec 2026</dd></div>
                 <div th:if="${user.id == me.id}"><dt>Password</dt><dd><a class="id" th:href="@{/security}">Change password</a></dd></div>
+                <div th:if="${user.id == me.id}"><dt>Leaving</dt><dd><a class="id" th:href="@{/close-account}">Close account</a></dd></div>
                 <div>
                     <dt>User ID</dt>
                     <dd><button type="button" class="id" th:data-copy="${user.id}" aria-label="Copy the user ID"><span th:text="${user.id}">55b23a12-71a1-4ccd-918d-08b2b09409b0</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span></dd>
