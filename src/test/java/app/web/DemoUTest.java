@@ -90,6 +90,22 @@ class DemoUTest {
         assertThat(demo).contains("RATES_DATE = '" + configured.getProperty("exchange.date"));
     }
 
+    @Test
+    @DisplayName("shows a page together with its content, so no empty one flashes up in between")
+    void showsNoEmptyPages() throws IOException {
+        Pattern waitsForItsScript = Pattern.compile("<script type=\"module\" blocking=\"render\">.*</head>",
+                Pattern.DOTALL);
+
+        try (Stream<Path> files = Files.list(DEMO)) {
+            Map<Boolean, List<Path>> drawnByAScript = files
+                    .filter(file -> file.toString().endsWith(".html") && read(file).contains(" page('"))
+                    .collect(Collectors.partitioningBy(file -> waitsForItsScript.matcher(read(file)).find()));
+
+            assertThat(drawnByAScript.get(true)).isNotEmpty();
+            assertThat(drawnByAScript.get(false)).as("Pages that are shown before they are drawn").isEmpty();
+        }
+    }
+
     private static String read(Path file) {
         try {
             return new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1).replace("\r\n", "\n");

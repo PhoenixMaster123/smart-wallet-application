@@ -1,5 +1,6 @@
 package app.web.controller;
 
+import app.analytics.service.AnalyticsService;
 import app.security.UserData;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionPeriod;
@@ -47,11 +48,14 @@ public class TransactionController {
     private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     private final TransactionService transactionService;
+    private final AnalyticsService analyticsService;
     private final UserService userService;
 
     @Autowired
-    public TransactionController(TransactionService transactionService, UserService userService) {
+    public TransactionController(TransactionService transactionService, AnalyticsService analyticsService,
+                                 UserService userService) {
         this.transactionService = transactionService;
+        this.analyticsService = analyticsService;
         this.userService = userService;
     }
 
@@ -147,6 +151,11 @@ public class TransactionController {
         modelAndView.addObject("wallet", getWalletNames(userData).entrySet().stream()
                 .filter(wallet -> wallet.getKey().toString().equals(movement.getWalletId()))
                 .map(Map.Entry::getValue).findFirst().orElse(null));
+
+        analyticsService.dealingsAround(transaction, userData.getUsername()).ifPresent(dealings -> modelAndView
+                .addObject("dealings", dealings)
+                .addObject("others", dealings.others().stream()
+                        .map(other -> DtoMapper.toMovement(other, userData.getUsername())).toList()));
 
         // A card payment and its change are two entries that belong together
         if (transaction.getRoundUpOf() != null) {

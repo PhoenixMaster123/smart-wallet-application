@@ -410,6 +410,11 @@ a.row:hover {
   font-weight: 600;
 }
 
+/* A row without a picture in front */
+.row-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 /* A row with buttons: they move under the text when there is no room. */
 .row-wrap {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -460,6 +465,23 @@ a.row:hover {
   .row-ask .row-actions {
     grid-column: 2 / -1;
     justify-content: flex-start;
+  }
+}
+
+/* On a small phone, an amount beside a text that is there in full would press it together. */
+@container (width < 320px) {
+  .row:not(a):has(> .row-end) {
+    row-gap: 6px;
+  }
+
+  .row:not(a):has(> .row-end) > .row-text,
+  .row:not(a) > .row-end {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+
+  .row:not(a) > .row-end + .row-actions {
+    margin-top: 6px;
   }
 }
 
@@ -542,6 +564,21 @@ a.row:hover {
 .ask .row-text > * {
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* The button goes under the text, and begins where that does */
+@media (max-width: 380px) {
+  .ask {
+    flex-wrap: wrap;
+  }
+
+  .ask .row-text {
+    flex-basis: calc(100% - 58px);
+  }
+
+  .ask .button {
+    margin-left: 58px;
+  }
 }
 
 .pages {
@@ -627,6 +664,11 @@ a.row:hover {
   gap: 6px;
 }
 
+/* The first of them stands under its heading, not a step to the right */
+.again .people {
+  margin: 0 -16px -8px;
+}
+
 .person {
   display: grid;
   flex: 0 1 88px;
@@ -637,7 +679,9 @@ a.row:hover {
   border: 0;
   border-radius: 14px;
   background: none;
+  color: inherit;
   font-size: var(--text-s);
+  text-decoration: none;
 }
 
 .person:hover {
@@ -1263,8 +1307,50 @@ summary.chip .icon {
   margin-top: 18px;
 }
 
+/* It comes from where it stands: a sheet from the bottom of a phone, a window from just below.
+   One that is open from the start, with a mistake to correct, does not move. */
+@media (prefers-reduced-motion: no-preference) {
+  .dialog {
+    --from: 16px;
+
+    transition: opacity .24s, translate .24s cubic-bezier(.2, .8, .3, 1), overlay .24s allow-discrete,
+      display .24s allow-discrete;
+  }
+
+  .dialog::backdrop {
+    transition: opacity .24s, overlay .24s allow-discrete, display .24s allow-discrete;
+  }
+
+  .dialog[data-open-now],
+  .dialog[data-open-now]::backdrop {
+    transition: none;
+  }
+
+  .dialog:not([open]) {
+    opacity: 0;
+    translate: 0 var(--from);
+  }
+
+  .dialog:not([open])::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .dialog[open] {
+      opacity: 0;
+      translate: 0 var(--from);
+    }
+
+    .dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
 @media (max-width: 800px) {
   .dialog {
+    --from: 100%;
+
     width: 100%;
     max-width: none;
     margin: auto 0 0;

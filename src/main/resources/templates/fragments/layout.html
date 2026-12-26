@@ -51,6 +51,11 @@
                 <span class="muted small" th:text="|${me.username}, ${me.plan} plan|">Vik1234, Standard plan</span>
             </p>
             <hr>
+            <div class="menu-phone">
+                <a th:href="@{/exchange}"><svg th:replace="~{fragments/parts :: icon('repeat')}"></svg>Exchange</a>
+                <a th:href="@{/analytics}"><svg th:replace="~{fragments/parts :: icon('chart-no-axes-column')}"></svg>Analytics</a>
+                <hr>
+            </div>
             <a th:href="@{/users/{id}/profile(id=${me.id})}"><svg th:replace="~{fragments/parts :: icon('user')}"></svg>Profile</a>
             <a th:href="@{/security}"><svg th:replace="~{fragments/parts :: icon('shield-check')}"></svg>Security</a>
             <a th:href="@{/subscriptions}"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg>Plans</a>
@@ -72,12 +77,13 @@
 
 <footer class="foot">© 2026 Smart Wallet</footer>
 
+<!--/* There is room for five on a phone. The others are in the menu there. */-->
 <nav class="tabs" aria-label="Main">
     <a th:replace="~{fragments/parts :: link('/home', 'house', 'Home', ${active == 'home'})}"></a>
     <a th:replace="~{fragments/parts :: link('/wallets', 'wallet', 'Wallets', ${active == 'wallets'})}"></a>
+    <a th:replace="~{fragments/parts :: link('/transfers', 'send', 'Payments', ${active == 'transfers'})}"></a>
     <a th:replace="~{fragments/parts :: link('/cards', 'credit-card', 'Cards', ${active == 'cards'})}"></a>
     <a th:replace="~{fragments/parts :: link('/transactions', 'history', 'Activity', ${active == 'transactions'})}"></a>
-    <a th:replace="~{fragments/parts :: link('/analytics', 'chart-no-axes-column', 'Analytics', ${active == 'analytics'})}"></a>
 </nav>
 </body>
 </html>

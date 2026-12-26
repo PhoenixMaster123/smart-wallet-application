@@ -29,6 +29,22 @@ public interface TransactionRepository
             order by transaction.createdOn desc""")
     List<Transaction> findLatestByWallet(UUID ownerId, String wallet, Limit limit);
 
+    /** Everything with one person or shop, and whatever does not say who it was with: older transfers. */
+    @Query("""
+            select transaction from Transaction transaction
+            where transaction.owner.id = :ownerId
+                and (transaction.counterparty = :name or transaction.counterparty is null)
+            order by transaction.createdOn desc""")
+    List<Transaction> findAllWith(UUID ownerId, String name);
+
+    /** Declined payments are left out. */
+    @Query("""
+            select transaction from Transaction transaction
+            where transaction.owner.id = :ownerId and transaction.card.id is not null
+                and transaction.status = app.transaction.model.TransactionStatus.SUCCEEDED
+            order by transaction.createdOn desc""")
+    List<Transaction> findLatestByCard(UUID ownerId, Limit limit);
+
     Optional<Transaction> findByOwnerIdAndRoundUpOf(UUID ownerId, UUID payment);
 
     /** Declined payments do not count. */

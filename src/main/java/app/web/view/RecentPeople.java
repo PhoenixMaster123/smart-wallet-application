@@ -8,12 +8,15 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
-/** The people somebody exchanged money with lately, so their names need not be typed. */
+/** The people somebody exchanged money with lately, and what it was. Their names need not be typed then. */
 @Component
 public class RecentPeople {
 
     private static final int SUGGESTED = 5;
+
+    private static final int TRANSFERS_SHOWN = 5;
 
     /** How many of the latest movements are searched for them. */
     private static final int MOVEMENTS_SEARCHED = 100;
@@ -35,14 +38,24 @@ public class RecentPeople {
         return find(user, movement -> true);
     }
 
+    /** The latest transfers in both directions, also those that failed. */
+    public List<Movement> transfersOf(User user) {
+        return search(user).limit(TRANSFERS_SHOWN).toList();
+    }
+
     private List<String> find(User user, Predicate<Movement> wanted) {
-        return transactionService.getLatestByUserId(user.getId(), MOVEMENTS_SEARCHED).stream()
-                .map(transaction -> DtoMapper.toMovement(transaction, user.getUsername()))
-                .filter(movement -> movement.isPerson() && !movement.isFailed())
+        return search(user)
+                .filter(movement -> !movement.isFailed())
                 .filter(wanted)
                 .map(Movement::getTitle)
                 .distinct()
                 .limit(SUGGESTED)
                 .toList();
+    }
+
+    private Stream<Movement> search(User user) {
+        return transactionService.getLatestByUserId(user.getId(), MOVEMENTS_SEARCHED).stream()
+                .map(transaction -> DtoMapper.toMovement(transaction, user.getUsername()))
+                .filter(Movement::isPerson);
     }
 }

@@ -49,7 +49,8 @@
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.exchangeFee.signum() == 0} ? 'No fee when you exchange money' : |${plan.exchangeFeeLabel} fee when you exchange money|">0.5% fee when you exchange money</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Spending analytics</li>
             </ul>
-            <button class="button" type="button" th:unless="${chosen}" th:data-open="|plan-${plan.name()}|" th:text="${action}">Switch to Premium</button>
+            <button class="button" type="button" th:unless="${chosen}" th:classappend="${plan.ordinal() < current.ordinal()} ? 'button-soft'"
+                    th:data-open="|plan-${plan.name()}|" th:text="${action}">Switch to Premium</button>
 
             <dialog class="dialog" th:unless="${chosen}" th:id="|plan-${plan.name()}|" th:aria-labelledby="|plan-${plan.name()}-title|">
                 <div class="dialog-head">
