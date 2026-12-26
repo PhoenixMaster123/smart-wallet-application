@@ -1,5 +1,6 @@
 package app.twostep.service;
 
+import app.event.AccountClosed;
 import app.exception.RejectedException;
 import app.security.LoginProblem;
 import app.twostep.model.AuthenticatorKey;
@@ -7,6 +8,7 @@ import app.twostep.model.TwoStep;
 import app.twostep.repository.TwoStepRepository;
 import app.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -103,6 +105,11 @@ public class TwoStepService {
         userService.requirePassword(userId, password, "password");
 
         twoStep.ifPresent(twoStepRepository::delete);
+    }
+
+    @EventListener
+    public void on(AccountClosed event) {
+        twoStepRepository.deleteAllByOwnerId(event.userId());
     }
 
     /** @return new recovery codes. The ones from before do not work any more */

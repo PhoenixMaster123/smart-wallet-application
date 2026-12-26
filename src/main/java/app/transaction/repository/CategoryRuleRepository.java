@@ -11,4 +11,6 @@ import java.util.UUID;
 public interface CategoryRuleRepository extends JpaRepository<CategoryRule, UUID> {
 
     Optional<CategoryRule> findByOwnerIdAndPersonAndName(UUID ownerId, boolean person, String name);
+
+    void deleteAllByOwnerId(UUID ownerId);
 }

@@ -76,6 +76,10 @@ public class Pocket {
         return id != null && id.equals(wallet.getRoundUpsInto());
     }
 
+    public boolean hasMoney() {
+        return balance.signum() > 0;
+    }
+
     /** What is still missing to the target. */
     public BigDecimal getMissing() {
         return targetAmount == null ? BigDecimal.ZERO : targetAmount.subtract(balance).max(BigDecimal.ZERO);
