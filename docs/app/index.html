@@ -8,18 +8,18 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.25.0"></script>
+  <script src="js/theme.js?v=2.26.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.25.0">
-  <link rel="stylesheet" href="css/base.css?v=2.25.0">
-  <link rel="stylesheet" href="css/components.css?v=2.25.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.25.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.25.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.26.0">
+  <link rel="stylesheet" href="css/base.css?v=2.26.0">
+  <link rel="stylesheet" href="css/components.css?v=2.26.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.26.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.26.0">
 </head>
 <body class="sign">
 <div class="sign-side">
-  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.25.0#mark"></use></svg>Smart Wallet</a>
+  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.26.0#mark"></use></svg>Smart Wallet</a>
   <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
     <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
     <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
@@ -33,6 +33,7 @@
   <div class="sign-box">
     <h1>Log in</h1>
     <noscript><p class="notice notice-loss">This demo runs in your browser and needs JavaScript, which is turned off.</p></noscript>
+    <p class="notice" role="status" id="notice" hidden></p>
     <p class="notice notice-loss" role="alert" id="problem" hidden></p>
     <div class="demo-accounts">
       <p>This is a demo. Fill in one of its accounts:</p>
@@ -50,7 +51,7 @@
         <label for="password">Password</label>
         <div class="secret">
           <input class="input" type="password" autocomplete="current-password" required id="password" name="password">
-          <button class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal><svg class="icon" aria-hidden="true"><use href="images/icons.svg?v=2.25.0#eye"></use></svg></button>
+          <button class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal><svg class="icon" aria-hidden="true"><use href="images/icons.svg?v=2.26.0#eye"></use></svg></button>
         </div>
       </div>
       <button class="button button-wide" type="submit">Log in</button>
@@ -59,17 +60,21 @@
   </div>
 </main>
 <script type="module">
-  import { signOut, currentUser, canRemember } from './js/store.js?v=2.25.0';
-  import { logIn, PROBLEMS } from './js/security.js?v=2.25.0';
-  import { onSubmit, open } from './js/ui.js?v=2.25.0';
+  import { signOut, currentUser, canRemember, takeNotice } from './js/store.js?v=2.26.0';
+  import { logIn, PROBLEMS } from './js/security.js?v=2.26.0';
+  import { onSubmit, open } from './js/ui.js?v=2.26.0';
 
   const query = new URLSearchParams(window.location.search);
   const form = document.querySelector('form');
 
-  function say(problem) {
-    const notice = document.getElementById('problem');
-    notice.textContent = PROBLEMS[problem];
+  function show(id, text) {
+    const notice = document.getElementById(id);
+    notice.textContent = text;
     notice.hidden = false;
+  }
+
+  function say(problem) {
+    show('problem', PROBLEMS[problem]);
   }
 
   if (query.has('logout')) {
@@ -78,6 +83,10 @@
     open('home.html');
   }
   Object.keys(PROBLEMS).filter((problem) => query.has(problem)).forEach(say);
+  const notice = takeNotice();
+  if (notice) {
+    show('notice', notice);
+  }
   if (!canRemember()) {
     say('blocked');
   }
@@ -99,6 +108,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.25.0" defer></script>
+<script src="js/app.js?v=2.26.0" defer></script>
 </body>
 </html>

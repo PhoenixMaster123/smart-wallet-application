@@ -2,9 +2,9 @@
 // limit of attempts. The codes are real ones, so an authenticator app shows the
 // same. Only the key is not a secret: every account of the demo has this one.
 
-import { logOutElsewhere } from './devices.js?v=2.25.0';
-import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.25.0';
-import { html } from './ui.js?v=2.25.0';
+import { logOutElsewhere } from './devices.js?v=2.26.0';
+import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.26.0';
+import { html } from './ui.js?v=2.26.0';
 
 export const KEY = 'SMARTWALLETDEMOKEYNOTASECRETHERE';
 
@@ -148,7 +148,7 @@ export function changePassword(user, { currentPassword, newPassword, repeatedPas
 }
 
 /** ConfirmRequest: the password, once more, before something that is not for everybody. */
-function confirm(user, password) {
+export function confirm(user, password) {
   const problem = password === '' ? 'Enter your password' : passwordProblem(user, password);
   return problem && { password: problem };
 }

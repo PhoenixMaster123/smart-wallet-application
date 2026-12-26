@@ -2,9 +2,9 @@
 
 import {
   CATEGORIES, PLANS, rows, shareOut, sumBy, weeklyChart,
-} from './store.js?v=2.25.0';
-import { SPENDING } from './budgets.js?v=2.25.0';
-import { inEuro } from './rates.js?v=2.25.0';
+} from './store.js?v=2.26.0';
+import { SPENDING } from './budgets.js?v=2.26.0';
+import { inEuro } from './rates.js?v=2.26.0';
 
 // With today
 const DAYS = 30;
@@ -46,7 +46,7 @@ export function platformReport() {
   const firstDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() - DAYS + 1);
   const recent = ({ createdOn }) => new Date(createdOn) >= firstDay;
 
-  const users = rows('users');
+  const users = rows('users').filter(({ closedOn }) => !closedOn);
   const active = rows('subscriptions').filter(({ status }) => status === 'ACTIVE');
   const currencies = currenciesHeld();
   const payments = rows('transactions').filter((t) => t.type === 'WITHDRAWAL' && SPENDING.includes(t.category) && recent(t));
@@ -62,7 +62,7 @@ export function platformReport() {
       admins: users.filter(({ role }) => role === 'ADMIN').length,
     },
     held: sum(currencies.map(({ currency, amount }) => inEuro(amount, currency))),
-    wallets: rows('wallets').length,
+    wallets: rows('wallets').filter(({ ownerId }) => users.some(({ id }) => id === ownerId)).length,
     pockets: rows('pockets').length,
     currencies,
     chart: weeklyChart(rows('transactions').filter(crosses)),

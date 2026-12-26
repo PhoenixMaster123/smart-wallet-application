@@ -1,0 +1,72 @@
+// AccountClosingService of the application: leaving for good. What others still
+// need stays: the payments, and the username in them.
+
+import {
+  activeSubscriptionOf, nowIso, rows, signOut, uuid, walletsOf,
+} from './store.js?v=2.26.0';
+import { pocketsOf } from './pockets.js?v=2.26.0';
+import { tell } from './notifications.js?v=2.26.0';
+import { confirm } from './security.js?v=2.26.0';
+import { exact } from './format.js?v=2.26.0';
+
+const hasMoney = ({ balance }) => balance > 0;
+
+/** BeforeClosing: what somebody has to do first. */
+export function leftToDo(user) {
+  const wallets = walletsOf(user.id).filter(hasMoney);
+  const pockets = pocketsOf(user).filter(hasMoney);
+  // Somebody has to stay who can let the others in
+  const onlyAdmin = user.role === 'ADMIN'
+    && !rows('users').some(({ id, role, active }) => id !== user.id && role === 'ADMIN' && active);
+  return { wallets, pockets, onlyAdmin, nothing: wallets.length === 0 && pockets.length === 0 && !onlyAdmin };
+}
+
+function remove(kind, isGone) {
+  const kept = rows(kind).filter((row) => !isGone(row));
+  rows(kind).splice(0, rows(kind).length, ...kept);
+}
+
+/** They will not pay what they are asked for, and need nothing any more. */
+function endRequests(user) {
+  rows('requests')
+    .filter(({ status, requesterId, payerId }) => status === 'OPEN' && [requesterId, payerId].includes(user.id))
+    .forEach((request) => Object.assign(request, {
+      status: request.payerId === user.id ? 'DECLINED' : 'CANCELLED', answeredOn: nowIso(),
+    }));
+}
+
+/** What others have sent them once stays on their page. */
+function endSchedules(user) {
+  const toThem = ({ ownerId, recipientId, nextDate }) =>
+    ownerId !== user.id && recipientId === user.id && nextDate !== null;
+  rows('schedules').filter(toThem).forEach(({ id, ownerId, walletId, amount }) => tell(ownerId, 'SCHEDULE_ENDED', id, {
+    title: `${exact(amount, rows('wallets').find((wallet) => wallet.id === walletId).currency)} to ${user.username} is no longer scheduled`,
+    detail: 'They have closed their account.',
+    link: 'scheduled.html',
+  }));
+  remove('schedules', (schedule) => schedule.ownerId === user.id || toThem(schedule));
+}
+
+/** Returns { password: message }, or null if it is done. */
+export function closeAccount(user, password) {
+  const problem = confirm(user, password);
+  if (problem) {
+    return problem;
+  }
+
+  endRequests(user);
+  endSchedules(user);
+  ['cards', 'pockets', 'budgets', 'alerts', 'categoryRules'].forEach((kind) =>
+    remove(kind, ({ ownerId }) => ownerId === user.id));
+  const now = nowIso();
+  Object.assign(activeSubscriptionOf(user.id), { status: 'COMPLETED', expiryOn: now });
+  walletsOf(user.id).forEach((wallet) => Object.assign(wallet, { status: 'INACTIVE', updatedOn: now }));
+
+  // Only the username stays, so nobody else can be taken for them
+  Object.assign(user, {
+    firstName: '', lastName: '', email: '', profilePicture: '', country: null, password: uuid(), ownPassword: true,
+    role: 'USER', active: false, closedOn: now, updatedOn: now, twoStep: null, devices: [],
+  });
+  signOut();
+  return null;
+}

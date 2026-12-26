@@ -4,10 +4,10 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.25.0';
-import { SEEN_UNTIL } from './seed.js?v=2.25.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.25.0';
-import { date, exact } from './format.js?v=2.25.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.26.0';
+import { SEEN_UNTIL } from './seed.js?v=2.26.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.26.0';
+import { date, exact } from './format.js?v=2.26.0';
 
 const SHOWN = 50;
 
@@ -21,6 +21,7 @@ const KINDS = {
   BUDGET_REACHED: { icon: 'gauge', warning: true },
   SCHEDULE_PAID: { icon: 'calendar-clock' },
   SCHEDULE_FAILED: { icon: 'calendar-clock', warning: true },
+  SCHEDULE_ENDED: { icon: 'calendar-clock' },
   PLAN_DUE: { icon: 'crown' },
   PLAN_RENEWED: { icon: 'crown' },
   PLAN_ENDED: { icon: 'crown' },
