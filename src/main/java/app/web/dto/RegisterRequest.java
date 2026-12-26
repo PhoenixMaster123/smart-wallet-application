@@ -37,8 +37,7 @@ public class RegisterRequest {
     @Pattern(regexp = "[\\p{L}\\p{N}._-]*", message = "Use only letters, digits, dots, dashes and underscores")
     private String username;
 
-    @NotBlank
-    @Size(min = 6, max = 6, message = "Password must be exactly 6 characters")
+    @Password
     private String password;
 
     @NotNull

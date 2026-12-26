@@ -74,5 +74,26 @@
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Give it a name</p>
 </div>
 
+<!--/* What was typed into it is not sent back, so it is empty again after a mistake.
+       `first`: whether to type into it as soon as its dialog opens. */-->
+<div th:fragment="password(dialog, field, label, autocomplete, hint, first)" class="field">
+    <label th:for="|${dialog}-${field}|" th:text="${label}">Your password</label>
+    <input class="input" type="password" th:autofocus="${first}" th:autocomplete="${autocomplete}" th:id="|${dialog}-${field}|" th:name="${field}"
+           th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-hint ${dialog}-${field}-error|">
+    <p class="hint" th:id="|${dialog}-${field}-hint|" th:if="${hint}" th:text="${hint}">Exactly 6 characters.</p>
+    <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter your password</p>
+</div>
+
+<!--/* A dialog that asks for the password before it goes on. */-->
+<dialog th:fragment="confirm(dialog, title, explanation, address, method, action)" class="dialog" th:id="${dialog}"
+        th:aria-labelledby="|${dialog}-title|" th:data-open-now="${rejected.isFor(dialog)} ? 'true'">
+    <div th:replace="~{fragments/forms :: dialog-head(${dialog}, ${title})}"></div>
+    <p class="muted" th:text="${explanation}">Logging in then takes no more than your password.</p>
+    <form class="form after" th:action="@{${address}}" th:method="${method}" novalidate>
+        <div th:replace="~{fragments/forms :: password(${dialog}, 'password', 'Your password', 'current-password', null, true)}"></div>
+        <button class="button button-wide" type="submit" th:classappend="${method == 'delete'} ? 'button-danger'" th:text="${action}">Turn off</button>
+    </form>
+</dialog>
+
 </body>
 </html>

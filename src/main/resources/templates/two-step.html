@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Two-step login', 'security', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <section class="panel narrow">
+        <ol class="steps">
+            <li>
+                <h2>Add Smart Wallet to your authenticator app</h2>
+                <p class="muted">Scan this code with any authenticator app. Many password managers can do it too.</p>
+                <svg class="qr" role="img" aria-label="QR code with your key" th:attr="viewBox=|0 0 ${qrCode.size} ${qrCode.size}|"><path th:attr="d=${qrCode.path}"/></svg>
+                <p>Is the app on this device? <a th:href="${link}">Open it with your key</a></p>
+                <div>
+                    <p>Or type the key into the app:</p>
+                    <button type="button" class="id" th:data-copy="${key}" aria-label="Copy the key"><span th:text="${@format.inFours(key)}">GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span>
+                </div>
+            </li>
+            <li th:with="wrong=${rejected.has('two-step', 'code')}">
+                <h2>Enter the code it shows</h2>
+                <form class="form" th:action="@{/security/two-step}" th:method="patch" novalidate>
+                    <div class="field">
+                        <label for="two-step-code">Code</label>
+                        <input class="input input-code" type="text" inputmode="numeric" autocomplete="one-time-code" id="two-step-code" name="code"
+                               th:aria-invalid="${wrong} ? 'true'" aria-describedby="two-step-code-error">
+                        <p class="error" id="two-step-code-error" th:if="${wrong}" th:text="${rejected.error('two-step', 'code')}">That code did not work.</p>
+                    </div>
+                    <div class="button-row">
+                        <button class="button" type="submit">Turn on</button>
+                        <a class="button button-soft" th:href="@{/security}">Cancel</a>
+                    </div>
+                </form>
+            </li>
+        </ol>
+    </section>
+</main>
+</body>
+</html>

@@ -47,6 +47,13 @@ public class ViewFormatUTest {
     }
 
     @Test
+    void whenInFours_thenThereAreSpacesBetweenTheGroupsOnly() {
+        assertThat(format.inFours("GEZDGNBVGY3T")).isEqualTo("GEZD GNBV GY3T");
+        assertThat(format.inFours("GEZDG")).isEqualTo("GEZD G");
+        assertThat(format.inFours("")).isEmpty();
+    }
+
+    @Test
     void whenInitials_thenFirstAndLastNameOrTheStartOfAUsername() {
         assertThat(format.initials("Viktor Todorov")).isEqualTo("VT");
         assertThat(format.initials("Anna Maria Petrova")).isEqualTo("AP");
