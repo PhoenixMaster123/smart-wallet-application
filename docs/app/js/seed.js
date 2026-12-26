@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter } from './dates.js?v=2.11.0';
-import { convert, quote, rateOf } from './rates.js?v=2.11.0';
+import { dayOf, localIso, nextAfter } from './dates.js?v=2.12.0';
+import { convert, quote, rateOf } from './rates.js?v=2.12.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -225,7 +225,8 @@ const BASE_POCKETS = [
  * deposit to the recipient, both carrying the same description. An exchange is
  * one as well, between the two wallets of the same person. A payment is what a
  * card has bought: a withdrawal alone, because the shops are made up. A pocket
- * takes its money from the wallet it belongs to.
+ * takes its money from the wallet it belongs to. From ROUND_UPS on, the card
+ * payments from that wallet are rounded up into the pocket.
  */
 const SEED_LEDGER = [
   { daysAgo: 56, hour: 9, minute: 12, kind: 'TOP_UP', to: 'example', amount: 250.00 },
@@ -241,6 +242,7 @@ const SEED_LEDGER = [
   { daysAgo: 41, hour: 11, minute: 20, kind: 'TOP_UP', to: 'example', amount: 220.00 },
   { daysAgo: 40, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 40, hour: 12, minute: 5, kind: 'POCKET', pocket: 'Holiday', amount: 90.00 },
+  { daysAgo: 40, hour: 12, minute: 6, kind: 'ROUND_UPS', pocket: 'Holiday' },
   { daysAgo: 38, hour: 21, minute: 47, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 64.00, note: 'Your part of the train' },
   { daysAgo: 36, hour: 20, minute: 0, kind: 'PAYMENT', card: '4821', shop: 'Cinema Lumen', category: 'ENTERTAINMENT', amount: 18.00 },
   { daysAgo: 34, hour: 12, minute: 9, kind: 'TRANSFER', from: 'ivan123', to: 'example', amount: 45.00 },
@@ -331,12 +333,32 @@ function buildRegistry() {
 
     if (event.kind === 'PAYMENT') {
       const { id, name, lastFour, walletId } = SEED_CARDS.find((card) => card.lastFour === event.card);
-      record(wallets.find((wallet) => wallet.id === walletId), moment, 'WITHDRAWAL', event.amount, {
+      const wallet = wallets.find((own) => own.id === walletId);
+      record(wallet, moment, 'WITHDRAWAL', event.amount, {
         description: `Card payment at ${event.shop}`,
         category: event.category,
         counterparty: event.shop,
         card: { id, name, lastFour },
       }, event.declined);
+
+      const pocket = pockets.find((own) => own.id === wallet.roundUpsInto);
+      const change = round(Math.ceil(event.amount) - event.amount);
+      if (pocket && change > 0 && !event.declined) {
+        record(wallet, moment, 'WITHDRAWAL', change, {
+          description: `Round-up to pocket ${pocket.name}`,
+          category: 'ROUND_UP',
+          counterparty: pocket.name,
+          roundUpOf: transactions.at(-1).id,
+        });
+        pocket.balance = round(pocket.balance + change);
+        pocket.roundedUp = round((pocket.roundedUp ?? 0) + change);
+      }
+      continue;
+    }
+
+    if (event.kind === 'ROUND_UPS') {
+      const pocket = pockets.find(({ name }) => name === event.pocket);
+      wallets.find((wallet) => wallet.id === pocket.walletId).roundUpsInto = pocket.id;
       continue;
     }
 
