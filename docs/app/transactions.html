@@ -6,18 +6,18 @@
   <title>Activity - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.19.0"></script>
+  <script src="js/theme.js?v=2.20.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.19.0">
-  <link rel="stylesheet" href="css/base.css?v=2.19.0">
-  <link rel="stylesheet" href="css/components.css?v=2.19.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.19.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.20.0">
+  <link rel="stylesheet" href="css/base.css?v=2.20.0">
+  <link rel="stylesheet" href="css/components.css?v=2.20.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.20.0">
 <script type="module" blocking="render">
-  import { walletsOf } from './js/store.js?v=2.19.0';
-  import { page, html, icon, movement, empty } from './js/ui.js?v=2.19.0';
-  import { day, time } from './js/format.js?v=2.19.0';
-  import { filterFrom, linkWith, search, byDay, statement, TYPES, STATUSES, PERIOD_LABELS } from './js/activity.js?v=2.19.0';
+  import { walletsOf } from './js/store.js?v=2.20.0';
+  import { page, html, icon, movement, empty } from './js/ui.js?v=2.20.0';
+  import { day, time } from './js/format.js?v=2.20.0';
+  import { filterFrom, linkWith, search, byDay, statement, TYPES, STATUSES, PERIOD_LABELS, CATEGORY_LABELS } from './js/activity.js?v=2.20.0';
 
   const PAGE_SIZE = 25;
 
@@ -79,6 +79,7 @@
           </nav>
           ${Object.keys(wallets).length > 1 && menu('wallet', 'All wallets', wallets)}
           ${menu('period', 'Any time', PERIOD_LABELS)}
+          ${menu('category', 'Any category', CATEGORY_LABELS)}
           ${menu('status', 'Any status', STATUSES)}
           ${active && html`<a class="clear" href="transactions.html">Clear</a>`}
         </div>
@@ -90,6 +91,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.19.0" defer></script>
+<script src="js/app.js?v=2.20.0" defer></script>
 </body>
 </html>

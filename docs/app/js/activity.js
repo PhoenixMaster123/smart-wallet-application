@@ -1,12 +1,13 @@
 // What the activity page works with: TransactionFilter, TransactionPeriod,
 // TransactionSearch and Statement of the application, in JavaScript.
 
-import { transactionsOf, walletsOf } from './store.js?v=2.19.0';
-import { movementOf } from './ui.js?v=2.19.0';
-import { time } from './format.js?v=2.19.0';
+import { countedFor, transactionsOf, walletsOf, CATEGORIES } from './store.js?v=2.20.0';
+import { movementOf } from './ui.js?v=2.20.0';
+import { time } from './format.js?v=2.20.0';
 
 export const TYPES = { DEPOSIT: 'Money in', WITHDRAWAL: 'Money out' };
 export const STATUSES = { SUCCEEDED: 'Completed', FAILED: 'Failed' };
+export const CATEGORY_LABELS = Object.fromEntries(Object.entries(CATEGORIES).map(([name, { label }]) => [name, label]));
 
 /** Each from its first day up to the first one that is no longer part of it. */
 const PERIODS = {
@@ -30,6 +31,7 @@ export function filterFrom(address) {
     type: oneOf(TYPES, wanted.get('type')),
     status: oneOf(STATUSES, wanted.get('status')),
     period: oneOf(PERIODS, wanted.get('period')),
+    category: oneOf(CATEGORIES, wanted.get('category')),
   };
 }
 
@@ -42,7 +44,7 @@ export function linkWith(filter, part, value) {
 /** Looks for the text where a row in the feed shows it: in names, notes and amounts. */
 function mentions(row, text) {
   const wanted = text.toLowerCase();
-  const places = row.person ? [row.title, row.note] : [row.title, row.note, row.action, row.description];
+  const places = [row.title, row.note, CATEGORY_LABELS[row.chosenCategory], ...(row.person ? [] : [row.action, row.description])];
   if (places.some((place) => (place ?? '').toLowerCase().includes(wanted))) {
     return true;
   }
@@ -66,6 +68,7 @@ export function search(user, filter, now = new Date()) {
     .filter((row) => !filter.type || row.type === filter.type)
     .filter((row) => !filter.status || row.status === filter.status)
     .filter((row) => !filter.period || (new Date(row.createdOn) >= from && new Date(row.createdOn) < until))
+    .filter((row) => !filter.category || countedFor(row) === filter.category)
     .filter((row) => !filter.q || mentions(row, filter.q));
 }
 
@@ -131,7 +134,8 @@ export function statement(user, rows) {
     row.createdOn.slice(0, 10), time(row.createdOn), text(row.title), text(row.action), text(row.note),
     (row.incoming ? row.amount : -row.amount).toFixed(2), row.currency, STATUSES[row.status], text(row.failureReason),
     row.balanceLeft.toFixed(2), text(names[row.walletId]), row.id,
+    text(CATEGORY_LABELS[countedFor(row)]),
   ].join(','));
-  return `\uFEFF${['Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID',
+  return `\uFEFF${['Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category',
     ...lines].join('\r\n')}\r\n`;
 }

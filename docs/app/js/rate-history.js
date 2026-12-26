@@ -2,7 +2,7 @@
 // application loads the last 90 days from the European Central Bank. Those of the
 // demo are the ones before its own rates.
 
-import { RATES_DATE, rateOf } from './rates.js?v=2.19.0';
+import { RATES_DATE, rateOf } from './rates.js?v=2.20.0';
 
 const CODES = ['USD', 'GBP', 'CHF', 'PLN', 'SEK', 'RON'];
 
