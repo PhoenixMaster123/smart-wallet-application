@@ -25,6 +25,7 @@ import app.user.model.User;
 import app.web.dto.AskRequest;
 import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
+import app.web.dto.PayRequest;
 import app.web.dto.PocketRequest;
 import app.web.dto.ScheduleRequest;
 import app.web.dto.SplitRequest;
@@ -193,7 +194,7 @@ public class NotifierTests extends CommittedChanges {
         ask(dora, emil, "10", null);
         assertThat(toldTo(emil)).hasSize(4).allMatch(Notification::isUnread);
 
-        requestService.pay(emil, paid.getId(), walletOf(emil));
+        requestService.pay(emil, paid.getId(), PayRequest.builder().wallet(walletOf(emil)).build());
         requestService.decline(emil, declined.getId());
         requestService.cancel(dora, cancelled.getId());
 

@@ -144,7 +144,7 @@ public class ReportService {
     }
 
     private BigDecimal inEuro(DayTotal total) {
-        return exchangeRates.inEuro(total.amount(), total.currency());
+        return total.euros().add(exchangeRates.inEuro(total.unconverted(), total.currency()));
     }
 
     private BigDecimal inEuro(CurrencyShare held) {

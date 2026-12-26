@@ -43,7 +43,7 @@
                 <input type="hidden" name="quoted" th:if="${ready}" th:value="${quote.received}">
                 <button class="button button-wide" type="submit"
                         th:text="${ready} ? |${quote.converted ? 'Exchange' : 'Move'} ${@format.money(quote.amount, quote.from)}| : 'Exchange'">Exchange €100.00</button>
-                <p class="hint" th:if="${quote != null and quote.converted}" th:text="|Rates of ${@format.date(ratesDate)}|">Rates of 24 Dec 2026</p>
+                <p class="hint" th:if="${quote != null and quote.converted}" th:text="|European Central Bank rates of ${@format.date(ratesDate)}|">European Central Bank rates of 24 Dec 2026</p>
             </div>
         </form>
     </section>

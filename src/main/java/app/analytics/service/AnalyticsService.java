@@ -170,9 +170,10 @@ public class AnalyticsService {
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** To the cent, so the parts of a total always add up to it. */
+    /** What it was worth when it was made. To the cent, so the parts of a total always add up to it. */
     public BigDecimal inEuro(Transaction transaction) {
-        return exchangeRates.inEuro(transaction.getAmount(), transaction.getCurrency());
+        return transaction.getEuros() != null ? transaction.getEuros()
+                : exchangeRates.inEuro(transaction.getAmount(), transaction.getCurrency());
     }
 
     private Double change(BigDecimal moneyOut, BigDecimal previousOut) {

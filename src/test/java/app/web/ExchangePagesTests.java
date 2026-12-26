@@ -1,5 +1,6 @@
 package app.web;
 
+import app.job.ExchangeRatesJob;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
 import app.transaction.model.Transaction;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -90,6 +92,12 @@ public class ExchangePagesTests extends SignedInPages {
         return transactionService.getLatestByUserId(account.getId(), 1).get(0);
     }
 
+    @Test
+    @DisplayName("With exchange.live=false, as in the tests, nobody asks the central bank")
+    void whenLiveRatesAreOff_thenThereIsNoJobForThem(@Autowired ObjectProvider<ExchangeRatesJob> job) {
+        assertThat(job.getIfAvailable()).isNull();
+    }
+
     /* -------------------------------------------------------------- exchange */
 
     @Test
@@ -97,7 +105,7 @@ public class ExchangePagesTests extends SignedInPages {
     void whenAnAmountIsTyped_thenThePageShowsWhatItGives() throws Exception {
         // 0.5% of 100.00 stay behind, and 99.50 euros are 106.41525 dollars
         assertThat(quoted("Vault Zero", "Dollars", "100")).contains("1 EUR = 1.0695 USD", "Fee (0.5%)", "€0.50",
-                "$106.41", "name=\"quoted\" value=\"106.41\"", "Exchange €100.00", "Rates of 24 Dec 2026");
+                "$106.41", "name=\"quoted\" value=\"106.41\"", "Exchange €100.00", "European Central Bank rates of 24 Dec 2026");
         assertBalances("200.00", "0.00");
     }
 

@@ -38,6 +38,7 @@
                 <form class="form" th:action="@{/subscriptions}" method="post">
                     <input type="hidden" name="subscriptionType" th:value="${plan.name()}">
                     <input type="hidden" name="period" th:value="${period.name()}">
+                    <input type="hidden" name="ratesDate" th:value="${rates.date}">
                     <div class="field">
                         <label th:for="|wallet-${plan.name()}|">Pay from</label>
                         <select class="input" name="walletId" th:id="|wallet-${plan.name()}|">

@@ -42,7 +42,9 @@ public interface ReportRepository extends Repository<Transaction, UUID> {
             select new app.report.model.DayTotal(
                 cast(transaction.createdOn as LocalDate), transaction.type, transaction.status, transaction.category,
                 case when transaction.category is null then transaction.description else '' end,
-                transaction.failureReason, transaction.currency, count(transaction), sum(transaction.amount))
+                transaction.failureReason, transaction.currency, count(transaction),
+                coalesce(sum(transaction.euros), 0),
+                coalesce(sum(case when transaction.euros is null then transaction.amount end), 0))
             from Transaction transaction
             where transaction.createdOn >= :since
             group by
