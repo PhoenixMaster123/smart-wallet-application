@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.21.0';
-import { convert, quote, rateOf } from './rates.js?v=2.21.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.22.0';
+import { convert, quote, rateOf } from './rates.js?v=2.22.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -28,6 +28,9 @@ function at(daysAgo, hour, minute) {
   date.setHours(hour, minute, 0, 0);
   return date;
 }
+
+/** For what is going on at the moment. */
+const minutesAgo = (minutes) => localIso(new Date(Date.now() - minutes * 60_000));
 
 function daysAhead(days) {
   const date = new Date();
@@ -55,6 +58,8 @@ export const SEED_USERS = [
     active: true,
     createdOn: '2025-01-08T21:39:00',
     updatedOn: '2025-01-08T21:39:00',
+    // Where they are logged in besides the browser of the visitor
+    devices: [{ id: 'phone', browser: 'Safari on iPhone', phone: true, since: minutesAgo(47), lastUsed: minutesAgo(12) }],
   },
   {
     id: 'b7e2d0a4-6c19-4f53-8a7b-2e9f4c6d1a85',

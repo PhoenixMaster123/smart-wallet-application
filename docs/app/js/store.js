@@ -10,13 +10,13 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.21.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.21.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.21.0';
+} from './seed.js?v=2.22.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.22.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.22.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v14';
+const KEY = 'smart-wallet-demo-v15';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -228,7 +228,7 @@ export function personNamed(username, field) {
 /** Returns the page that follows: a link that was opened before, or the home page. */
 export function signIn(user) {
   const next = state.session.wanted ?? 'home.html';
-  state.session = { userId: user.id };
+  state.session = { userId: user.id, since: nowIso() };
   persist();
   return next;
 }

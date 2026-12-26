@@ -6,6 +6,8 @@ import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
+import app.device.model.Browser;
+import app.device.service.KnownBrowsers;
 import app.exchange.model.RateAlert;
 import app.exchange.repository.RateAlertRepository;
 import app.exchange.service.RateAlertService;
@@ -100,6 +102,9 @@ public class NotifierTests extends CommittedChanges {
 
     @Autowired
     private PlanRenewalJob renewalJob;
+
+    @Autowired
+    private KnownBrowsers knownBrowsers;
 
     @Autowired
     private RateAlertRepository alertRepository;
@@ -249,6 +254,43 @@ public class NotifierTests extends CommittedChanges {
 
         assertThat(toldTo(emil)).extracting(Notification::getTitle).containsExactly("dora2026 asks you for €10.00");
         assertThat(toldTo(fani)).extracting(Notification::getTitle).containsExactly("dora2026 asks you for €10.00");
+    }
+
+    @Test
+    @DisplayName("Whoever has the password of somebody else cannot use it without them noticing")
+    void whenSomebodyLogsInWithANewBrowser_thenTheyAreTold() {
+        String phone = UUID.randomUUID().toString();
+        knownBrowsers.loggedIn(dora.getId(), UUID.randomUUID().toString(), new Browser("Chrome", "Windows", false));
+        assertThat(toldTo(dora)).isEmpty();
+
+        knownBrowsers.loggedIn(dora.getId(), phone, new Browser("Firefox", "Android", true));
+        knownBrowsers.loggedIn(dora.getId(), phone, new Browser("Firefox", "Android", true));
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.NEW_BROWSER);
+            assertThat(notification.getTitle()).isEqualTo("New login with Firefox on Android");
+            assertThat(notification.getDetail()).isEqualTo("If that was not you, change your password.");
+            assertThat(notification.getLink()).isEqualTo("/security");
+            assertThat(notification.getReadOn()).isNull();
+        });
+        assertThat(toldTo(emil)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Two logins at the same moment make one browser and one notification")
+    void whenABrowserLogsInTwiceAtOnce_thenItIsStoredOnce() throws Exception {
+        String phone = UUID.randomUUID().toString();
+        Callable<Boolean> login = () -> {
+            knownBrowsers.loggedIn(dora.getId(), phone, new Browser("Firefox", "Android", true));
+            return true;
+        };
+        knownBrowsers.loggedIn(dora.getId(), UUID.randomUUID().toString(), new Browser("Chrome", "Windows", false));
+
+        assertThat(atOnce(List.of(orNull(login), orNull(login), orNull(login)))).contains(true);
+
+        assertThat(toldTo(dora)).hasSize(1);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from known_browser b join users u on b.owner_id = u.id "
+                + "where u.username = 'dora2026'", Integer.class)).isEqualTo(2);
     }
 
     @Test

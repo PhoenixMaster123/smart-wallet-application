@@ -188,6 +188,15 @@ public class ViewFormat {
         return moment.format(TIME);
     }
 
+    /** "today at 18:36", in the middle of a sentence. */
+    public String moment(LocalDateTime moment) {
+        LocalDate today = LocalDate.now();
+        LocalDate day = moment.toLocalDate();
+        boolean recent = !day.isBefore(today.minusDays(1));
+
+        return (recent ? day(day, today).toLowerCase(Locale.ENGLISH) : date(day)) + " at " + time(moment);
+    }
+
     public String dateTime(LocalDateTime moment) {
         return date(moment) + ", " + time(moment);
     }
