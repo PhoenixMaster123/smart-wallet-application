@@ -18,7 +18,10 @@
             </div>
             <div class="field">
                 <label for="password">Password</label>
-                <input class="input" type="password" autocomplete="current-password" required th:field="*{password}">
+                <div class="secret">
+                    <input class="input" type="password" autocomplete="current-password" required th:field="*{password}">
+                    <button th:replace="~{fragments/forms :: reveal}"></button>
+                </div>
             </div>
             <button class="button button-wide" type="submit">Log in</button>
         </form>

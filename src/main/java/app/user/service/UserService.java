@@ -4,6 +4,7 @@ import app.exception.RejectedException;
 import app.notification.service.NotificationService;
 import app.security.LoginAttempts;
 import app.security.LoginProblem;
+import app.security.PasswordRules;
 import app.security.UserData;
 import app.subscription.model.Subscription;
 import app.subscription.service.SubscriptionService;
@@ -84,6 +85,7 @@ public class UserService implements UserDetailsService {
         if (userOpt.isPresent()) {
             throw new RejectedException("username", "This username is already taken. Choose another one.");
         }
+        requireWithoutName(registerRequest.getPassword(), registerRequest.getUsername(), "password");
 
         User user = User.builder()
                 .username(registerRequest.getUsername())
@@ -206,10 +208,18 @@ public class UserService implements UserDetailsService {
 
         User user = requirePassword(id, passwordRequest.getCurrentPassword(), "currentPassword");
 
+        requireWithoutName(newPassword, user.getUsername(), "newPassword");
+
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setUpdatedOn(LocalDateTime.now());
 
         userRepository.save(user);
+    }
+
+    private static void requireWithoutName(String password, String username, String field) {
+        if (PasswordRules.containsName(password, username)) {
+            throw new RejectedException(field, "Leave out your username. It is the first that others try.");
+        }
     }
 
     @CacheEvict(value = "users", allEntries = true)
