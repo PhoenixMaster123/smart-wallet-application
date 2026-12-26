@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.19.0';
-import { convert, quote, rateOf } from './rates.js?v=2.19.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.20.0';
+import { convert, quote, rateOf } from './rates.js?v=2.20.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -267,7 +267,7 @@ const SEED_LEDGER = [
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 120.00 },
   { daysAgo: 11, hour: 10, minute: 50, kind: 'POCKET', pocket: 'Holiday', amount: 60.00 },
   { daysAgo: 10, hour: 0, minute: 10, kind: 'RENEWAL', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
-  { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill', scheduled: true },
+  { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill', scheduled: true, chosenCategory: 'BILLS' },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
   { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
@@ -400,7 +400,8 @@ function buildRegistry() {
       note: event.note,
     };
     record(walletFor(event.from, currency), moment, 'WITHDRAWAL', event.amount,
-      { ...purpose, counterparty: event.to, conversion: conversion(arriving, 'EUR'), scheduled: event.scheduled });
+      { ...purpose, counterparty: event.to, conversion: conversion(arriving, 'EUR'), scheduled: event.scheduled,
+        chosenCategory: event.chosenCategory });
     record(walletFor(event.to), moment, 'DEPOSIT', arriving,
       { ...purpose, counterparty: event.from, conversion: conversion(event.amount, currency) });
   }

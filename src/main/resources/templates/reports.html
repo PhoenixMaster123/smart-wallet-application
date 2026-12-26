@@ -31,7 +31,7 @@
                     <div class="figure"><dt>Payments</dt><dd class="num" th:text="${report.payments}">41</dd></div>
                     <div class="figure"><dt>Failed</dt><dd class="num" th:text="|${report.failed} (${#numbers.formatInteger(report.failedShare * 100, 1)}%)|">3 (7%)</dd></div>
                 </dl>
-                <th:block th:unless="${report.categories.isEmpty()}"><div class="after"><ul th:replace="~{fragments/parts :: ranked(${report.categories}, false)}"></ul></div></th:block>
+                <th:block th:unless="${report.categories.isEmpty()}"><div class="after"><ul th:replace="~{fragments/parts :: ranked(${report.categories}, false, null)}"></ul></div></th:block>
             </section>
         </div>
 

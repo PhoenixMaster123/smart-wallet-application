@@ -218,6 +218,15 @@ document.addEventListener('keydown', (event) => {
   });
 });
 
+// A long menu opens where the choice is that applies.
+document.addEventListener('toggle', ({ target: menu }) => {
+  const choice = menu.open && menu.matches('.filters .menu') && menu.querySelector('.menu-panel [aria-current]');
+  if (choice) {
+    const panel = choice.parentElement;
+    panel.scrollTop = choice.offsetTop - (panel.clientHeight - choice.offsetHeight) / 2;
+  }
+}, true);
+
 // A menu closes when the focus goes on to something else.
 document.addEventListener('focusout', (event) => {
   const menu = event.target.closest('details.menu[open]');

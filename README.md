@@ -276,6 +276,17 @@ through, converted to euros, and nothing that stays with the same person. It war
 from 80% on and says how much is left for each day. It is there to look at and never
 stops a payment.
 
+## Categories
+
+What was bought with a card has the category of the shop, and everything else says what kind
+of payment it is, like a transfer or a plan. On the page of a payment its owner can put it into
+another category, alone or together with all others at the same shop or to the same person. New
+ones follow then, until something else is chosen. What was not spent has no category to choose:
+income, and money that moves between a person's own wallets and pockets.
+
+Analytics, budgets, the search and the CSV file use the category that was chosen. The reports for
+administrators do not: they are about kinds of payments on the whole platform.
+
 ## Notifications
 
 Services publish an event when money was moved or a request was sent or answered.

@@ -1,6 +1,7 @@
 package app.web.view;
 
 import app.transaction.model.Conversion;
+import app.transaction.model.TransactionCategory;
 import lombok.Builder;
 import lombok.Value;
 
@@ -24,6 +25,12 @@ public class Movement {
 
     /** "Sent", "Received", "Plan payment": read together with the title. */
     String action;
+
+    /** What it counts for in analytics and budgets. */
+    TransactionCategory category;
+
+    /** "Bills", if somebody has put it there and the action does not say so. */
+    String tag;
 
     /** The title is a person, so the row shows their initials, not an icon. */
     boolean person;

@@ -1,5 +1,6 @@
 package app.web;
 
+import app.transaction.model.TransactionCategory;
 import app.web.view.Movement;
 import app.web.view.Statement;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +27,7 @@ public class StatementUTest {
                 .id(ID).title("ivan123").action("Sent").walletId("w1")
                 .amount(new BigDecimal("1012.7")).balanceLeft(new BigDecimal("7.25"))
                 .currency(Currency.getInstance("EUR"))
+                .category(TransactionCategory.BILLS)
                 .createdOn(LocalDateTime.of(2026, 12, 4, 8, 5));
     }
 
@@ -39,8 +41,9 @@ public class StatementUTest {
         List<String> lines = lines(row().note("Pizza night").build());
 
         assertThat(lines).containsExactly(
-                "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID",
-                "2026-12-04,08:05,\"ivan123\",\"Sent\",\"Pizza night\",-1012.70,EUR,Completed,\"\",7.25,\"Vault Zero\"," + ID);
+                "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category",
+                "2026-12-04,08:05,\"ivan123\",\"Sent\",\"Pizza night\",-1012.70,EUR,Completed,\"\",7.25,\"Vault Zero\"," + ID
+                        + ",\"Bills\"");
     }
 
     @Test
@@ -74,7 +77,7 @@ public class StatementUTest {
         String statement = Statement.of(
                 List.of(row().note("a \"big\" one, really; yes\nor no").build()), Map.of("w1", "Vault Zero"));
 
-        assertThat(cells(statement, ',')).hasSize(23).contains("a \"big\" one, really, yes or no");
+        assertThat(cells(statement, ',')).hasSize(25).contains("a \"big\" one, really, yes or no");
     }
 
     /** Every cell that is not empty, read like a spreadsheet does: quotes count only where a cell begins. */

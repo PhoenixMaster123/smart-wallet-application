@@ -10,13 +10,13 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.19.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.19.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.19.0';
+} from './seed.js?v=2.20.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.20.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.20.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v13';
+const KEY = 'smart-wallet-demo-v14';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -45,6 +45,8 @@ function freshState() {
     schedules: structuredClone(SEED_SCHEDULES),
     // Which exchange rates somebody waits for
     alerts: [],
+    // What everything paid to one person or at one shop counts for
+    categoryRules: [],
     // What people were told, and how many of the transactions they were told about
     news: { told: [], payments: 0 },
   };
@@ -421,8 +423,13 @@ const WEEKS_CHARTED = 8;
 const COUNTERPARTIES_CHARTED = 5;
 const OTHERS_SHOWN = 5;
 
+/** TransactionCategory.countedFor: what its owner has chosen, or else what kind of movement it is. */
+export function countedFor({ category, chosenCategory }) {
+  return chosenCategory ?? category;
+}
+
 function categoryOf(transaction) {
-  return CATEGORIES[transaction.category].label;
+  return CATEGORIES[countedFor(transaction)].label;
 }
 
 /** Who the money moved to or from. Anything but a transfer moved against the platform. */
@@ -469,7 +476,7 @@ function settledOf(userId) {
 export function spentSince(userId, from, last = null) {
   const settled = settledOf(userId);
   return sumBy(settled.slice(Math.max(settled.indexOf(last), 0))
-    .filter((t) => t.type === 'WITHDRAWAL' && new Date(t.createdOn) >= from), (t) => t.category);
+    .filter((t) => t.type === 'WITHDRAWAL' && new Date(t.createdOn) >= from), countedFor);
 }
 
 /** From the one moment on and before the other. Null leaves that side open. */
@@ -518,9 +525,11 @@ export function weeklyChart(transactions) {
  */
 export function analyticsOf(userId, days) {
   const settled = settledOf(userId);
-  const now = new Date();
-  const from = days === null ? null : new Date(now.getTime() - days * 86400000);
-  const previousFrom = from === null ? null : new Date(from.getTime() - days * 86400000);
+  // Whole days, like the activity that a category leads to
+  const today = new Date();
+  const daysAgo = (count) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - count);
+  const from = days === null ? null : daysAgo(days - 1);
+  const previousFrom = days === null ? null : daysAgo(2 * days - 1);
 
   const current = settled.filter((t) => within(t, from, null));
   const previous = from === null ? [] : settled.filter((t) => within(t, previousFrom, from));
@@ -559,29 +568,48 @@ export function analyticsOf(userId, days) {
   };
 }
 
-/** AnalyticsService.dealingsAround: the same person or shop in everything else, or null if nobody is on the other side. */
-export function dealingsAround(payment) {
+/** AnalyticsService.getAllLike: everything with the same person or shop, nothing if nobody is on the other side. */
+export function allLike(payment) {
   const person = payment.category === 'TRANSFER';
   if (!person && !payment.card) {
-    return null;
+    return [];
   }
   // A pocket can have the name of a shop, and a shop the name of a person
-  const isWithThem = (t) => t.counterparty === payment.counterparty && (person ? t.category === 'TRANSFER' : t.card);
-  const settled = settledOf(payment.ownerId).filter(isWithThem);
+  return transactionsOf(payment.ownerId).filter((t) => t.counterparty === payment.counterparty
+    && (person ? t.category === 'TRANSFER' : t.card));
+}
+
+/** AnalyticsService.dealingsAround: the same person or shop in everything else, or null if nobody is on the other side. */
+export function dealingsAround(payment) {
+  const all = allLike(payment);
+  if (all.length === 0) {
+    return null;
+  }
+  const settled = all.filter(({ status }) => status === 'SUCCEEDED');
   return {
     name: payment.counterparty,
-    person,
+    person: payment.category === 'TRANSFER',
     paid: totalOf(settled, 'WITHDRAWAL'),
     received: totalOf(settled, 'DEPOSIT'),
     payments: settled.length,
     mixed: settled.some(({ currency }) => currency !== 'EUR'),
-    others: transactionsOf(payment.ownerId).filter((t) => isWithThem(t) && t !== payment).slice(0, OTHERS_SHOWN),
+    others: all.filter((t) => t !== payment).slice(0, OTHERS_SHOWN),
   };
 }
 
 /* ------------------------------------------------------------------ writes */
 
+/** TransactionService.followRule: its owner may have decided what everything paid to that person or at that shop counts for. */
+function followRule(tx) {
+  const person = tx.category === 'TRANSFER';
+  if (tx.type === 'WITHDRAWAL' && (person || tx.card)) {
+    tx.chosenCategory = state.categoryRules.find((rule) => rule.ownerId === tx.ownerId
+      && rule.person === person && rule.name === tx.counterparty)?.category ?? null;
+  }
+}
+
 function recordTransaction(tx) {
+  followRule(tx);
   state.transactions.push(tx);
   persist();
   return tx;

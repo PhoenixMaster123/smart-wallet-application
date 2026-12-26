@@ -3,8 +3,8 @@
 
 import {
   nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
-} from './store.js?v=2.19.0';
-import { price } from './rates.js?v=2.19.0';
+} from './store.js?v=2.20.0';
+import { price } from './rates.js?v=2.20.0';
 
 const ANSWERED_SHOWN = 20;
 const PEOPLE_PER_BILL = 20;
