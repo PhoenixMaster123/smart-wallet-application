@@ -254,7 +254,7 @@
   </div>
   <div class="card">
     <h3>Pockets</h3>
-    <p>Money put aside from a wallet, with a target and a date if there is one. The page shows how full a pocket is and what it takes each month to get there. What is in it cannot be spent by accident, does not count as spending and returns to its wallet when the pocket is closed. One pocket of each wallet can collect the change of card payments: they are rounded up to the next whole amount, and the difference goes into the pocket.</p>
+    <p>Money put aside from a wallet, with a target and a date if there is one. The page shows how full a pocket is and what it takes each month to get there. What is in it cannot be spent by accident, does not count as spending and returns to its wallet when the pocket is closed. An amount can go in by itself every week or every month, until the target is reached; the page says when that will be. One pocket of each wallet can collect the change of card payments: they are rounded up to the next whole amount, and the difference goes into the pocket.</p>
   </div>
   <div class="card">
     <h3>Exchange</h3>
@@ -314,7 +314,7 @@
   </div>
   <div class="card">
     <h3>Notifications</h3>
-    <p>The bell counts what happened while somebody was away: money received, requests, declined card payments, budgets that run out, scheduled transfers, plans that renew or end, and exchange rates that somebody waits for. They are written after the payment is committed, so nothing that goes wrong there can affect it. E-mails follow the address in the profile, which is passed on to a separate service over an OpenFeign client.</p>
+    <p>The bell counts what happened while somebody was away: money received, requests, declined card payments, budgets that run out, scheduled transfers, plans that renew or end, pockets that reach their target, and exchange rates that somebody waits for. They are written after the payment is committed, so nothing that goes wrong there can affect it. E-mails follow the address in the profile, which is passed on to a separate service over an OpenFeign client.</p>
   </div>
 </div>
 
@@ -410,7 +410,7 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/wallets</code></td><td>User</td><td>Balances and latest activity, add money, open, rename, freeze and choose the main wallet</td></tr>
     <tr><td><span class="method">GET</span> <code>/wallets/{id}/statement</code></td><td>Owner</td><td>What one wallet got and spent in a month, to print or save as a PDF. <code>?month=2026-12</code></td></tr>
     <tr><td><span class="method">GET</span> <code>/cards</code></td><td>User</td><td>Create virtual cards, try them out, freeze, limit and delete them</td></tr>
-    <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside, take it back, round up card payments, set a target and close a pocket</td></tr>
+    <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside by hand or regularly, take it back, round up card payments, set a target and close a pocket</td></tr>
     <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send money to another user, with an optional note. <code>?to=username</code> fills in the name</td></tr>
     <tr><td><span class="method">GET</span> <code>/pay</code></td><td>Public</td><td>Where a payment link leads: to a transfer that is filled in, or to who asks for how much before the login. <code>?to=</code>, <code>asked=</code>, <code>currency=</code> and <code>note=</code></td></tr>
     <tr><td><span class="method">GET</span> <code>/requests</code></td><td>User</td><td>Request money, and pay, decline or cancel a request</td></tr>
