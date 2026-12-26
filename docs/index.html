@@ -282,7 +282,7 @@
   </div>
   <div class="card">
     <h3>Subscriptions</h3>
-    <p>Standard, Premium and Ultimate plans on a monthly or yearly period. Switching charges the chosen wallet and completes the previous subscription.</p>
+    <p>Standard, Premium and Ultimate plans on a monthly or yearly period. Switching charges the chosen wallet and completes the previous subscription. A monthly plan renews from the main wallet, and its owner is told three days before. Without enough money it ends, and the free plan begins. The renewal can be turned off at any time.</p>
   </div>
   <div class="card">
     <h3>Security</h3>
@@ -294,7 +294,7 @@
   </div>
   <div class="card">
     <h3>Notifications</h3>
-    <p>The bell counts what happened while somebody was away: money received, requests, declined card payments, budgets that run out and scheduled transfers. They are written after the payment is committed, so nothing that goes wrong there can affect it. E-mails follow the address in the profile, which is passed on to a separate service over an OpenFeign client.</p>
+    <p>The bell counts what happened while somebody was away: money received, requests, declined card payments, budgets that run out, scheduled transfers and plans that renew or end. They are written after the payment is committed, so nothing that goes wrong there can affect it. E-mails follow the address in the profile, which is passed on to a separate service over an OpenFeign client.</p>
   </div>
 </div>
 
@@ -400,7 +400,7 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/transactions/{id}</code></td><td>Owner</td><td>One transaction in detail</td></tr>
     <tr><td><span class="method">GET</span> <code>/analytics</code></td><td>User</td><td>Money in and out, by week, category and recipient</td></tr>
     <tr><td><span class="method">GET</span> <code>/budgets</code></td><td>User</td><td>Set, change and remove monthly budgets</td></tr>
-    <tr><td><span class="method">GET</span> <code>/subscriptions</code></td><td>User</td><td>Compare and buy a tier</td></tr>
+    <tr><td><span class="method">GET</span> <code>/subscriptions</code></td><td>User</td><td>Compare and buy a tier, and turn its renewal off or on</td></tr>
     <tr><td><span class="method">GET</span> <code>/subscriptions/history</code></td><td>User</td><td>Past subscriptions</td></tr>
     <tr><td><span class="method">GET</span> <code>/notifications</code></td><td>User</td><td>What happened, by day. Opening one marks it as read</td></tr>
     <tr><td><span class="method">GET</span> <code>/users/{id}/profile</code></td><td>Self or admin</td><td>View and edit a profile</td></tr>
