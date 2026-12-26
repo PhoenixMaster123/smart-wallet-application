@@ -386,6 +386,19 @@ public class UserServiceUTest {
     }
 
     @Test
+    @DisplayName("The database finds a name in any spelling. Pages compare it, so it has to be the one on the account")
+    void whenLoadUserByUsername_andTheNameIsSpelledDifferently_thenTheRealOneIsUsed() {
+
+        // Given
+        User user = User.builder().id(UUID.randomUUID()).username("Vik1234").password("hashed-password")
+                .role(UserRole.USER).active(true).build();
+        when(userRepository.findByUsername("VIK1234")).thenReturn(Optional.of(user));
+
+        // When & Then
+        assertThat(userService.loadUserByUsername("VIK1234").getUsername()).isEqualTo("Vik1234");
+    }
+
+    @Test
     @DisplayName("A deactivated account is loaded but reports itself disabled")
     void whenLoadUserByUsername_andTheAccountIsInactive_thenItIsNotEnabled() {
 

@@ -3,6 +3,7 @@
       th:replace="~{fragments/layout :: page('Users', 'users', ~{::main})}">
 <body>
 <main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <section class="panel">
         <ul class="rows">
             <li class="row row-wrap" th:each="user : ${users}" th:with="self=${user.id.equals(me.id)}">

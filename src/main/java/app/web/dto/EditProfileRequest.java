@@ -14,15 +14,17 @@ import org.hibernate.validator.constraints.URL;
 @AllArgsConstructor
 public class EditProfileRequest {
 
-    @Size(min = 2, max = 30, message = "Use 2 to 30 characters")
+    @Size(max = 30, message = "Use at most 30 characters")
     private String firstName;
 
-    @Size(min = 2, max = 30, message = "Use 2 to 30 characters")
+    @Size(max = 30, message = "Use at most 30 characters")
     private String lastName;
 
     @Email(message = "Enter an address like name@example.com")
+    @Size(max = 254, message = "Use at most 254 characters")
     private String email;
 
-    @URL(message = "Enter a full link that starts with https://")
+    @URL(protocol = "https", message = "Enter a full link that starts with https://")
+    @Size(max = 255, message = "This link is too long. Use one with at most 255 characters.")
     private String profilePicture;
 }

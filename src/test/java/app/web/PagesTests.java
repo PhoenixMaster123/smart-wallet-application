@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -108,7 +109,9 @@ public class PagesTests extends SignedInPages {
     @CsvSource({"/, hero", "/login, hero", "/register, hero", "/home, canvas", "/transactions, canvas"})
     @DisplayName("The browser of a phone gets the colour that is at the top of the page, for both themes")
     void whenAPageRenders_thenItTellsTheBrowserItsColour(String path, String colour) throws Exception {
-        String html = mockMvc.perform(get(path).with(user(as(anna, UserRole.USER))))
+        // Whoever is logged in never sees the pages before that
+        String html = mockMvc.perform(get(path).with(
+                        "canvas".equals(colour) ? user(as(anna, UserRole.USER)) : anonymous()))
                 .andReturn().getResponse().getContentAsString();
         String styles = Files.readString(Path.of("src/main/resources/static/css/tokens.css"));
         List<String> values = Pattern.compile("--" + colour + ": (#\\w+);").matcher(styles).results()

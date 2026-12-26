@@ -115,6 +115,14 @@ public class SubscriptionController {
         }
     }
 
+    /** Costs nothing, so there is no wallet to choose and no payment to show. */
+    @PostMapping(params = "subscriptionType=DEFAULT")
+    public String switchToFreePlan(@AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
+        return dialogForms.press(redirectAttributes, "/subscriptions", () -> "You have the %s plan now.".formatted(
+                subscriptionService.switchToFree(userService.getById(userData.getUserId()))
+                        .getType().getDisplayName()));
+    }
+
     @PutMapping("/renewal")
     public String setRenewal(@RequestParam boolean on, @AuthenticationPrincipal UserData userData,
                              RedirectAttributes redirectAttributes) {

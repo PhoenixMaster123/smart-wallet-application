@@ -294,10 +294,11 @@ class SecurityPagesTests extends LoginPages {
     @CsvSource({"status, /login?deactivated", "role, /home"})
     @DisplayName("What an admin changes about somebody applies at once, not when they log in the next time")
     void whenAnAdminChangesAnAccount_thenItIsLoggedOut(String what, String next) throws Exception {
-        MockHttpSession ofBoris = logIn(register("boris99"));
+        User boris = register("boris99");
+        MockHttpSession ofBoris = logIn(boris);
 
         mockMvc.perform(patch("/users/{id}/{what}", anna.getId(), what)
-                .with(csrf()).with(user(as(anna, UserRole.ADMIN)))).andExpect(redirectedUrl("/users"));
+                .with(csrf()).with(user(as(boris, UserRole.ADMIN)))).andExpect(redirectedUrl("/users"));
         forget();
 
         mockMvc.perform(get("/home").session(session)).andExpect(redirectedUrl("/login?ended"));

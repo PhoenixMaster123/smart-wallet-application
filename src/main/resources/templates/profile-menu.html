@@ -3,6 +3,7 @@
       th:replace="~{fragments/layout :: page('Profile', 'profile', ~{::main})}">
 <body>
 <main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <div class="columns">
         <section class="panel">
             <form class="form" th:action="@{/users/{id}/profile(id=${user.id})}" th:method="put" th:object="${editProfileRequest}" novalidate>

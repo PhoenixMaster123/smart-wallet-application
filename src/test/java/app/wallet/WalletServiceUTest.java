@@ -373,7 +373,7 @@ public class WalletServiceUTest {
 
         // Given
         User sender = user(UUID.randomUUID());
-        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").active(true).build();
 
         UUID senderWalletId = UUID.randomUUID();
         UUID recipientWalletId = UUID.randomUUID();
@@ -407,7 +407,7 @@ public class WalletServiceUTest {
         // Given
         User intruder = user(UUID.randomUUID());
         User owner = User.builder().id(UUID.randomUUID()).username("someoneElse").build();
-        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").active(true).build();
 
         UUID victimWalletId = UUID.randomUUID();
         Wallet victimWallet = wallet(victimWalletId, owner, WalletStatus.ACTIVE, "20.00");
@@ -439,7 +439,7 @@ public class WalletServiceUTest {
 
         // Given
         User sender = user(UUID.randomUUID());
-        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").active(true).build();
 
         UUID senderWalletId = UUID.randomUUID();
         Wallet senderWallet = wallet(senderWalletId, sender, WalletStatus.ACTIVE, "1.00");
@@ -469,7 +469,7 @@ public class WalletServiceUTest {
 
         // Given
         User sender = user(UUID.randomUUID());
-        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").active(true).build();
 
         UUID senderWalletId = UUID.randomUUID();
         UUID activeRecipientWalletId = UUID.randomUUID();
@@ -501,7 +501,7 @@ public class WalletServiceUTest {
 
         // Given
         User sender = user(UUID.randomUUID());
-        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").active(true).build();
 
         UUID senderWalletId = UUID.randomUUID();
         when(walletRepository.findById(senderWalletId))
@@ -573,7 +573,7 @@ public class WalletServiceUTest {
 
         // Given
         User sender = user(UUID.randomUUID());
-        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").active(true).build();
         Wallet from = wallet(UUID.randomUUID(), sender, WalletStatus.ACTIVE, "50.00");
         Wallet to = wallet(UUID.randomUUID(), recipient, WalletStatus.ACTIVE, "10.00");
         when(walletRepository.findById(from.getId())).thenReturn(Optional.of(from));
@@ -598,7 +598,7 @@ public class WalletServiceUTest {
 
         // Given
         User sender = user(UUID.randomUUID());
-        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").build();
+        User recipient = User.builder().id(UUID.randomUUID()).username("ivan123").active(true).build();
         Wallet senderWallet = wallet(UUID.randomUUID(), sender, WalletStatus.ACTIVE, "20.00");
         Wallet older = wallet(UUID.randomUUID(), recipient, WalletStatus.ACTIVE, "0.00");
         older.setMain(false);
