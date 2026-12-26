@@ -2,9 +2,11 @@
 
 import {
   charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.24.0';
-import { inEuro } from './rates.js?v=2.24.0';
-import { reachProblem } from './dates.js?v=2.24.0';
+} from './store.js?v=2.25.0';
+import { inEuro } from './rates.js?v=2.25.0';
+import { reachProblem } from './dates.js?v=2.25.0';
+import { exact } from './format.js?v=2.25.0';
+import { tell } from './notifications.js?v=2.25.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -52,6 +54,29 @@ export function progressOf({ balance, targetAmount, targetDate }, now = new Date
     perMonth: months >= 1 && missing > 0 ? Math.ceil(missing / months) / 100 : null,
     late: Boolean(targetDate) && targetDate < today(now),
   };
+}
+
+/** How much goes in by itself on the next date: never more than what is missing to the target. */
+export function nextSaving(pocket) {
+  return pocket.targetAmount === null ? pocket.saving.amount : Math.min(pocket.saving.amount, progressOf(pocket).missing);
+}
+
+/** However a pocket has come to its target, nothing more goes in by itself then. */
+function endSavingIfReached(pocket) {
+  if (pocket.saving && progressOf(pocket).reached) {
+    pocket.saving = null;
+    tell(pocket.ownerId, 'TARGET_REACHED', `${pocket.id}-${nowIso()}`, {
+      title: `${pocket.name} has reached its target`,
+      detail: `You have the ${exact(pocket.targetAmount, walletOf(pocket).currency)} you wanted. Nothing more goes in by itself.`,
+      link: 'pockets.html',
+    });
+  }
+}
+
+/** Adds what has just left the wallet. */
+export function putIn(pocket, amount) {
+  pocket.balance = (cents(pocket.balance) + cents(amount)) / 100;
+  endSavingIfReached(pocket);
 }
 
 function dateProblem(date) {
@@ -104,11 +129,12 @@ export function editPocket(user, pocketId, { name, targetAmount, targetDate }) {
     return problem;
   }
   Object.assign(pocket, { name, targetAmount, targetDate });
+  endSavingIfReached(pocket);
   persist();
   return { pocket };
 }
 
-const purpose = (pocket, direction) => ({
+export const purpose = (pocket, direction) => ({
   description: `${direction} pocket ${pocket.name}`,
   category: 'POCKET',
   counterparty: pocket.name,
@@ -123,7 +149,7 @@ export function moveIn(user, pocketId, amount) {
   if (wallet.balance < amount) {
     return { error: `There is not that much in ${wallet.nickname}` };
   }
-  pocket.balance = (cents(pocket.balance) + cents(amount)) / 100;
+  putIn(pocket, amount);
   charge(user, wallet.id, amount, purpose(pocket, 'To'));
   return { pocket, wallet };
 }
@@ -163,7 +189,7 @@ export function roundUp(user, payment) {
   if (!pocket || change === 0 || cents(wallet.balance) < change) {
     return;
   }
-  pocket.balance = (cents(pocket.balance) + change) / 100;
+  putIn(pocket, change / 100);
   pocket.roundedUp = (cents(pocket.roundedUp ?? 0) + change) / 100;
   charge(user, wallet.id, change / 100, {
     description: `Round-up to pocket ${pocket.name}`,

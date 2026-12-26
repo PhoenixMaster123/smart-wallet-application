@@ -1,7 +1,7 @@
 // app.security.Sessions: where somebody is logged in. The demo knows the browser
 // that it runs in. The others are in its sample data.
 
-import { persist, session } from './store.js?v=2.24.0';
+import { persist, session } from './store.js?v=2.25.0';
 
 /** Browser: nearly every one claims to be some of the others as well, so the first one that fits counts. */
 const NAMES = [

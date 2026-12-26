@@ -8,33 +8,48 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.24.0"></script>
+  <script src="js/theme.js?v=2.25.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.24.0">
-  <link rel="stylesheet" href="css/base.css?v=2.24.0">
-  <link rel="stylesheet" href="css/components.css?v=2.24.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.24.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.25.0">
+  <link rel="stylesheet" href="css/base.css?v=2.25.0">
+  <link rel="stylesheet" href="css/components.css?v=2.25.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.25.0">
 <script type="module" blocking="render">
-  import { currentUser, refresh, rows, walletsOf } from './js/store.js?v=2.24.0';
+  import { currentUser, refresh, rows, walletsOf } from './js/store.js?v=2.25.0';
   import {
-    page, html, icon, dialog, amountField, smallAmountField, dateField, textField, amountProblem, nameProblem, toAmount,
+    page, html, icon, dialog, amountField, smallAmountField, dateField, frequencyField, textField, amountProblem, nameProblem, toAmount,
     walletOptions, walletTabs, empty, problemWith, onSubmit,
-  } from './js/ui.js?v=2.24.0';
-  import { money, exact, major, minor, date } from './js/format.js?v=2.24.0';
+  } from './js/ui.js?v=2.25.0';
+  import { money, exact, major, minor, date } from './js/format.js?v=2.25.0';
   import {
     pocketsOf, inPockets, walletOf, progressOf, isCollecting, createPocket, editPocket, moveIn, takeOut, setRoundUps,
     closePocket,
-  } from './js/pockets.js?v=2.24.0';
+  } from './js/pockets.js?v=2.25.0';
+  import { firstDateAfter, reachedOn, saveRegularly, setSavingPaused, stopSaving } from './js/savings.js?v=2.25.0';
+  import { FREQUENCIES, tomorrow } from './js/schedules.js?v=2.25.0';
+  import { dayOf } from './js/dates.js?v=2.25.0';
 
   const NAMES = 'Holiday, gifts, rainy days';
 
   const own = (pocket) => html`<input type="hidden" name="pocket" value="${pocket.id}">`;
 
+  function whenSaved(pocket) {
+    if (pocket.saving.nextDate === null) {
+      return 'Paused. Nothing goes in here until you resume it.';
+    }
+    const next = `Next on ${date(pocket.saving.nextDate)}.`;
+    if (pocket.targetAmount === null) {
+      return next;
+    }
+    return reachedOn(pocket) === null ? `${next} At this pace your target is more than 30 years away.`
+      : `${next} At this pace you reach your target on ${date(reachedOn(pocket))}.`;
+  }
+
   function panel(pocket, several) {
     const wallet = walletOf(pocket);
     const frozen = wallet.status !== 'ACTIVE';
-    const { balance, targetAmount, targetDate } = pocket;
+    const { balance, targetAmount, targetDate, saving } = pocket;
     const { missing, reached, percent, perMonth, late } = progressOf(pocket);
     const show = (amount) => money(amount, wallet.currency);
     const collecting = isCollecting(pocket);
@@ -69,7 +84,18 @@
           <div class="button-row">
             <button class="button button-small" type="button" data-open="in-${pocket.id}">Add money</button>
             ${balance > 0 && html`<button class="button button-soft button-small" type="button" data-open="out-${pocket.id}">Take out</button>`}
-          </div>
+          </div>`}
+
+        ${!reached && html`
+          <div class="saving">
+            <div class="saving-head">
+              <h3>${saving ? `${show(saving.amount)} ${FREQUENCIES[saving.frequency].toLowerCase()}` : 'Save regularly'}</h3>
+              <button class="button button-soft button-small" type="button" data-open="save-${pocket.id}" aria-label="${saving ? 'Change' : 'Set up'} regular saving into ${pocket.name}">${saving ? 'Change' : 'Set up'}</button>
+            </div>
+            ${saving && html`<p class="hint">${whenSaved(pocket)}</p>`}
+          </div>`}
+
+        ${!frozen && html`
           <form class="round-ups" data-do="roundUps">
             ${own(pocket)}
             <button class="switch" type="submit" role="switch" aria-checked="${String(collecting)}" aria-describedby="round-ups-${pocket.id}">Round up card payments<span></span></button>
@@ -92,6 +118,23 @@
             <p class="hint">It goes back to ${wallet.nickname}.</p>
             <button class="button button-wide" type="submit">Take out</button>
           </form>`)}
+
+        ${!reached && dialog(`save-${pocket.id}`, `Save regularly into ${pocket.name}`, html`
+          <form class="form" data-do="save" novalidate>
+            ${own(pocket)}
+            ${smallAmountField(`save-${pocket.id}`, 'amount', 'Amount', (saving?.amount ?? perMonth)?.toFixed(2))}
+            <div class="field-pair">
+              ${frequencyField(`save-${pocket.id}`, ['WEEKLY', 'MONTHLY'], saving?.frequency ?? 'MONTHLY')}
+              ${dateField(`save-${pocket.id}`, 'firstDay', saving ? 'Next on' : 'First day', saving ? firstDateAfter(saving, dayOf(new Date())) : tomorrow())}
+            </div>
+            <p class="hint">It is taken from ${wallet.nickname} shortly after midnight. The money has to be there by then.</p>
+            <button class="button button-wide" type="submit">${saving ? 'Save changes' : 'Start saving'}</button>
+          </form>
+          ${saving && html`
+            <div class="button-row after">
+              <form data-do="${saving.nextDate === null ? 'resumeSaving' : 'pauseSaving'}">${own(pocket)}<button class="button button-soft" type="submit">${saving.nextDate === null ? 'Resume' : 'Pause'}</button></form>
+              <form data-do="stopSaving">${own(pocket)}<button class="button button-soft" type="submit">Stop saving regularly</button></form>
+            </div>`}`)}
 
         ${dialog(`edit-${pocket.id}`, `Edit ${pocket.name}`, html`
           <form class="form" data-do="edit" novalidate>
@@ -160,6 +203,11 @@
     return result.error ? { amount: result.error } : refresh(text(money(toAmount(amount), result.wallet.currency), result));
   }
 
+  function describeSaving(pocket) {
+    const { amount, frequency, nextDate } = pocket.saving;
+    return `${money(amount, walletOf(pocket).currency)} goes into ${pocket.name} ${FREQUENCIES[frequency].toLowerCase()}, from ${date(nextDate)} on.`;
+  }
+
   onSubmit({
     create(values) {
       const { problems, pocket } = read(values);
@@ -179,6 +227,23 @@
     },
     in: (values) => move(moveIn, values, (amount, { pocket }) => `${amount} moved to ${pocket.name}.`),
     out: (values) => move(takeOut, values, (amount, { wallet }) => `${amount} moved back to ${wallet.nickname}.`),
+    save({ pocket: id, amount, frequency, firstDay }) {
+      const errors = {};
+      if (amountProblem(amount)) {
+        errors.amount = amountProblem(amount);
+      }
+      if (firstDay === '') {
+        errors.firstDay = 'Choose a day';
+      }
+      if (Object.keys(errors).length > 0) {
+        return errors;
+      }
+      const { pocket, field, error } = saveRegularly(currentUser(), id, { amount: toAmount(amount), frequency, firstDay });
+      return error ? { [field]: error } : refresh(describeSaving(pocket));
+    },
+    pauseSaving: ({ pocket }) => refresh(`Regular saving into ${setSavingPaused(currentUser(), pocket, true).name} is paused.`),
+    resumeSaving: ({ pocket }) => refresh(describeSaving(setSavingPaused(currentUser(), pocket, false))),
+    stopSaving: ({ pocket }) => refresh(`Nothing more goes into ${stopSaving(currentUser(), pocket).name} by itself.`),
     roundUps({ pocket: id }) {
       const on = !isCollecting(pocketsOf(currentUser()).find((pocket) => pocket.id === id));
       const { pocket, wallet } = setRoundUps(currentUser(), id, on);
@@ -195,6 +260,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.24.0" defer></script>
+<script src="js/app.js?v=2.25.0" defer></script>
 </body>
 </html>

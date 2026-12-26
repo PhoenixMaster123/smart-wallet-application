@@ -47,6 +47,13 @@ export function daysAfter(day, count) {
   return dayOf(new Date(year, month - 1, date + count));
 }
 
+/** The date that comes so many weeks or months after the first one. */
+export function dateAt(frequency, firstDay, count) {
+  const [year, month, date] = firstDay.split('-').map(Number);
+  return dayOf(frequency === 'WEEKLY'
+    ? new Date(year, month - 1, date + 7 * count) : plusMonths(year, month, date, count));
+}
+
 /**
  * Frequency.after: the next date after a certain day, or null if there is none.
  * It is always counted from the first one, so the 31st becomes the last day of
@@ -56,11 +63,9 @@ export function nextAfter(frequency, firstDay, day) {
   if (frequency === 'ONCE') {
     return null;
   }
-  const [year, month, date] = firstDay.split('-').map(Number);
   let next = firstDay;
   for (let count = 1; next <= day; count += 1) {
-    next = dayOf(frequency === 'WEEKLY'
-      ? new Date(year, month - 1, date + 7 * count) : plusMonths(year, month, date, count));
+    next = dateAt(frequency, firstDay, count);
   }
   return next;
 }
