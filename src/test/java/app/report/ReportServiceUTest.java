@@ -130,7 +130,6 @@ public class ReportServiceUTest {
         assertThat(report.failed()).isEqualTo(1);
         // Both are in the week of 23 November
         assertThat(report.chart().weeks()).extracting(WeeklyTotal::getMoneyOut).contains(new BigDecimal("7.00"));
-        verify(reportRepository).sumPlanPrices(FIRST_DAY.atStartOfDay());
         verify(reportRepository).countPeople(FIRST_DAY.atStartOfDay());
     }
 
@@ -216,11 +215,24 @@ public class ReportServiceUTest {
     }
 
     @Test
+    @DisplayName("Every payment for a plan counts, whether for a new one or for another month")
+    void whenPlansArePaid_thenThePaymentsAreAddedUp() {
+        PlatformReport report = reportOn(
+                paid(TODAY, TransactionCategory.SUBSCRIPTION, 2, "69.98"),
+                paid(FIRST_DAY, TransactionCategory.SUBSCRIPTION, 1, "19.99"),
+                paid(FIRST_DAY.minusDays(1), TransactionCategory.SUBSCRIPTION, 1, "49.99"),
+                paid(TODAY, TransactionCategory.GROCERIES, 1, "5.00"));
+
+        assertThat(report.paidForPlans()).isEqualByComparingTo("89.97");
+    }
+
+    @Test
     void whenThereIsNothingYet_thenEverythingIsZero() {
         PlatformReport report = reportService.create(TODAY);
 
         assertThat(report.held()).isZero();
         assertThat(report.paid()).isZero();
+        assertThat(report.paidForPlans()).isZero();
         assertThat(report.failedShare()).isZero();
         assertThat(report.currencies()).isEmpty();
         assertThat(report.categories()).isEmpty();

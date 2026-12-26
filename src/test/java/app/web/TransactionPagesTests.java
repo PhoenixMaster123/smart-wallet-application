@@ -1,8 +1,11 @@
 package app.web;
 
+import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
+import app.subscription.service.PlanRenewalService;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.service.TransactionService;
@@ -46,6 +49,9 @@ public class TransactionPagesTests extends SignedInPages {
 
     @Autowired
     private TransactionService transactionService;
+
+    @Autowired
+    private PlanRenewalService renewalService;
 
     private User anna;
 
@@ -187,6 +193,30 @@ public class TransactionPagesTests extends SignedInPages {
         assertThat(titles(search("premium plan"))).containsExactly("Premium plan");
         assertThat(titles(search("plan payment"))).containsExactly("Premium plan");
         assertThat(titles(search("ultimate plan"))).isEmpty();
+    }
+
+    @Test
+    void whenAPlanIsPaidAgain_thenBothPaymentsAreFound() throws Exception {
+        anna = switchTo(SubscriptionType.PREMIUM, anna);
+        Subscription plan = anna.getSubscriptions().get(0);
+        LocalDate day = plan.getExpiryOn().toLocalDate();
+        renewalService.bringUpToDate(plan.getId(), day.minusDays(3));
+        renewalService.bringUpToDate(plan.getId(), day);
+
+        assertThat(titles(search("premium plan"))).containsExactly("Premium plan", "Premium plan");
+        assertThat(titles(search("plan payment"))).hasSize(2);
+        assertThat(titles(search("ultimate plan"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A note that ends like the name of a plan does not make a payment one for a plan")
+    void whenSomethingElseEndsLikeAPlan_thenItIsNotFoundAsOne() throws Exception {
+        transactionService.createNewTransaction(anna, walletOf(anna).getId().toString(), "SMART WALLET PLATFORM",
+                BigDecimal.ONE, BigDecimal.TEN, walletOf(anna).getCurrency(), TransactionType.WITHDRAWAL,
+                TransactionStatus.SUCCEEDED, new Purpose("Petrol PREMIUM", TransactionCategory.TRANSPORT,
+                        "Corner Garage", null, null, null, null), null);
+
+        assertThat(titles(search("premium plan"))).isEmpty();
     }
 
     @Test

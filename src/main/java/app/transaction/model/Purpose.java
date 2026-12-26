@@ -12,7 +12,7 @@ import java.util.UUID;
  * @param conversion   what it was on the other side, if that has another currency
  * @param card         what it was paid with, if that was a card
  */
-@Builder
+@Builder(toBuilder = true)
 public record Purpose(String description, TransactionCategory category, String counterparty, String note,
                       Conversion conversion, CardUsed card, UUID roundUpOf) {
 
