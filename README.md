@@ -232,6 +232,16 @@ A bill that is split becomes one request for each person. The shares are whole c
 and add up to the total. Cents that are left over go to the first ones, beginning
 with the person who splits the bill.
 
+Everybody also has a link, and a QR code of it, for people whose username they do not
+know: `/pay?to=anna2026&asked=12.50&currency=EUR&note=Pizza`. Opening it fills in a
+transfer and sends nothing. Whoever has to log in or register first gets back to the link
+afterwards. The login only does that for these links, so no address can make it lead to
+another page. Anybody can write such a link, and whoever opens it cannot correct it, so
+`PaymentLinks` leaves out what makes no sense in it.
+
+The link begins with the address that the page was opened with. Behind a proxy that
+handles HTTPS, set `server.forward-headers-strategy=framework`, or it begins with `http`.
+
 ## Scheduled transfers
 
 A transfer can be made later: once, every week or every month. `ScheduledTransferJob`

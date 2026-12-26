@@ -88,7 +88,8 @@ public class RequestController {
         modelAndView.setViewName("requests");
         modelAndView.addObject("toPay", toPay);
         modelAndView.addObject("choices", toPay.stream().collect(Collectors.toMap(
-                RequestEntry::id, request -> requestService.getChoices(request, user.getWallets()))));
+                RequestEntry::id,
+                request -> requestService.getChoices(request.amount(), request.currency(), user.getWallets()))));
         modelAndView.addObject("asked", open.get(false));
         modelAndView.addObject("answered", requestService.getAnswered(user.getId()));
         modelAndView.addObject("waiting", toPay.size());

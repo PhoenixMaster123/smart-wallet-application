@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Pay ' + ${link.to}, 'hero')}"></head>
+<body class="sign">
+<div class="sign-side">
+    <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
+    <svg th:replace="~{fragments/parts :: mark}"></svg>
+</div>
+<!--/* For those who are not logged in. The note is not shown: anybody could have written anything into it. */-->
+<main class="sign-main">
+    <div class="sign-box" th:with="asked=${link.asked != null}">
+        <h1 th:text="|Pay ${link.to}|">Pay anna2026</h1>
+        <p class="outcome-amount num" th:if="${asked}" th:text="${@format.money(link.asked, link.currency)}">€12.50</p>
+        <p class="muted" th:if="${asked}" th:text="|${link.to} asks you for this amount. Log in to see all of it, and to send it or not.|">anna2026 asks you for this amount. Log in to see all of it, and to send it or not.</p>
+        <p class="muted" th:unless="${asked}" th:text="|This link is from ${link.to}. Log in to choose how much you want to send.|">This link is from anna2026. Log in to choose how much you want to send.</p>
+        <a class="button button-wide" th:href="@{/login}">Log in to pay</a>
+        <p class="muted">New here? <a th:href="@{/register}">Create an account</a></p>
+    </div>
+</main>
+</body>
+</html>
