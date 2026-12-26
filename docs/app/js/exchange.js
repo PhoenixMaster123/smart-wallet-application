@@ -1,7 +1,7 @@
 // ExchangeService of the application: money between two wallets of one person.
 
-import { charge, credit, planOf, walletsOf } from './store.js?v=2.20.0';
-import { quote } from './rates.js?v=2.20.0';
+import { charge, credit, planOf, walletsOf } from './store.js?v=2.21.0';
+import { quote } from './rates.js?v=2.21.0';
 
 export function usableWallets(user) {
   return walletsOf(user.id).filter((wallet) => wallet.status === 'ACTIVE');

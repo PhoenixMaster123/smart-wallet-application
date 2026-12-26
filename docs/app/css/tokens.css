@@ -126,45 +126,48 @@
 }
 
 /* Dark is chosen from the profile menu, or follows the system until someone
-   has chosen. js/theme.js sets the attribute before the first paint. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
+   has chosen. js/theme.js sets the attribute before the first paint. Paper is
+   always light. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
 
-  --canvas: #100e24;
-  --surface: #1a1838;
-  --inset: #262349;
-  --track: #2b2854;
-  --line: #2e2b55;
-  --field-line: #7a76a3;
+    --canvas: #100e24;
+    --surface: #1a1838;
+    --inset: #262349;
+    --track: #2b2854;
+    --line: #2e2b55;
+    --field-line: #7a76a3;
 
-  --ink: #f3f2fb;
-  --ink-2: #aba8cb;
+    --ink: #f3f2fb;
+    --ink-2: #aba8cb;
 
-  --iris: #a49cff;
-  --iris-hover: #b9b3ff;
-  --iris-soft: #2d2960;
-  --on-iris: #15132f;
+    --iris: #a49cff;
+    --iris-hover: #b9b3ff;
+    --iris-soft: #2d2960;
+    --on-iris: #15132f;
 
-  --gain: #56d3ab;
-  --gain-soft: #14392f;
-  --loss: #ff8a8c;
-  --loss-soft: #452030;
-  --warn: #f0b94f;
-  --warn-soft: #40320f;
+    --gain: #56d3ab;
+    --gain-soft: #14392f;
+    --loss: #ff8a8c;
+    --loss-soft: #452030;
+    --warn: #f0b94f;
+    --warn-soft: #40320f;
 
-  --chart-in: #2fb38c;
-  --chart-out: #8379f2;
-  --chart-warn: #f0b94f;
+    --chart-in: #2fb38c;
+    --chart-out: #8379f2;
+    --chart-warn: #f0b94f;
 
-  --hero: #241f68;
+    --hero: #241f68;
 
-  --shade: rgb(5 4 16 / .65);
-  --lift: 0 12px 40px rgb(0 0 0 / .5);
+    --shade: rgb(5 4 16 / .65);
+    --lift: 0 12px 40px rgb(0 0 0 / .5);
 
-  --tone-1: #35306f;  --tone-1-ink: #cfcaff;
-  --tone-2: #174236;  --tone-2-ink: #8fe5c8;
-  --tone-3: #47380f;  --tone-3-ink: #f7cf82;
-  --tone-4: #4d2237;  --tone-4-ink: #ffb3c5;
-  --tone-5: #1b3c59;  --tone-5-ink: #a8d5fa;
-  --tone-6: #34375a;  --tone-6-ink: #ccd0ea;
+    --tone-1: #35306f;  --tone-1-ink: #cfcaff;
+    --tone-2: #174236;  --tone-2-ink: #8fe5c8;
+    --tone-3: #47380f;  --tone-3-ink: #f7cf82;
+    --tone-4: #4d2237;  --tone-4-ink: #ffb3c5;
+    --tone-5: #1b3c59;  --tone-5-ink: #a8d5fa;
+    --tone-6: #34375a;  --tone-6-ink: #ccd0ea;
+  }
 }
