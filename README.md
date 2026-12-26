@@ -113,6 +113,18 @@ The look is defined in four stylesheets in `src/main/resources/static/css`:
 two panels next to each other, such as a form and the latest transfers. On a narrow
 screen the second one is below the first.
 
+Somebody on a train can hide all amounts, with the eye beside the balance or in the menu.
+The browser keeps that in the cookie `amounts`, so the server never writes them into a page
+and none is visible for a moment. A new template has to use the right method for this:
+
+| Method | For | Hidden |
+| --- | --- | --- |
+| `@format.money`, `euro`, `major`, `minor` | What somebody has, gets or spends | Yes |
+| `@format.exact`, `whole` | Prices, examples, and what somebody has just typed and is about to confirm | No |
+| `@format.masked` | A text that was stored with amounts in it, like a notification | Yes |
+
+A downloaded CSV file has the real amounts.
+
 Most forms open in a dialog on the page they belong to. `fragments/forms.html` has
 their fields. `app.web.DialogForms` handles what they send: it redirects back to
 the page, which then shows what was done or opens the dialog again with the

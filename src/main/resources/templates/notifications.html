@@ -17,10 +17,10 @@
                     <div class="row row-news" th:each="entry : ${day.value}" th:classappend="${entry.unread} ? 'row-unread'">
                         <span class="avatar" aria-hidden="true" th:classappend="${entry.kind.warning} ? 'tone-4'"><svg th:replace="~{fragments/parts :: icon(${entry.kind.icon})}"></svg></span>
                         <span class="row-text">
-                            <a th:href="@{/notifications/{id}(id=${entry.id})}"><span class="sr-only" th:if="${entry.unread}">Unread: </span><th:block th:text="${entry.title}">maria_k sent you €12.50</th:block></a>
-                            <span th:text="|${@format.time(entry.createdOn)}${entry.detail == null ? '' : ', ' + entry.detail}|">12:40, “Pizza night”</span>
+                            <a th:href="@{/notifications/{id}(id=${entry.id})}"><span class="sr-only" th:if="${entry.unread}">Unread: </span><th:block th:text="${@format.masked(entry.title)}">maria_k sent you €12.50</th:block></a>
+                            <span th:text="|${@format.time(entry.createdOn)}${entry.detail == null ? '' : ', ' + @format.masked(entry.detail)}|">12:40, “Pizza night”</span>
                         </span>
-                        <form th:if="${entry.unread}" th:action="@{/notifications/{id}/read(id=${entry.id})}" th:method="patch"><button class="icon-button" type="submit" th:aria-label="|Mark as read: ${entry.title}|" title="Mark as read"><svg th:replace="~{fragments/parts :: icon('check')}"></svg></button></form>
+                        <form th:if="${entry.unread}" th:action="@{/notifications/{id}/read(id=${entry.id})}" th:method="patch"><button class="icon-button" type="submit" th:aria-label="|Mark as read: ${@format.masked(entry.title)}|" title="Mark as read"><svg th:replace="~{fragments/parts :: icon('check')}"></svg></button></form>
                     </div>
                 </div>
             </section>

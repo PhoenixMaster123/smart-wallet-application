@@ -38,14 +38,14 @@
                     <p class="muted" th:if="${quote == null}">Choose two different wallets to see what you get.</p>
                     <dl class="facts" th:if="${quote != null and (quote.converted or ready)}">
                         <div th:if="${quote.converted}"><dt>Rate</dt><dd class="num" th:text="${@format.rate(quote.rate, quote.from, quote.to)}">1 EUR = 1.0695 USD</dd></div>
-                        <div th:if="${ready and quote.converted}"><dt th:text="|Fee (${plan.exchangeFeeLabel})|">Fee (0.5%)</dt><dd class="num" th:text="${@format.money(quote.fee, quote.from)}">€0.50</dd></div>
+                        <div th:if="${ready and quote.converted}"><dt th:text="|Fee (${plan.exchangeFeeLabel})|">Fee (0.5%)</dt><dd class="num" th:text="${@format.exact(quote.fee, quote.from)}">€0.50</dd></div>
                         <div th:if="${ready and !quote.converted}"><dt>Fee</dt><dd>No fee</dd></div>
-                        <div th:if="${ready}"><dt>You get</dt><dd class="num"><strong th:text="${@format.money(quote.received, quote.to)}">$106.41</strong></dd></div>
+                        <div th:if="${ready}"><dt>You get</dt><dd class="num"><strong th:text="${@format.exact(quote.received, quote.to)}">$106.41</strong></dd></div>
                     </dl>
                     <p class="error" th:if="${tooMuch and !#fields.hasErrors('amount')}">There is not that much in this wallet.</p>
                     <input type="hidden" name="quoted" th:if="${ready}" th:value="${quote.received}">
                     <button class="button button-wide" type="submit"
-                            th:text="${ready} ? |${quote.converted ? 'Exchange' : 'Move'} ${@format.money(quote.amount, quote.from)}| : 'Exchange'">Exchange €100.00</button>
+                            th:text="${ready} ? |${quote.converted ? 'Exchange' : 'Move'} ${@format.exact(quote.amount, quote.from)}| : 'Exchange'">Exchange €100.00</button>
                     <p class="hint" th:if="${quote != null and quote.converted}" th:text="|European Central Bank rates of ${@format.date(ratesDate)}|">European Central Bank rates of 24 Dec 2026</p>
                 </div>
             </form>
