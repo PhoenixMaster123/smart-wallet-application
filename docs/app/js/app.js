@@ -6,6 +6,7 @@
 //   data-fill="id"     puts the button's value into the field with that id
 //   data-add="id"      adds the button's value to the list in that field, or removes it
 //   data-theme-toggle  switches between the light and the dark theme
+//   data-amounts       "hidden" keeps all amounts off the screen from now on, "shown" ends that
 //   data-copy="text"   copies the text, and says so with a tick and in the status after it
 //   data-share="link"  sends the link with whatever the device has for that. Without anything
 //                      like it the button is hidden
@@ -146,6 +147,20 @@ document.addEventListener('click', async (event) => {
   if (theme) {
     window.toggleTheme();
     document.querySelectorAll('[data-theme-toggle]').forEach(label);
+    return;
+  }
+
+  const amounts = event.target.closest('[data-amounts]');
+  if (amounts) {
+    // Somebody with a keyboard goes on where they were when the page is there again
+    if (event.detail === 0) {
+      history.replaceState({ focus: amounts.closest('.top') ? '.top .menu > summary' : 'main [data-amounts]' }, '');
+    }
+    // The server writes the amounts, so none is on the page for a moment. The demo has no server.
+    if (amounts.dataset.amounts) {
+      document.cookie = `amounts=${amounts.dataset.amounts}; path=/; max-age=31536000; samesite=lax`;
+      location.reload();
+    }
     return;
   }
 
@@ -322,6 +337,19 @@ document.querySelectorAll('[data-theme-toggle]').forEach(label);
 document.documentElement.classList.toggle('can-share', 'share' in navigator);
 document.querySelectorAll('[data-add]').forEach((button) => mark(document.getElementById(button.dataset.add)));
 document.querySelectorAll('dialog[data-open-now]').forEach((dialog) => dialog.showModal());
+
+if (history.state?.focus) {
+  document.querySelector(history.state.focus)?.focus();
+  history.replaceState(null, '');
+}
+
+// The back button can bring a page from memory that still has the amounts.
+window.addEventListener('pageshow', ({ persisted }) => {
+  const shown = document.querySelector('[data-amounts="hidden"]');
+  if (persisted && shown && /\bamounts=hidden\b/.test(document.cookie)) {
+    location.reload();
+  }
+});
 
 const asked = new URLSearchParams(location.search).get('open');
 if (asked) {
