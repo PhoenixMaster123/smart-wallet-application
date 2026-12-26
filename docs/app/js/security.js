@@ -2,8 +2,8 @@
 // limit of attempts. The codes are real ones, so an authenticator app shows the
 // same. Only the key is not a secret: every account of the demo has this one.
 
-import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.18.0';
-import { html } from './ui.js?v=2.18.0';
+import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.19.0';
+import { html } from './ui.js?v=2.19.0';
 
 export const KEY = 'SMARTWALLETDEMOKEYNOTASECRETHERE';
 
@@ -223,8 +223,7 @@ export function logIn(username, password) {
     return { next: 'code.html' };
   }
   succeeded(user);
-  signIn(user);
-  return { next: 'home.html' };
+  return { next: signIn(user) };
 }
 
 /** Who has entered the right password but no code yet, or null. */
@@ -248,8 +247,7 @@ export async function enterCode(typed) {
     return { error: WRONG_CODE };
   }
   succeeded(user);
-  signIn(user);
-  return { next: 'home.html' };
+  return { next: signIn(user) };
 }
 
 /* ------------------------------------------------------------- second step */

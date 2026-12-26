@@ -6,28 +6,50 @@
   <title>Send money - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.18.0"></script>
+  <script src="js/theme.js?v=2.19.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.18.0">
-  <link rel="stylesheet" href="css/base.css?v=2.18.0">
-  <link rel="stylesheet" href="css/components.css?v=2.18.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.18.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.19.0">
+  <link rel="stylesheet" href="css/base.css?v=2.19.0">
+  <link rel="stylesheet" href="css/components.css?v=2.19.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.19.0">
 <script type="module" blocking="render">
-  import { walletsOf, isMultiCurrency, transfer, transactionById, otherUsers, currentUser } from './js/store.js?v=2.18.0';
+  import { walletsOf, isMultiCurrency, transfer, transactionById, otherUsers, currentUser } from './js/store.js?v=2.19.0';
   import {
-    page, html, avatar, movement, movementOf, walletOptions, amountProblem, toAmount, onSubmit, open, paymentTabs, accountsHint,
-  } from './js/ui.js?v=2.18.0';
-  import { date } from './js/format.js?v=2.18.0';
-  import { latestTransfers, peoplePaidBy } from './js/activity.js?v=2.18.0';
-  import { countToPay } from './js/requests.js?v=2.18.0';
+    page, html, icon, avatar, movement, movementOf, walletOptions, amountProblem, toAmount, onSubmit, open, paymentTabs, accountsHint,
+  } from './js/ui.js?v=2.19.0';
+  import { date, money } from './js/format.js?v=2.19.0';
+  import { latestTransfers, peoplePaidBy } from './js/activity.js?v=2.19.0';
+  import { countToPay, priceFrom, suggestedWallet } from './js/requests.js?v=2.19.0';
+  import { linkHere } from './js/links.js?v=2.19.0';
+
+  /** Somebody to send to, and perhaps what they ask for. That is converted for each wallet. */
+  function follow(user, wallet) {
+    const { to, asked, currency, note } = linkHere();
+    if (asked === null) {
+      return { recipient: to, wallet, note };
+    }
+    const wanted = { amount: asked, currency };
+    const wallets = walletsOf(user.id);
+    const from = suggestedWallet(wanted, wallets) ?? wallets.find(({ status }) => status === 'ACTIVE') ?? wallets[0];
+    const converted = wallets.some((own) => own.currency !== currency);
+
+    return {
+      recipient: to,
+      wallet: from.id,
+      amount: priceFrom(from, wanted).toFixed(2),
+      note,
+      priceOf: (own) => priceFrom(own, wanted).toFixed(2),
+      question: `${to} asks for ${money(asked, currency)}.${converted ? ' Below is what that is in the currency of your wallet.' : ''}`,
+    };
+  }
 
   /** What the address knows: somebody to send to, or a transfer to repeat or to answer if the money came in. */
   function start(user) {
     const query = new URLSearchParams(window.location.search);
     const transaction = transactionById(query.get('again'));
     if (transaction?.ownerId !== user.id || transaction.category !== 'TRANSFER') {
-      return { wallet: query.get('wallet'), recipient: query.get('to') };
+      return follow(user, query.get('wallet'));
     }
     const row = movementOf(transaction);
     return row.incoming ? { recipient: row.title }
@@ -35,7 +57,7 @@
   }
 
   function form(user) {
-    const { recipient, wallet, amount, note } = start(user);
+    const { recipient, wallet, amount, note, question, priceOf } = start(user);
     const people = peoplePaidBy(user);
     // Whether something was paid already
     const latest = latestTransfers(user);
@@ -45,6 +67,7 @@
     <div class="beside">
       <section class="panel">
         <form class="form" data-do="send" novalidate>
+          ${question && html`<div class="notice notice-plain">${icon('hand-coins')}<span>${question}</span></div>`}
           <div class="field">
             <label for="amount">Amount</label>
             <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
@@ -60,7 +83,7 @@
           </div>
           <div class="field">
             <label for="wallet">From</label>
-            <select class="input" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), wallet)}</select>
+            <select class="input" data-prices="amount" id="wallet" name="wallet">${walletOptions(walletsOf(user.id), wallet, undefined, priceOf)}</select>
             ${isMultiCurrency(user.id) && html`<p class="hint">The amount is in the currency of this wallet. If the other person has none in it, it is converted without a fee.</p>`}
           </div>
           <div class="field">
@@ -111,6 +134,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.18.0" defer></script>
+<script src="js/app.js?v=2.19.0" defer></script>
 </body>
 </html>
