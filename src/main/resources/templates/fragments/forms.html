@@ -36,7 +36,7 @@
 
 <div th:fragment="date(dialog, field, label, initial, first)" class="field">
     <label th:for="|${dialog}-${field}|" th:text="${label}">Date</label>
-    <input class="input" type="date" th:min="${first}"
+    <input class="input" type="date" th:min="${first}" th:max="${T(app.utils.ComingDays).last()}"
            th:id="|${dialog}-${field}|" th:name="${field}" th:value="${rejected.value(dialog, field, initial)}"
            th:aria-invalid="${rejected.has(dialog, field)} ? 'true'" th:aria-describedby="|${dialog}-${field}-error|">
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter a date</p>

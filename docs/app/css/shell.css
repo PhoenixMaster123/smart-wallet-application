@@ -5,8 +5,8 @@
 .app {
   display: grid;
   grid-template-columns: var(--side-width) minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas: "side top" "side main" "side foot";
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: "side top" "side alert" "side main" "side foot";
 }
 
 .skip {
@@ -243,6 +243,13 @@
 
 /* ---------------------------------------------------------------- content */
 
+/* Only there while JavaScript is off */
+.app > noscript {
+  grid-area: alert;
+  max-width: 1160px;
+  padding: 0 32px 20px 16px;
+}
+
 .main {
   grid-area: main;
   display: grid;
@@ -305,7 +312,7 @@
     --edge: clamp(16px, 3vw, 28px);
 
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "top" "main" "foot";
+    grid-template-areas: "top" "alert" "main" "foot";
     padding-bottom: calc(var(--tabs-height) + env(safe-area-inset-bottom));
   }
 
@@ -319,6 +326,10 @@
 
   .top h1 {
     font-size: 1.25rem;
+  }
+
+  .app > noscript {
+    padding: 0 var(--edge) 16px;
   }
 
   .main {

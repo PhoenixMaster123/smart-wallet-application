@@ -3,6 +3,7 @@
       th:replace="~{fragments/layout :: page('Send money', 'transfers', ~{::main})}">
 <body>
 <main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <nav th:replace="~{fragments/parts :: payment-tabs('send', ${waiting})}"></nav>
 
     <section class="panel narrow">

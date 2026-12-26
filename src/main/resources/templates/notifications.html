@@ -3,6 +3,7 @@
       th:replace="~{fragments/layout :: page('Notifications', 'notifications', ~{::main})}">
 <body>
 <main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <div class="columns">
         <section class="panel" aria-label="What happened">
             <div class="panel-head" th:unless="${days.isEmpty()}">

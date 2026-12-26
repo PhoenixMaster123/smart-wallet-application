@@ -3,6 +3,7 @@
       th:replace="~{fragments/layout :: page('Exchange', 'exchange', ~{::main})}">
 <body>
 <main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <section class="panel narrow" th:if="${possible}">
         <form class="form" method="post" th:action="@{/exchange}" th:object="${exchangeRequest}" data-live="quote" novalidate>
             <div class="field">

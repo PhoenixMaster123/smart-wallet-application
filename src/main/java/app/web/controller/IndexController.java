@@ -19,10 +19,13 @@ import app.web.dto.RegisterRequest;
 import app.web.mapper.DtoMapper;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.SessionAttribute;
@@ -40,6 +43,8 @@ public class IndexController {
     private static final int LATEST_TRANSACTIONS = 6;
 
     private static final int BUDGETS_SHOWN = 3;
+
+    private static final String REDIRECT_HOME = "redirect:/home";
 
     private final UserService userService;
 
@@ -69,13 +74,25 @@ public class IndexController {
         this.budgetService = budgetService;
     }
 
+    /** Phone keyboards like to add a space after a word. In a password it counts, as it does when logging in. */
+    @InitBinder("registerRequest")
+    public void trimUsername(WebDataBinder binder) {
+        binder.registerCustomEditor(String.class, "username", new StringTrimmerEditor(false));
+    }
+
     @GetMapping("/")
     public String getIndexPage() {
         return "index";
     }
 
     @GetMapping("/login")
-    public ModelAndView getLoginPage(@RequestParam Map<String, String> parameters) {
+    public ModelAndView getLoginPage(@AuthenticationPrincipal UserData userData,
+                                     @RequestParam Map<String, String> parameters) {
+
+        if (userData != null) {
+            return new ModelAndView(REDIRECT_HOME);
+        }
+
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("login");
         modelAndView.addObject("loginRequest", new LoginRequest());
@@ -116,11 +133,17 @@ public class IndexController {
 //    }
 
     @GetMapping("/register")
-    public ModelAndView getRegisterPage() {
+    public ModelAndView getRegisterPage(@AuthenticationPrincipal UserData userData,
+                                        @RequestParam Map<String, String> parameters) {
+
+        if (userData != null) {
+            return new ModelAndView(REDIRECT_HOME);
+        }
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("register");
         modelAndView.addObject("registerRequest", new RegisterRequest());
+        modelAndView.addObject("problem", LoginProblem.at("/register", parameters.keySet()).orElse(null));
 
         return modelAndView;
     }

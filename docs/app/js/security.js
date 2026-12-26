@@ -2,8 +2,8 @@
 // limit of attempts. The codes are real ones, so an authenticator app shows the
 // same. Only the key is not a secret: every account of the demo has this one.
 
-import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.15.0';
-import { html } from './ui.js?v=2.15.0';
+import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.16.0';
+import { html } from './ui.js?v=2.16.0';
 
 export const KEY = 'SMARTWALLETDEMOKEYNOTASECRETHERE';
 
@@ -22,6 +22,7 @@ export const PROBLEMS = {
   wait: 'Too many wrong attempts. Wait 15 minutes, then try again.',
   deactivated: 'This account is deactivated. Ask an administrator to activate it again.',
   late: 'That took too long. Log in again.',
+  blocked: 'Your browser blocks the storage that this demo needs. Allow this site to save data, then load the page again.',
 };
 const WRONG_CODE = 'That code did not work. Each one works once, so use the next one your app shows.';
 
