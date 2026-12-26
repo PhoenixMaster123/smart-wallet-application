@@ -81,6 +81,7 @@ class EdgeCaseTests extends LoginPages {
                         .header("Referer", "http://localhost/transfers?wallet=" + walletOf(anna).getId()))
                 .andExpect(redirectedUrl("/transfers?wallet=" + walletOf(anna).getId()));
 
+        assertThat(page("/wallets", session)).as("another tab").doesNotContain(OUTDATED);
         assertThat(page("/transfers", session)).contains(OUTDATED);
         assertThat(page("/transfers", session)).as("said once").doesNotContain(OUTDATED);
         assertThat(walletOf(reload(anna)).getBalance()).isEqualByComparingTo("20.00");
@@ -88,7 +89,8 @@ class EdgeCaseTests extends LoginPages {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"http://elsewhere.example/logout", "http://localhost:81/wallets", "not an address", ""})
+    @ValueSource(strings = {"http://elsewhere.example/logout", "http://localhost:81/wallets",
+            "http://localhost//elsewhere.example/wallets", "not an address", ""})
     @DisplayName("Only the pages of this application are opened again")
     void whenTheFormComesFromSomewhereElse_thenHomeFollows(String referer) throws Exception {
         MockHttpServletRequestBuilder form = transfer("5").session(session).header("Host", "localhost");
@@ -229,7 +231,8 @@ class EdgeCaseTests extends LoginPages {
         String wallet = walletOf(anna).getId().toString();
         LocalDate last = LocalDate.now().plusYears(30);
 
-        assertThat(submitAndFollow(pocket(wallet, last), session)).contains("Pocket for 30 years");
+        assertThat(submitAndFollow(pocket(wallet, last), session)).contains("Pocket for 30 years")
+                .doesNotContain("Choose a day");
         assertThat(submitAndFollow(pocket(wallet, last.plusDays(1)), session))
                 .contains("Choose a day in the next 30 years", "max=\"" + last + "\"");
         assertThat(submitAndFollow(post("/scheduled").param("amount", "5").param("frequency", "ONCE")
