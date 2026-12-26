@@ -19,6 +19,7 @@
                 <details class="menu">
                     <summary class="icon-button" th:aria-label="|More for ${wallet.nickname}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
                     <div class="menu-panel">
+                        <a th:href="@{/wallets/{id}/statement(id=${wallet.id})}"><svg th:replace="~{fragments/parts :: icon('file-text')}"></svg>Statement</a>
                         <button type="button" th:data-open="${rename}"><svg th:replace="~{fragments/parts :: icon('pencil')}"></svg>Rename</button>
                         <form th:action="@{/wallets/{id}/main(id=${wallet.id})}" th:method="patch" th:unless="${wallet.main or frozen}">
                             <button type="submit"><svg th:replace="~{fragments/parts :: icon('star')}"></svg>Make it my main wallet</button>

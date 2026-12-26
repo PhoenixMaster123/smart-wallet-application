@@ -287,6 +287,18 @@ income, and money that moves between a person's own wallets and pockets.
 Analytics, budgets, the search and the CSV file use the category that was chosen. The reports for
 administrators do not: they are about kinds of payments on the whole platform.
 
+## Statements
+
+Every wallet has a statement for each month since it was opened: what was in it at the beginning
+and at the end, what came in and went out, and every movement with the balance after it. It is in
+the menu of the wallet and is made for paper. The browser can print it or save it as a PDF, without
+the navigation and in light colours also if the page is dark.
+
+Only the balance of today is stored. The one at the end of an earlier month is that balance
+without everything that moved later, so the figures always add up. Declined payments are not on
+it, because they moved nothing. The categories are not either: how somebody sorts their spending is
+nobody else's business.
+
 ## Notifications
 
 Services publish an event when money was moved or a request was sent or answered.
@@ -317,7 +329,7 @@ Packages are organised by feature rather than by layer.
 | `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.schedule` | Transfers that are made later, once or again and again |
 | `app.exchange` | Exchange rates, how they have moved, alerts, and moving money between a user's own wallets |
-| `app.analytics` | Reads transactions back as a spending summary |
+| `app.analytics` | Reads transactions back as a spending summary or a monthly statement |
 | `app.budget` | The most to spend in a month, compared with that summary |
 | `app.report` | Totals over everybody, for administrators |
 | `app.web` | Controllers, DTOs and mappers |
