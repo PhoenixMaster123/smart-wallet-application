@@ -3,10 +3,12 @@ package app.device.service;
 import app.device.model.Browser;
 import app.device.model.KnownBrowser;
 import app.device.repository.KnownBrowserRepository;
+import app.event.AccountClosed;
 import app.event.NewBrowserUsed;
 import app.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,6 +60,11 @@ public class KnownBrowsers {
         if (news) {
             eventPublisher.publishEvent(new NewBrowserUsed(used.getId()));
         }
+    }
+
+    @EventListener
+    public void on(AccountClosed event) {
+        browserRepository.deleteAllByOwnerId(event.userId());
     }
 
     private static String hash(String token) {

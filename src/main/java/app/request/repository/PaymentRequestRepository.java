@@ -40,6 +40,13 @@ public interface PaymentRequestRepository extends JpaRepository<PaymentRequest, 
 
     int countByPayerIdAndStatus(UUID payerId, PaymentRequestStatus status);
 
+    /** Those from or for one person that wait for an answer, locked until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select request from PaymentRequest request"
+            + " where (request.requester.id = :userId or request.payer.id = :userId)"
+            + " and request.status = app.request.model.PaymentRequestStatus.OPEN order by request.id")
+    List<PaymentRequest> lockOpen(UUID userId);
+
     /** The request, locked until the transaction ends. Empty for everybody who is not the one asked. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select request from PaymentRequest request where request.id = :id and request.payer.id = :payerId")

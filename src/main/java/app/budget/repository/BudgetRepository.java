@@ -16,6 +16,8 @@ public interface BudgetRepository extends JpaRepository<Budget, UUID> {
 
     Optional<Budget> findByIdAndOwnerId(UUID id, UUID ownerId);
 
+    void deleteAllByOwnerId(UUID ownerId);
+
     /** @param category null for the one for everything */
     boolean existsByOwnerIdAndCategory(UUID ownerId, TransactionCategory category);
 }

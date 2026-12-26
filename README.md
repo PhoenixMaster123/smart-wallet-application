@@ -201,6 +201,25 @@ delete recovery_code from recovery_code
 delete two_step from two_step join users on users.id = owner_id where username = 'Vik1234';
 ```
 
+## Closing an account
+
+Everybody can close their own account from their profile, with their password. The money
+has to be out of it first, so that nothing gets lost: the page lists the wallets and
+pockets that still have some. The only administrator has to make somebody else one before.
+
+`AccountClosingService` does all of it in one transaction and locks things in the same
+order as a payment does, cards first and wallets last. So money that is on its way either
+arrives before, and the account stays open, or it is turned down.
+
+The name, the e-mail address, the picture, the country and the password are deleted, and
+so are cards, pockets, budgets, rate alerts, chosen categories, scheduled transfers,
+notifications, the second step of the login and the known browsers. Each package deletes
+what it keeps when it hears of `AccountClosed`. Open requests end, and so do transfers that
+others have scheduled to this account. They are told about it.
+
+Payments stay, because the other side needs them, too. The username stays with them, so
+nobody else can register it and be taken for its owner.
+
 ## Currencies
 
 The rates are the daily [reference rates of the European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html).

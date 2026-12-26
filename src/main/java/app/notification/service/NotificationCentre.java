@@ -1,9 +1,11 @@
 package app.notification.service;
 
+import app.event.AccountClosed;
 import app.exception.NotFoundException;
 import app.notification.model.Notification;
 import app.notification.repository.NotificationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +47,11 @@ public class NotificationCentre {
         }
 
         return notificationRepository.save(notification);
+    }
+
+    @EventListener
+    public void on(AccountClosed event) {
+        notificationRepository.deleteAllOf(event.userId());
     }
 
     @Transactional

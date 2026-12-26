@@ -31,6 +31,7 @@ import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 @Service
 public class WalletService {
@@ -359,6 +360,26 @@ public class WalletService {
         return walletRepository.lockAllByOwnerId(user.getId());
     }
 
+    /**
+     * Shuts the wallets of somebody who leaves, so nothing arrives there any more.
+     *
+     * @return those that are still open, because there is money in them
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Wallet> closeAllOf(User user) {
+
+        List<Wallet> wallets = lockAllOf(user);
+        // What is in them may have been read before that
+        wallets.forEach(this::lock);
+
+        wallets.stream().filter(Predicate.not(Wallet::hasMoney)).forEach(wallet -> {
+            wallet.setStatus(WalletStatus.INACTIVE);
+            wallet.setUpdatedOn(LocalDateTime.now());
+        });
+
+        return wallets.stream().filter(Wallet::hasMoney).toList();
+    }
+
     /** A wallet of the user that nobody else can change until the transaction ends. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Wallet lockOwn(User user, UUID walletId) {
@@ -433,7 +454,7 @@ public class WalletService {
 
         if (!isActiveWallet(receiverWallet)) {
             // Frozen while this was waiting for the lock
-            throw cannotReceive("recipientUsername", receiver);
+            throw cannotReceive("recipientUsername", receiverWallet.getOwner());
         }
 
         BigDecimal arriving = exchangeRates.convert(amount, paidIn, receiverWallet.getCurrency());
@@ -490,7 +511,7 @@ public class WalletService {
         requireActive(from, "wallet");
 
         if (!canReceive(into)) {
-            throw cannotReceive("wallet", into.getOwner().getUsername());
+            throw cannotReceive("wallet", into.getOwner());
         }
 
         BigDecimal price = exchangeRates.price(arriving, into.getCurrency(), from.getCurrency());
@@ -544,7 +565,7 @@ public class WalletService {
                         .thenComparing(Wallet::getCreatedOn))
                 .orElseThrow(() -> wallets.isEmpty()
                         ? RejectedException.unknownPerson("recipientUsername", recipientUsername)
-                        : cannotReceive("recipientUsername", recipientUsername));
+                        : cannotReceive("recipientUsername", wallets.get(0).getOwner()));
     }
 
     /** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */
@@ -552,7 +573,9 @@ public class WalletService {
         return isActiveWallet(wallet) && wallet.getOwner().isActive();
     }
 
-    private static RejectedException cannotReceive(String field, String username) {
-        return new RejectedException(field, "%s cannot receive money at the moment.".formatted(username));
+    private static RejectedException cannotReceive(String field, User person) {
+        return person.isClosed() ? RejectedException.closedAccount(field, person.getUsername())
+                : new RejectedException(field, "%s cannot receive money at the moment."
+                        .formatted(person.getUsername()));
     }
 }

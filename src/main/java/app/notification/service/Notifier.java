@@ -14,6 +14,7 @@ import app.event.RateReached;
 import app.event.RequestAnswered;
 import app.event.RequestSent;
 import app.event.SavingFailed;
+import app.event.ScheduleEnded;
 import app.event.ScheduledTransferMade;
 import app.event.TargetReached;
 import app.event.TransactionRecorded;
@@ -25,6 +26,7 @@ import app.pocket.repository.PocketRepository;
 import app.request.model.PaymentRequest;
 import app.request.model.PaymentRequestStatus;
 import app.request.repository.PaymentRequestRepository;
+import app.schedule.model.ScheduledTransfer;
 import app.subscription.model.NextPayment;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
@@ -59,6 +61,7 @@ public class Notifier {
     private static final String PAYMENT_LINK = "/transactions/%s";
     private static final String REQUEST_LINK = "/requests#%s";
     private static final String BUDGETS_LINK = "/budgets";
+    private static final String SCHEDULES_LINK = "/scheduled";
     private static final String PLANS_LINK = "/subscriptions";
     private static final String POCKETS_LINK = "/pockets";
     private static final String RATES_LINK = "/exchange";
@@ -156,6 +159,20 @@ public class Notifier {
                         "You have the %s you wanted. Nothing more goes in by itself.".formatted(
                                 format.exact(pocket.getTargetAmount(), pocket.getWallet().getCurrency())),
                         POCKETS_LINK, LocalDateTime.now()));
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(ScheduleEnded event) {
+
+        ScheduledTransfer transfer = event.transfer();
+
+        tell(transfer.getOwner(), NotificationKind.SCHEDULE_ENDED,
+                "%s to %s is no longer scheduled".formatted(
+                        format.exact(transfer.getAmount(), transfer.getWallet().getCurrency()),
+                        transfer.getRecipient().getUsername()),
+                "They have closed their account.", SCHEDULES_LINK, LocalDateTime.now());
     }
 
     @Async

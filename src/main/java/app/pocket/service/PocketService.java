@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Moves money between a wallet and the pockets that belong to it. The pocket is
@@ -208,6 +209,20 @@ public class PocketService {
         pocketRepository.delete(pocket);
 
         return pocket;
+    }
+
+    /**
+     * Deletes the pockets of somebody who leaves.
+     *
+     * @return those that are still there, because there is money in them
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Pocket> closeAllOf(UUID ownerId) {
+
+        List<Pocket> pockets = pocketRepository.lockAllByOwnerId(ownerId);
+        pocketRepository.deleteAll(pockets.stream().filter(Predicate.not(Pocket::hasMoney)).toList());
+
+        return pockets.stream().filter(Pocket::hasMoney).toList();
     }
 
     private static void stopCollecting(Pocket pocket, Wallet wallet) {

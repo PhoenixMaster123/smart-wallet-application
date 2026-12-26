@@ -1,5 +1,6 @@
 package app.schedule.service;
 
+import app.event.ScheduleEnded;
 import app.event.ScheduledTransferMade;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -106,6 +108,17 @@ public class ScheduledTransferService {
         scheduleRepository.delete(transfer);
 
         return transfer;
+    }
+
+    /** For somebody who leaves: they send nothing any more, and others are told that they do not either. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void endAllOf(UUID userId) {
+
+        List<ScheduledTransfer> transfers = scheduleRepository.lockAllAround(userId);
+        scheduleRepository.deleteAll(transfers);
+
+        transfers.stream().filter(transfer -> !transfer.getOwner().getId().equals(userId))
+                .forEach(transfer -> eventPublisher.publishEvent(new ScheduleEnded(transfer)));
     }
 
     public List<UUID> findDue(LocalDate today) {

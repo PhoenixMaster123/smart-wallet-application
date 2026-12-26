@@ -1,5 +1,6 @@
 package app.exchange.service;
 
+import app.event.AccountClosed;
 import app.event.RateReached;
 import app.exception.RejectedException;
 import app.exchange.model.RateAlert;
@@ -7,6 +8,7 @@ import app.exchange.repository.RateAlertRepository;
 import app.user.model.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,6 +81,11 @@ public class RateAlertService {
     @Transactional
     public void delete(UUID userId, UUID alertId) {
         alertRepository.findByIdAndOwnerId(alertId, userId).ifPresent(alertRepository::delete);
+    }
+
+    @EventListener
+    public void on(AccountClosed event) {
+        alertRepository.deleteAllByOwnerId(event.userId());
     }
 
     /** Those whose rate is there now. */
