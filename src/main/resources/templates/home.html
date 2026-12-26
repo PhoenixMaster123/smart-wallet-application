@@ -7,7 +7,10 @@
 
     <section class="hero" aria-labelledby="balance-label">
         <div>
-            <p class="hero-note" id="balance-label">Balance</p>
+            <div class="hero-head">
+                <p class="hero-note" id="balance-label">Balance</p>
+                <button class="icon-button" type="button" th:data-amounts="${@format.hiding} ? 'shown' : 'hidden'" th:title="${@format.hiding} ? 'Show amounts' : 'Hide amounts'" th:aria-label="${@format.hiding} ? 'Show amounts' : 'Hide amounts'"><svg th:replace="~{fragments/parts :: icon(${@format.hiding ? 'eye' : 'eye-off'})}"></svg></button>
+            </div>
             <p class="hero-amount num"><span th:text="${@format.major(balance)}">€1,204</span><span class="minor" th:text="${@format.minor(balance)}">.50</span></p>
             <p class="hero-note"><span th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</span><th:block th:if="${inPockets.signum() > 0}">. <a th:href="@{/pockets}" th:text="|${@format.euro(inPockets)} more in pockets|">€140.00 more in pockets</a></th:block></p>
             <div class="actions">
@@ -94,7 +97,7 @@
                 </div>
                 <p class="muted" th:if="${plan.free}">Free</p>
                 <p class="muted" th:unless="${plan.free}"
-                   th:text="|${@format.euro(plan.price)} ${plan.period.name() == 'YEARLY' ? 'a year' : 'a month'}, ${plan.renewalAllowed ? 'renews' : 'ends'} on ${@format.date(plan.expiryOn)}|">€19.99 a month, renews on 11 Jan 2027</p>
+                   th:text="|${@format.exact(plan.price)} ${plan.period.name() == 'YEARLY' ? 'a year' : 'a month'}, ${plan.renewalAllowed ? 'renews' : 'ends'} on ${@format.date(plan.expiryOn)}|">€19.99 a month, renews on 11 Jan 2027</p>
             </section>
         </div>
     </div>

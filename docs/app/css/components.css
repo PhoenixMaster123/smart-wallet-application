@@ -47,6 +47,22 @@
   color: inherit;
 }
 
+.hero-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+}
+
+.hero-head .icon-button {
+  background: none;
+  color: var(--hero-ink-2);
+}
+
+.hero-head .icon-button:hover {
+  color: var(--hero-ink);
+}
+
 .hero-amount {
   margin: 6px 0 4px;
   font: 500 var(--title-l) / 1.1 var(--font-display);

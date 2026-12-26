@@ -2,8 +2,13 @@ package app.web;
 
 import app.user.model.Country;
 import app.web.view.ViewFormat;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -104,6 +109,50 @@ public class ViewFormatUTest {
     void whenLabel_thenAnEnumConstantReadsLikeAWord() {
         assertThat(format.label(Country.BULGARIA)).isEqualTo("Bulgaria");
         assertThat(format.label(null)).isEmpty();
+    }
+
+    private static void openPageWith(Cookie... cookies) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(cookies);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+    }
+
+    @AfterEach
+    void closePage() {
+        RequestContextHolder.resetRequestAttributes();
+    }
+
+    @Test
+    @DisplayName("With hidden amounts only the currency and the sign are left, but prices stay")
+    void whenAmountsAreHidden_thenOnlyPricesCanBeRead() {
+        Currency euro = Currency.getInstance("EUR");
+        openPageWith(new Cookie("theme", "dark"), new Cookie("amounts", "hidden"));
+
+        assertThat(format.isHiding()).isTrue();
+        assertThat(format.euro(new BigDecimal("1234.5"))).isEqualTo("€••••");
+        assertThat(format.money(new BigDecimal("-3"), Currency.getInstance("USD"))).isEqualTo("-$••••");
+        assertThat(format.money(BigDecimal.ZERO, Currency.getInstance("CHF"))).isEqualTo("CHF\u00a0••••");
+        assertThat(format.major(new BigDecimal("1234.5"), euro) + format.minor(new BigDecimal("1234.5"), euro))
+                .isEqualTo("€••••");
+        assertThat(format.exact(new BigDecimal("1234.5"))).isEqualTo("€1,234.50");
+        assertThat(format.whole(1000, Currency.getInstance("JPY"))).isEqualTo("¥1,000");
+        assertThat(format.masked("You have spent €1,234.50 of CHF\u00a0300.00 in 2026, or 72%, on 1 Jan 2027"))
+                .isEqualTo("You have spent €•••• of CHF\u00a0•••• in 2026, or 72%, on 1 Jan 2027");
+    }
+
+    @Test
+    void whenNobodyLooks_orNothingIsHidden_thenAmountsAreThere() {
+        String text = "boris99 sent you €2.22";
+        assertThat(format.masked(text)).isEqualTo(text);
+        assertThat(format.euro(new BigDecimal("2.22"))).isEqualTo("€2.22");
+
+        openPageWith();
+        assertThat(format.isHiding()).isFalse();
+        openPageWith(new Cookie("amounts", "shown"));
+        assertThat(format.isHiding()).isFalse();
+        assertThat(format.masked(text)).isEqualTo(text);
+        assertThat(format.major(new BigDecimal("2.22")) + format.minor(new BigDecimal("2.22"))).isEqualTo("€2.22");
+        assertThat(format.whole(50, Currency.getInstance("EUR"))).isEqualTo("€50");
     }
 
     @Test

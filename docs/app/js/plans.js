@@ -4,11 +4,11 @@
 // looks every hour. There is nobody to do that here, so every page does it when
 // it opens.
 
-import { activeSubscriptionOf, chargePrice, mainWalletOf, openPlan, persist, PLANS, rows } from './store.js?v=2.22.0';
-import { tell } from './notifications.js?v=2.22.0';
-import { dayOf, daysAfter, periodAfter } from './dates.js?v=2.22.0';
-import { date, money } from './format.js?v=2.22.0';
-import { priceIn } from './rates.js?v=2.22.0';
+import { activeSubscriptionOf, chargePrice, mainWalletOf, openPlan, persist, PLANS, rows } from './store.js?v=2.23.0';
+import { tell } from './notifications.js?v=2.23.0';
+import { dayOf, daysAfter, periodAfter } from './dates.js?v=2.23.0';
+import { date, exact } from './format.js?v=2.23.0';
+import { priceIn } from './rates.js?v=2.23.0';
 
 /** At least so many days before, so there is time to do something about it. */
 const NOTICE_DAYS = 3;
@@ -28,7 +28,7 @@ export function nextPayment(subscription) {
 
 function describe({ price, wallet, frozen, covered }) {
   const problem = (frozen && ' It is still frozen.') || (!covered && ' There is not enough in it yet.') || '';
-  return `${money(price)} will be taken from ${wallet.nickname}.${problem}`;
+  return `${exact(price)} will be taken from ${wallet.nickname}.${problem}`;
 }
 
 /** If this comes late, the last day waits for it. */
@@ -72,7 +72,7 @@ function end(subscription, status, today, failed) {
   const now = 'You have the Standard plan now.';
   tell(subscription.ownerId, failed ? 'PLAN_UNPAID' : 'PLAN_ENDED', subscription.id, {
     title: `Your ${planIn(subscription).name} plan has ended`,
-    detail: failed ? `${money(failed.amount, failed.currency)} could not be paid: ${failed.failureReason}. ${now}` : now,
+    detail: failed ? `${exact(failed.amount, failed.currency)} could not be paid: ${failed.failureReason}. ${now}` : now,
     link: 'subscriptions.html',
   });
 }

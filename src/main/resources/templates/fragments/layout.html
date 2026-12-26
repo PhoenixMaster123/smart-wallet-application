@@ -63,6 +63,7 @@
             <a th:href="@{/security}"><svg th:replace="~{fragments/parts :: icon('shield-check')}"></svg>Security</a>
             <a th:href="@{/subscriptions}"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg>Plans</a>
             <button type="button" data-theme-toggle><svg th:replace="~{fragments/parts :: icon('moon')}"></svg><span>Use dark theme</span></button>
+            <button type="button" th:data-amounts="${@format.hiding} ? 'shown' : 'hidden'"><svg th:replace="~{fragments/parts :: icon(${@format.hiding ? 'eye' : 'eye-off'})}"></svg><span th:text="${@format.hiding} ? 'Show amounts' : 'Hide amounts'">Hide amounts</span></button>
             <div class="menu-phone" sec:authorize="hasRole('ADMIN')">
                 <hr>
                 <a th:href="@{/users}"><svg th:replace="~{fragments/parts :: icon('users')}"></svg>Users</a>
