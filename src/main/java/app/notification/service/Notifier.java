@@ -183,7 +183,7 @@ public class Notifier {
         }
 
         return "%s will be taken from %s.%s".formatted(
-                format.euro(payment.price()), payment.wallet().getNickname(), problem);
+                format.exact(payment.price()), payment.wallet().getNickname(), problem);
     }
 
     @Async
@@ -271,7 +271,7 @@ public class Notifier {
                 close ? "You have used %d%% of your budget for %s".formatted(budget.getPercent(), name)
                         : "Your budget for %s is used up".formatted(name),
                 (close ? "%s of %s left this month" : "You have spent %s of %s this month").formatted(
-                        format.euro(close ? budget.getLeft() : budget.spent()), format.euro(budget.limit())),
+                        format.exact(close ? budget.getLeft() : budget.spent()), format.exact(budget.limit())),
                 BUDGETS_LINK, payment.getCreatedOn());
     }
 
@@ -304,11 +304,11 @@ public class Notifier {
     }
 
     private String amountOf(Transaction transaction) {
-        return format.money(transaction.getAmount(), transaction.getCurrency());
+        return format.exact(transaction.getAmount(), transaction.getCurrency());
     }
 
     private String amountOf(PaymentRequest request) {
-        return format.money(request.getAmount(), request.getWallet().getCurrency());
+        return format.exact(request.getAmount(), request.getWallet().getCurrency());
     }
 
     private static String quote(String note) {

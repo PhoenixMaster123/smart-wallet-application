@@ -12,7 +12,7 @@
             <h2 class="sr-only" id="link-title">Your link and code</h2>
             <div class="outcome" th:if="${address != null}">
                 <svg class="qr" role="img" aria-label="QR code with your link" th:attr="viewBox=|0 0 ${qrCode.size} ${qrCode.size}|"><path th:attr="d=${qrCode.path}"/></svg>
-                <p class="outcome-amount num" th:if="${link.asked != null}" th:text="${@format.money(link.asked, link.currency)}">€12.50</p>
+                <p class="outcome-amount num" th:if="${link.asked != null}" th:text="${@format.exact(link.asked, link.currency)}">€12.50</p>
                 <p class="muted" th:text="${link.asked != null} ? 'Whoever scans this code or opens your link can send you this amount. Nothing happens before they do.' : 'Whoever scans this code or opens your link can send you money. They choose how much.'">Whoever scans this code or opens your link can send you money. They choose how much.</p>
             </div>
             <th:block th:if="${address != null}">
