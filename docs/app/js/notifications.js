@@ -4,10 +4,10 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.17.0';
-import { SEEN_UNTIL } from './seed.js?v=2.17.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.17.0';
-import { date, money } from './format.js?v=2.17.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.18.0';
+import { SEEN_UNTIL } from './seed.js?v=2.18.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.18.0';
+import { date, money } from './format.js?v=2.18.0';
 
 const SHOWN = 50;
 
@@ -25,6 +25,7 @@ const KINDS = {
   PLAN_RENEWED: { icon: 'crown' },
   PLAN_ENDED: { icon: 'crown' },
   PLAN_UNPAID: { icon: 'crown', warning: true },
+  RATE_REACHED: { icon: 'bell-ring' },
 };
 
 const userById = (userId) => rows('users').find(({ id }) => id === userId);

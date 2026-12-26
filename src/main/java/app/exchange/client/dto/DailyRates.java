@@ -13,8 +13,12 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The reference rates of one day.
@@ -25,11 +29,20 @@ public record DailyRates(LocalDate date, Map<String, BigDecimal> perEuro) {
 
     private static final String WITHOUT_DOCTYPE = "http://apache.org/xml/features/disallow-doctype-decl";
 
-    /**
-     * Reads the file of the European Central Bank. It has a {@code <Cube time='2026-12-24'>}
-     * and in it one {@code <Cube currency='USD' rate='1.0695'/>} for each currency.
-     */
+    /** Reads the latest day of a file, see {@link #readAll}. */
     public static DailyRates read(byte[] file) {
+        List<DailyRates> days = readAll(file);
+
+        return days.get(days.size() - 1);
+    }
+
+    /**
+     * Reads a file of the European Central Bank. It has a {@code <Cube time='2026-12-24'>} for each
+     * day and in it one {@code <Cube currency='USD' rate='1.0695'/>} for each currency.
+     *
+     * @return at least one day, the oldest first
+     */
+    public static List<DailyRates> readAll(byte[] file) {
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             // So that the file cannot make the parser open others
@@ -38,30 +51,33 @@ public record DailyRates(LocalDate date, Map<String, BigDecimal> perEuro) {
             // Throws errors like the default one, but does not print them
             builder.setErrorHandler(new DefaultHandler());
 
-            return of(builder.parse(new ByteArrayInputStream(file)).getElementsByTagName("Cube"));
+            return allOf(cubes(builder.parse(new ByteArrayInputStream(file)).getElementsByTagName("Cube")));
         } catch (ParserConfigurationException | SAXException | IOException | DateTimeException e) {
             throw new IllegalArgumentException("This is not a file with exchange rates", e);
         }
     }
 
-    private static DailyRates of(NodeList cubes) {
+    private static List<DailyRates> allOf(Stream<Element> cubes) {
+        List<DailyRates> days = cubes.filter(cube -> cube.hasAttribute("time"))
+                .map(DailyRates::of)
+                .sorted(Comparator.comparing(DailyRates::date))
+                .toList();
 
-        LocalDate date = null;
-        Map<String, BigDecimal> perEuro = new HashMap<>();
-
-        for (int i = 0; i < cubes.getLength(); i++) {
-            Element cube = (Element) cubes.item(i);
-            if (cube.hasAttribute("time")) {
-                date = LocalDate.parse(cube.getAttribute("time"));
-            }
-            if (cube.hasAttribute("currency")) {
-                perEuro.put(cube.getAttribute("currency"), new BigDecimal(cube.getAttribute("rate")));
-            }
-        }
-
-        if (date == null) {
+        if (days.isEmpty()) {
             throw new IllegalArgumentException("The file does not say from which day the exchange rates are");
         }
-        return new DailyRates(date, perEuro);
+        return days;
+    }
+
+    private static DailyRates of(Element day) {
+        Map<String, BigDecimal> perEuro = new HashMap<>();
+        cubes(day.getElementsByTagName("Cube")).forEach(cube ->
+                perEuro.put(cube.getAttribute("currency"), new BigDecimal(cube.getAttribute("rate"))));
+
+        return new DailyRates(LocalDate.parse(day.getAttribute("time")), perEuro);
+    }
+
+    private static Stream<Element> cubes(NodeList nodes) {
+        return IntStream.range(0, nodes.getLength()).mapToObj(nodes::item).map(Element.class::cast);
     }
 }

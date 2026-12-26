@@ -13,15 +13,27 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /** Reading the file with the reference rates of the European Central Bank. */
 public class DailyRatesUTest {
 
     /** The file as the bank publishes it, with fewer currencies. */
     public static String published(LocalDate date, String dollars) {
+        return published(Map.of(date, dollars));
+    }
+
+    /**
+     * The file with several days, of which the bank puts the latest first.
+     *
+     * @param dollars what one euro buys on each day
+     */
+    public static String published(Map<LocalDate, String> dollars) {
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" \
@@ -30,7 +42,13 @@ public class DailyRatesUTest {
                 \t<gesmes:Sender>
                 \t\t<gesmes:name>European Central Bank</gesmes:name>
                 \t</gesmes:Sender>
-                \t<Cube>
+                \t<Cube>%s</Cube>
+                </gesmes:Envelope>""".formatted(new TreeMap<>(dollars).descendingMap().entrySet().stream()
+                .map(day -> ofDay(day.getKey(), day.getValue())).collect(Collectors.joining()));
+    }
+
+    private static String ofDay(LocalDate date, String dollars) {
+        return """
                 \t\t<Cube time='%s'>
                 \t\t\t<Cube currency='USD' rate='%s'/>
                 \t\t\t<Cube currency='JPY' rate='173.21'/>
@@ -39,9 +57,7 @@ public class DailyRatesUTest {
                 \t\t\t<Cube currency='RON' rate='5.3489'/>
                 \t\t\t<Cube currency='SEK' rate='11.2380'/>
                 \t\t\t<Cube currency='CHF' rate='0.9249'/>
-                \t\t</Cube>
-                \t</Cube>
-                </gesmes:Envelope>""".formatted(date, dollars);
+                \t\t</Cube>""".formatted(date, dollars);
     }
 
     private static DailyRates read(String file) {
@@ -60,11 +76,27 @@ public class DailyRatesUTest {
                 "CHF", new BigDecimal("0.9249")));
     }
 
+    @Test
+    @DisplayName("The file with the last 90 days gives them from the oldest to the latest")
+    void whenTheFileHasSeveralDays_thenTheyAreInOrder() {
+        LocalDate day = LocalDate.of(2026, 12, 24);
+        byte[] file = published(Map.of(day, "1.0695", day.minusDays(1), "1.0682", day.minusDays(2), "1.0701"))
+                .getBytes(StandardCharsets.UTF_8);
+
+        assertThat(DailyRates.readAll(file)).extracting(DailyRates::date, rates -> rates.perEuro().get("USD"))
+                .containsExactly(
+                        tuple(day.minusDays(2), new BigDecimal("1.0701")),
+                        tuple(day.minusDays(1), new BigDecimal("1.0682")),
+                        tuple(day, new BigDecimal("1.0695")));
+        assertThat(DailyRates.read(file)).isEqualTo(DailyRates.readAll(file).get(2));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "",
             "Service unavailable",
             "<html><body>We are updating our website</body></html>",
+            "<Cube><Cube><Cube currency='USD' rate='1.07'/></Cube></Cube>",
             "<Cube><Cube time='tomorrow'><Cube currency='USD' rate='1.07'/></Cube></Cube>",
             "<Cube><Cube time='2026-12-24'><Cube currency='USD' rate='N/A'/></Cube></Cube>",
             "<Cube><Cube time='2026-12-24'><Cube currency='USD' rate='1.07'/>"

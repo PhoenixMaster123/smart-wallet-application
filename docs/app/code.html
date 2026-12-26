@@ -6,18 +6,18 @@
   <title>Enter your code - Smart Wallet</title>
   <meta name="theme-color" content="#1c1850" data-dark="#241f68">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.17.0"></script>
+  <script src="js/theme.js?v=2.18.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.17.0">
-  <link rel="stylesheet" href="css/base.css?v=2.17.0">
-  <link rel="stylesheet" href="css/components.css?v=2.17.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.17.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.17.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.18.0">
+  <link rel="stylesheet" href="css/base.css?v=2.18.0">
+  <link rel="stylesheet" href="css/components.css?v=2.18.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.18.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.18.0">
 </head>
 <body class="sign">
 <div class="sign-side">
-  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.17.0#mark"></use></svg>Smart Wallet</a>
+  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.18.0#mark"></use></svg>Smart Wallet</a>
   <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
     <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
     <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
@@ -47,8 +47,8 @@
   </div>
 </main>
 <script type="module">
-  import { enterCode, pendingUser, showCode } from './js/security.js?v=2.17.0';
-  import { onSubmit, open } from './js/ui.js?v=2.17.0';
+  import { enterCode, pendingUser, showCode } from './js/security.js?v=2.18.0';
+  import { onSubmit, open } from './js/ui.js?v=2.18.0';
 
   if (pendingUser()) {
     showCode(pendingUser(), 'code');
@@ -67,6 +67,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.17.0" defer></script>
+<script src="js/app.js?v=2.18.0" defer></script>
 </body>
 </html>

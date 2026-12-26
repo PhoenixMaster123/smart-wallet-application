@@ -19,6 +19,9 @@ public final class CentralBankStub {
 
     private volatile String file;
 
+    /** The file with the last 90 days. */
+    private volatile String recent;
+
     private volatile boolean silent;
 
     public CentralBankStub() {
@@ -27,12 +30,15 @@ public final class CentralBankStub {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        server.createContext("/stats/eurofxref/eurofxref-daily.xml", this::answer);
+        server.createContext("/stats/eurofxref/eurofxref-daily.xml", exchange -> {
+            requests.incrementAndGet();
+            answer(exchange, file);
+        });
+        server.createContext("/stats/eurofxref/eurofxref-hist-90d.xml", exchange -> answer(exchange, recent));
         server.start();
     }
 
-    private void answer(HttpExchange exchange) throws IOException {
-        requests.incrementAndGet();
+    private void answer(HttpExchange exchange, String file) throws IOException {
         if (silent) {
             // The connection stays open, and nothing ever comes
             return;
@@ -47,6 +53,11 @@ public final class CentralBankStub {
     public void publish(String newFile) {
         silent = false;
         file = newFile;
+    }
+
+    /** @param newFile null if it cannot be loaded */
+    public void publishRecent(String newFile) {
+        recent = newFile;
     }
 
     public void stopAnswering() {

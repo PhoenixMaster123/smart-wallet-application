@@ -11,8 +11,10 @@
 //   data-reveal        shows what was typed into the password field before it, or hides it
 //   data-open-now      on a dialog: open it as soon as the page loads, which is
 //                      how a form that came back with errors is shown again
-//   data-live="id"     on a form: asks the server for the page again whenever a field
-//                      changes, and shows its new version of the element with that id
+//   data-live="a b"    on a form: asks the server for the page again whenever a field
+//                      changes, and shows its new version of the elements with these ids
+//   data-days="id"     on the slider of a chart: shows the day it stands at. The rows of
+//                      the table body with that id are the days, the latest one first
 //
 // A link can lead to a dialog as well: /wallets?open=open-wallet
 
@@ -56,6 +58,18 @@ function reveal(button, shown) {
   symbol.setAttribute('href', symbol.getAttribute('href').replace(/#.*/, shown ? '#eye-off' : '#eye'));
 }
 
+/** Puts the mark of a chart on one of its days, and writes above it which one that is. */
+function showDay(slider, day) {
+  slider.value = day;
+  const row = document.getElementById(slider.dataset.days).rows[slider.max - slider.value];
+  const [date, rate] = [...row.cells].map((cell) => cell.textContent);
+  slider.parentElement.style.setProperty('--x', row.dataset.x);
+  slider.parentElement.style.setProperty('--y', row.dataset.y);
+  slider.setAttribute('aria-valuetext', `${date}: ${rate}`);
+  document.getElementById('rate-shown').textContent = rate;
+  document.getElementById('rate-day').textContent = date;
+}
+
 /** Shows which of the buttons for a list are already in it. */
 function mark(field) {
   document.querySelectorAll(`[data-add="${CSS.escape(field.id)}"]`).forEach((button) => {
@@ -65,6 +79,12 @@ function mark(field) {
 
 document.addEventListener('pointerdown', (event) => {
   pressedBeside = isBeside(event);
+  // A finger that was lifted from a chart leaves its day there to be read, until something else is touched.
+  document.querySelectorAll('[data-days]').forEach((slider) => {
+    if (slider !== event.target) {
+      showDay(slider, slider.max);
+    }
+  });
 });
 
 document.addEventListener('click', async (event) => {
@@ -148,7 +168,24 @@ document.addEventListener('input', (event) => {
   if (event.target.id) {
     mark(event.target);
   }
+  if (event.target.matches('[data-days]')) {
+    showDay(event.target, event.target.value);
+  }
 });
+
+// The mouse or a finger on a chart shows the day under it, and the mouse leaves it as it was.
+document.addEventListener('pointermove', (event) => {
+  if (event.target.matches('[data-days]')) {
+    const { left, width } = event.target.getBoundingClientRect();
+    showDay(event.target, Math.round(((event.clientX - left) / width) * event.target.max));
+  }
+});
+
+['pointerout', 'focusout'].forEach((kind) => document.addEventListener(kind, (event) => {
+  if (event.target.matches('[data-days]') && event.pointerType !== 'touch') {
+    showDay(event.target, event.target.max);
+  }
+}));
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') {
@@ -201,8 +238,23 @@ window.addEventListener('pageshow', () => {
   document.querySelectorAll('form[data-sent]').forEach((form) => delete form.dataset.sent);
 });
 
+/** Replaces a part of the page. What is open or in use there stays that way. */
+function renew(part, fresh) {
+  if (part.querySelector('dialog[open]')) {
+    return;
+  }
+  const kind = document.activeElement.localName;
+  const place = [...part.querySelectorAll(kind)].indexOf(document.activeElement);
+  const open = part.querySelector('details')?.open;
+  part.replaceChildren(...fresh.childNodes);
+  if (open) {
+    part.querySelector('details')?.setAttribute('open', '');
+  }
+  part.querySelectorAll(kind)[place]?.focus();
+}
+
 document.querySelectorAll('form[data-live]').forEach((form) => {
-  const part = document.getElementById(form.dataset.live);
+  const parts = form.dataset.live.split(' ').map((id) => document.getElementById(id));
   let waiting;
   let asking;
 
@@ -213,14 +265,8 @@ document.querySelectorAll('form[data-live]').forEach((form) => {
     try {
       const answer = await fetch(`${form.action}?${new URLSearchParams(typed)}`, { signal: asking.signal });
       const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
-      const fresh = page.getElementById(part.id);
-      if (fresh) {
-        const focused = part.contains(document.activeElement);
-        part.replaceChildren(...fresh.childNodes);
-        if (focused) {
-          part.querySelector('button')?.focus();
-        }
-      }
+      parts.filter((part) => page.getElementById(part.id))
+        .forEach((part) => renew(part, page.getElementById(part.id)));
     } catch {
       // Overtaken by the next change, or offline: the server checks everything again anyway.
     }

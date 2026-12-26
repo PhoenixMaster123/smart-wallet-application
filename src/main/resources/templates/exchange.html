@@ -4,63 +4,150 @@
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
-    <section class="panel narrow" th:if="${possible}">
-        <form class="form" method="post" th:action="@{/exchange}" th:object="${exchangeRequest}" data-live="quote" novalidate>
-            <div class="field">
-                <label for="amount">Amount</label>
-                <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
-                       th:field="*{amount}" th:aria-invalid="${#fields.hasErrors('amount')} ? 'true'" aria-describedby="amount-error">
-                <p class="error" id="amount-error" th:if="${#fields.hasErrors('amount')}" th:text="${#fields.errors('amount')[0]}">Enter an amount</p>
-            </div>
-            <div class="field">
-                <label for="from">From</label>
-                <select class="input" th:field="*{from}" th:aria-invalid="${#fields.hasErrors('from')} ? 'true'" aria-describedby="from-error">
-                    <option th:each="wallet : ${wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
-                            th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
-                </select>
-                <p class="error" id="from-error" th:if="${#fields.hasErrors('from')}" th:text="${#fields.errors('from')[0]}">Choose a wallet</p>
-            </div>
-            <button class="button button-soft button-small swap" type="button" data-swap="from to"><svg th:replace="~{fragments/parts :: icon('arrow-up-down')}"></svg>Swap</button>
-            <div class="field">
-                <label for="to">To</label>
-                <select class="input" th:field="*{to}" th:aria-invalid="${#fields.hasErrors('to')} ? 'true'" aria-describedby="to-error">
-                    <option th:each="wallet : ${wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
-                            th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Dollars, $20.00</option>
-                </select>
-                <p class="error" id="to-error" th:if="${#fields.hasErrors('to')}" th:text="${#fields.errors('to')[0]}">Choose a wallet</p>
-            </div>
+    <div class="beside">
+        <section class="panel" th:if="${possible}">
+            <form class="form" method="post" th:action="@{/exchange}" th:object="${exchangeRequest}" data-live="quote rates" novalidate>
+                <input type="hidden" name="days" th:value="${lookBack}">
+                <div class="field">
+                    <label for="amount">Amount</label>
+                    <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
+                           th:field="*{amount}" th:aria-invalid="${#fields.hasErrors('amount')} ? 'true'" aria-describedby="amount-error">
+                    <p class="error" id="amount-error" th:if="${#fields.hasErrors('amount')}" th:text="${#fields.errors('amount')[0]}">Enter an amount</p>
+                </div>
+                <div class="field">
+                    <label for="from">From</label>
+                    <select class="input" th:field="*{from}" th:aria-invalid="${#fields.hasErrors('from')} ? 'true'" aria-describedby="from-error">
+                        <option th:each="wallet : ${wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
+                                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
+                    </select>
+                    <p class="error" id="from-error" th:if="${#fields.hasErrors('from')}" th:text="${#fields.errors('from')[0]}">Choose a wallet</p>
+                </div>
+                <button class="button button-soft button-small swap" type="button" data-swap="from to"><svg th:replace="~{fragments/parts :: icon('arrow-up-down')}"></svg>Swap</button>
+                <div class="field">
+                    <label for="to">To</label>
+                    <select class="input" th:field="*{to}" th:aria-invalid="${#fields.hasErrors('to')} ? 'true'" aria-describedby="to-error">
+                        <option th:each="wallet : ${wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
+                                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Dollars, $20.00</option>
+                    </select>
+                    <p class="error" id="to-error" th:if="${#fields.hasErrors('to')}" th:text="${#fields.errors('to')[0]}">Choose a wallet</p>
+                </div>
 
-            <!--/* app.js asks for this part again whenever something above changes. */-->
-            <div class="quote" id="quote" aria-live="polite">
-                <p class="notice notice-plain" th:if="${#fields.hasErrors('quoted')}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="${#fields.errors('quoted')[0]}">Check the rate and the fee, then confirm.</span></p>
-                <p class="muted" th:if="${quote == null}">Choose two different wallets to see what you get.</p>
-                <dl class="facts" th:if="${quote != null and (quote.converted or ready)}">
-                    <div th:if="${quote.converted}"><dt>Rate</dt><dd class="num" th:text="${@format.rate(quote.rate, quote.from, quote.to)}">1 EUR = 1.0695 USD</dd></div>
-                    <div th:if="${ready and quote.converted}"><dt th:text="|Fee (${plan.exchangeFeeLabel})|">Fee (0.5%)</dt><dd class="num" th:text="${@format.money(quote.fee, quote.from)}">€0.50</dd></div>
-                    <div th:if="${ready and !quote.converted}"><dt>Fee</dt><dd>No fee</dd></div>
-                    <div th:if="${ready}"><dt>You get</dt><dd class="num"><strong th:text="${@format.money(quote.received, quote.to)}">$106.41</strong></dd></div>
+                <!--/* app.js asks for this part again whenever something above changes, and for the one beside it. */-->
+                <div class="quote" id="quote" aria-live="polite">
+                    <p class="notice notice-plain" th:if="${#fields.hasErrors('quoted')}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="${#fields.errors('quoted')[0]}">Check the rate and the fee, then confirm.</span></p>
+                    <p class="muted" th:if="${quote == null}">Choose two different wallets to see what you get.</p>
+                    <dl class="facts" th:if="${quote != null and (quote.converted or ready)}">
+                        <div th:if="${quote.converted}"><dt>Rate</dt><dd class="num" th:text="${@format.rate(quote.rate, quote.from, quote.to)}">1 EUR = 1.0695 USD</dd></div>
+                        <div th:if="${ready and quote.converted}"><dt th:text="|Fee (${plan.exchangeFeeLabel})|">Fee (0.5%)</dt><dd class="num" th:text="${@format.money(quote.fee, quote.from)}">€0.50</dd></div>
+                        <div th:if="${ready and !quote.converted}"><dt>Fee</dt><dd>No fee</dd></div>
+                        <div th:if="${ready}"><dt>You get</dt><dd class="num"><strong th:text="${@format.money(quote.received, quote.to)}">$106.41</strong></dd></div>
+                    </dl>
+                    <p class="error" th:if="${tooMuch and !#fields.hasErrors('amount')}">There is not that much in this wallet.</p>
+                    <input type="hidden" name="quoted" th:if="${ready}" th:value="${quote.received}">
+                    <button class="button button-wide" type="submit"
+                            th:text="${ready} ? |${quote.converted ? 'Exchange' : 'Move'} ${@format.money(quote.amount, quote.from)}| : 'Exchange'">Exchange €100.00</button>
+                    <p class="hint" th:if="${quote != null and quote.converted}" th:text="|European Central Bank rates of ${@format.date(ratesDate)}|">European Central Bank rates of 24 Dec 2026</p>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel" th:unless="${possible}" th:with="frozen=${#lists.size(wallets) gt 1}">
+            <div class="empty">
+                <svg th:replace="~{fragments/parts :: icon('repeat')}"></svg>
+                <h2>It takes two wallets to exchange money</h2>
+                <p th:if="${frozen}">Unfreeze another one of yours, so there is somewhere for the money to go.</p>
+                <a class="button" th:if="${frozen}" th:href="@{/wallets}">See your wallets</a>
+                <p th:if="${!frozen and canOpen}">Open another one in the currency you want.</p>
+                <a class="button" th:if="${!frozen and canOpen}" th:href="@{/wallets(open='open-wallet')}">Open another wallet</a>
+                <p th:if="${!frozen and !canOpen}" th:text="|Your ${plan.displayName} plan includes ${plan.walletLimitLabel}. With a larger one you can open another in the currency you want.|">Your Standard plan includes 1 wallet.</p>
+                <a class="button" th:if="${!frozen and !canOpen}" th:href="@{/subscriptions}">See larger plans</a>
+            </div>
+        </section>
+
+        <div class="stack rates" id="rates">
+            <section class="panel" th:unless="${possible}">
+                <h2 th:text="|What 1 ${own} buys|">What 1 EUR buys</h2>
+                <dl class="facts after">
+                    <div th:each="other : ${others}"><dt th:text="${@format.name(other.key)}">US Dollar (USD)</dt><dd class="num" th:text="${@format.rate(other.value)}">1.0695</dd></div>
                 </dl>
-                <p class="error" th:if="${tooMuch and !#fields.hasErrors('amount')}">There is not that much in this wallet.</p>
-                <input type="hidden" name="quoted" th:if="${ready}" th:value="${quote.received}">
-                <button class="button button-wide" type="submit"
-                        th:text="${ready} ? |${quote.converted ? 'Exchange' : 'Move'} ${@format.money(quote.amount, quote.from)}| : 'Exchange'">Exchange €100.00</button>
-                <p class="hint" th:if="${quote != null and quote.converted}" th:text="|European Central Bank rates of ${@format.date(ratesDate)}|">European Central Bank rates of 24 Dec 2026</p>
-            </div>
-        </form>
-    </section>
+                <p class="hint after" th:text="|European Central Bank rates of ${@format.date(ratesDate)}|">European Central Bank rates of 24 Dec 2026</p>
+            </section>
 
-    <section class="panel narrow" th:unless="${possible}" th:with="frozen=${#lists.size(wallets) gt 1}">
-        <div class="empty">
-            <svg th:replace="~{fragments/parts :: icon('repeat')}"></svg>
-            <h2>It takes two wallets to exchange money</h2>
-            <p th:if="${frozen}">Unfreeze another one of yours, so there is somewhere for the money to go.</p>
-            <a class="button" th:if="${frozen}" th:href="@{/wallets}">See your wallets</a>
-            <p th:if="${!frozen and canOpen}">Open another one in the currency you want.</p>
-            <a class="button" th:if="${!frozen and canOpen}" th:href="@{/wallets(open='open-wallet')}">Open another wallet</a>
-            <p th:if="${!frozen and !canOpen}" th:text="|Your ${plan.displayName} plan includes ${plan.walletLimitLabel}. With a larger one you can open another in the currency you want.|">Your Standard plan includes 1 wallet.</p>
-            <a class="button" th:if="${!frozen and !canOpen}" th:href="@{/subscriptions}">See larger plans</a>
+            <section class="panel" th:if="${chart != null}">
+                <div class="panel-head">
+                    <h2 th:text="|1 ${quote.from} in ${quote.to}|">1 EUR in USD</h2>
+                    <nav class="segments" aria-label="Period">
+                        <a th:each="days : ${lookBacks}" th:aria-current="${days == lookBack} ? 'true'" th:text="|${days} days|"
+                           th:href="@{/exchange(from=${exchangeRequest.from},to=${exchangeRequest.to},amount=${ready ? exchangeRequest.amount : ''},days=${days})} + '#rates'">30 days</a>
+                    </nav>
+                </div>
+                <p class="rate"><strong class="num" id="rate-shown" th:text="${@format.rate(chart.now.rate)}">1.0695</strong>
+                    <span id="rate-day" th:text="${@format.date(chart.now.date)}">24 Dec 2026</span></p>
+
+                <!--/* A line for the eye, and a slider that goes from day to day. The table has the same numbers. */-->
+                <div class="line" th:styleappend="|--x: ${chart.now.x}; --y: ${chart.now.y}|">
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path th:d="${chart.path}" d="M0 80 L50 20 L100 40"></path></svg>
+                    <input type="range" min="0" th:max="${chart.earlier}" th:value="${chart.earlier}" data-days="rate-days" aria-label="Day"
+                           th:aria-valuetext="|${@format.date(chart.now.date)}: ${@format.rate(chart.now.rate)}|">
+                </div>
+                <p class="line-ends" aria-hidden="true"><span th:text="${@format.dayAndMonth(chart.days[0].date)}">24 Nov</span><span th:text="${@format.dayAndMonth(chart.now.date)}">24 Dec</span></p>
+
+                <p class="after" th:if="${chart.worse == 0}" th:text="|1 ${quote.from} has not bought less ${quote.to} in these ${lookBack} days.|">1 EUR has not bought less USD in these 30 days.</p>
+                <p class="after" th:if="${chart.worse > 0}" th:text="|1 ${quote.from} buys more ${quote.to} than on ${chart.worse == chart.earlier ? 'any' : chart.worse} of the ${chart.earlier} days before.|">1 EUR buys more USD than on 14 of the 20 days before.</p>
+                <dl class="figures after">
+                    <div class="figure"><dt th:text="|Lowest, ${@format.dayAndMonth(chart.lowest.date)}|">Lowest, 3 Dec</dt><dd class="num" th:text="${@format.rate(chart.lowest.rate)}">1.0512</dd></div>
+                    <div class="figure"><dt th:text="|Highest, ${@format.dayAndMonth(chart.highest.date)}|">Highest, 20 Dec</dt><dd class="num" th:text="${@format.rate(chart.highest.rate)}">1.0711</dd></div>
+                    <div class="figure"><dt th:text="|In ${lookBack} days|">In 30 days</dt><dd class="num" th:text="${@format.change(chart.change)}">+1.2%</dd></div>
+                </dl>
+                <details class="more">
+                    <summary>Show as a table</summary>
+                    <div class="table-wrap table-long" tabindex="0" role="region" aria-label="Rates by day">
+                        <table class="table">
+                            <thead><tr><th scope="col">Day</th><th scope="col" class="num" th:text="${@format.code(quote.to)}">USD</th></tr></thead>
+                            <tbody id="rate-days">
+                            <tr th:each="number : ${#numbers.sequence(chart.earlier, 0, -1)}" th:with="day=${chart.days[number]}" th:data-x="${day.x}" th:data-y="${day.y}"><td th:text="${@format.date(day.date)}">24 Dec 2026</td><td class="num" th:text="${@format.rate(day.rate)}">1.0695</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
+            <section class="panel" th:if="${watchable or !watched.empty}">
+                <div class="panel-head">
+                    <h2>Rate alerts</h2>
+                    <button class="button button-soft button-small" type="button" data-open="rate-alert" th:if="${watchable}">Add an alert</button>
+                </div>
+                <p class="muted" th:if="${watched.empty}" th:text="|Get a notification when 1 ${quote.from} is worth what you want.|">Get a notification when 1 EUR is worth what you want.</p>
+                <div class="rows" th:unless="${watched.empty}">
+                    <div class="row" th:each="rate : ${watched}" th:with="alert=${rate.alert}">
+                        <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon('bell-ring')}"></svg></span>
+                        <span class="row-text">
+                            <strong th:text="${@format.exactRate(alert.target, alert.fromCurrency, alert.toCurrency)}">1 EUR = 1.1 USD</strong>
+                            <span th:text="|${alert.rising ? 'When it rises, now' : 'When it falls, now'} ${@format.rate(rate.now)}|">When it rises, now 1.0695</span>
+                        </span>
+                        <form method="post" th:action="@{/exchange/alerts/{id}(id=${alert.id})}" th:method="delete">
+                            <input type="hidden" name="from" th:if="${exchangeRequest.from != null}" th:value="${exchangeRequest.from}">
+                            <input type="hidden" name="to" th:if="${exchangeRequest.to != null}" th:value="${exchangeRequest.to}">
+                            <input type="hidden" name="days" th:value="${lookBack}">
+                            <button class="button button-soft button-small" type="submit" th:aria-label="|Delete the alert for ${@format.exactRate(alert.target, alert.fromCurrency, alert.toCurrency)}|">Delete</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <dialog class="dialog" id="rate-alert" aria-labelledby="rate-alert-title" th:if="${watchable}" th:data-open-now="${rejected.isFor('rate-alert')} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head('rate-alert', 'New rate alert')}"></div>
+                <form class="form" method="post" th:action="@{/exchange/alerts}" novalidate>
+                    <input type="hidden" name="from" th:value="${exchangeRequest.from}">
+                    <input type="hidden" name="to" th:value="${exchangeRequest.to}">
+                    <input type="hidden" name="days" th:value="${lookBack}">
+                    <div th:replace="~{fragments/forms :: amount('rate-alert', 'rate', |${quote.to} for 1 ${quote.from}|)}"></div>
+                    <p class="hint" th:text="|It is ${@format.rate(quote.rate)} now. You get one notification when it is there.|">It is 1.0695 now. You get one notification when it is there.</p>
+                    <button class="button button-wide" type="submit">Add alert</button>
+                </form>
+            </dialog>
         </div>
-    </section>
+    </div>
 </main>
 </body>
 </html>

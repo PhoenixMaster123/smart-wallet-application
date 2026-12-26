@@ -182,6 +182,14 @@ Every currency with a rate in that file can be chosen for a wallet. Set
 `exchange.live=false` to stay with these rates and send no requests. The demo always
 does: it has a copy of them in `docs/app/js/rates.js`, and a test compares the two.
 
+The exchange page shows how a rate has moved in the last 30 or 90 days. That comes
+from a second file of the bank, which is only loaded when there are new rates and is
+kept in memory. Without it the page has no chart, and everything else works. People
+can also ask to be told when a rate gets somewhere. `ExchangeRatesJob` looks for
+those alerts after it has loaded the rates. Telling somebody and deleting their alert
+is one transaction, so everybody is told once. With `exchange.live=false` the page
+offers no alerts, because the rates never change.
+
 Every payment is stored with what it was worth in euros at that time, so budgets,
 analytics and reports do not change with the rates. A price that the page has
 converted is only charged if the rates are still the same.
@@ -287,7 +295,7 @@ Packages are organised by feature rather than by layer.
 | `app.pocket` | Money put aside from a wallet, with an optional target |
 | `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.schedule` | Transfers that are made later, once or again and again |
-| `app.exchange` | Exchange rates, and moving money between a user's own wallets |
+| `app.exchange` | Exchange rates, how they have moved, alerts, and moving money between a user's own wallets |
 | `app.analytics` | Reads transactions back as a spending summary |
 | `app.budget` | The most to spend in a month, compared with that summary |
 | `app.report` | Totals over everybody, for administrators |

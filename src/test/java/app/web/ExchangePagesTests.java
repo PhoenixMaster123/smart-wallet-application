@@ -1,5 +1,8 @@
 package app.web;
 
+import app.exchange.model.RateAlert;
+import app.exchange.repository.RateAlertRepository;
+import app.exchange.service.RateAlertService;
 import app.job.ExchangeRatesJob;
 import app.subscription.model.SubscriptionPeriod;
 import app.subscription.model.SubscriptionType;
@@ -22,6 +25,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
@@ -43,6 +47,12 @@ public class ExchangePagesTests extends SignedInPages {
 
     @Autowired
     private TransactionService transactionService;
+
+    @Autowired
+    private RateAlertService alertService;
+
+    @Autowired
+    private RateAlertRepository alertRepository;
 
     /** On the Premium plan, with €200.00 in Vault Zero and nothing in Dollars. */
     private User anna;
@@ -242,9 +252,52 @@ public class ExchangePagesTests extends SignedInPages {
     }
 
     @Test
+    @DisplayName("If the rates never change there is nothing to wait for, but earlier alerts can still be deleted")
+    void whenLiveRatesAreOff_thenNoAlertsAreOffered() throws Exception {
+        assertThat(page("/exchange", anna)).doesNotContain("Rate alerts", "Add an alert");
+
+        alertService.create(anna, EUR, USD, new BigDecimal("1.1"));
+        alertService.create(boris, USD, EUR, new BigDecimal("0.9"));
+
+        assertThat(page("/exchange", anna)).contains("Rate alerts", "1 EUR = 1.1 USD", "When it rises, now 1.0695",
+                "Delete the alert for 1 EUR = 1.1 USD").doesNotContain("Add an alert", "0.9");
+        // With only one wallet there is no form, but still the list
+        assertThat(page("/exchange", boris)).contains("1 USD = 0.9 EUR", "When it falls, now 0.93502");
+    }
+
+    @Test
+    @DisplayName("An alert for a currency that was taken off the configuration rests, and does not stop the others")
+    void whenACurrencyIsNoLongerOnOffer_thenItsAlertsRest() throws Exception {
+        for (String gone : List.of("JPY", "EUR")) {
+            alertRepository.save(RateAlert.builder().owner(boris).fromCurrency(Currency.getInstance(gone))
+                    .toCurrency(gone.equals("JPY") ? EUR : Currency.getInstance("JPY"))
+                    .target(BigDecimal.ONE).rising(false).createdOn(LocalDateTime.now()).build());
+        }
+        UUID reached = alertRepository.save(RateAlert.builder().owner(boris).fromCurrency(EUR).toCurrency(USD)
+                .target(BigDecimal.ONE).rising(true).createdOn(LocalDateTime.now()).build()).getId();
+        forget();
+
+        assertThat(alertService.getReached()).containsExactly(reached);
+        assertThat(page("/exchange", boris)).contains("1 EUR = 1 USD").doesNotContain("JPY");
+    }
+
+    @Test
     void whenThereIsOnlyOneWallet_thenThePageSaysHowToGetAnother() throws Exception {
         assertThat(page("/exchange", boris)).contains("Your Standard plan includes 1 wallet", "See larger plans")
                 .doesNotContain("<form class=\"form\"");
+    }
+
+    @Test
+    @DisplayName("Whoever has only one wallet sees what its currency is worth in those they could open another in")
+    void whenThereIsOnlyOneWallet_thenThePageShowsTheRatesOfToday() throws Exception {
+        assertThat(page("/exchange", boris)).contains("What 1 EUR buys", "US Dollar (USD)</dt><dd class=\"num\">1.0695<",
+                "British Pound (GBP)</dt><dd class=\"num\">0.83718<", "European Central Bank rates of 24 Dec 2026")
+                .doesNotContain("Euro (EUR)");
+        assertThat(page("/exchange", anna)).doesNotContain("What 1 EUR buys");
+
+        walletService.setFrozen(anna, wallet(anna, "Vault Zero").getId(), true);
+        assertThat(page("/exchange", reload(anna))).contains("What 1 USD buys", "Euro (EUR)</dt><dd class=\"num\">0.93502<")
+                .doesNotContain("US Dollar (USD)");
     }
 
     @Test
