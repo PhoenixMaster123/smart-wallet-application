@@ -2,9 +2,9 @@
 
 import {
   CATEGORIES, PLANS, rows, shareOut, sumBy, weeklyChart,
-} from './store.js?v=2.13.0';
-import { SPENDING } from './budgets.js?v=2.13.0';
-import { inEuro } from './rates.js?v=2.13.0';
+} from './store.js?v=2.14.0';
+import { SPENDING } from './budgets.js?v=2.14.0';
+import { inEuro } from './rates.js?v=2.14.0';
 
 // With today
 const DAYS = 30;
@@ -47,8 +47,7 @@ export function platformReport() {
   const recent = ({ createdOn }) => new Date(createdOn) >= firstDay;
 
   const users = rows('users');
-  const subscriptions = rows('subscriptions');
-  const active = subscriptions.filter(({ status }) => status === 'ACTIVE');
+  const active = rows('subscriptions').filter(({ status }) => status === 'ACTIVE');
   const currencies = currenciesHeld();
   const payments = rows('transactions').filter((t) => t.type === 'WITHDRAWAL' && SPENDING.includes(t.category) && recent(t));
   const settled = payments.filter(({ status }) => status === 'SUCCEEDED');
@@ -77,6 +76,7 @@ export function platformReport() {
       const count = active.filter((subscription) => subscription.type === type).length;
       return { name, count, share: partOf(count, active.length) };
     }),
-    paidForPlans: sum(subscriptions.filter(recent).map(({ price }) => price)),
+    paidForPlans: sum(settled.filter(({ category }) => category === 'SUBSCRIPTION')
+      .map(({ amount, currency }) => inEuro(amount, currency))),
   };
 }

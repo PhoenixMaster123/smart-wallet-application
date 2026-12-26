@@ -6,29 +6,62 @@
   <title>Plans - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.13.0"></script>
+  <script src="js/theme.js?v=2.14.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
-  <link rel="stylesheet" href="css/base.css?v=2.13.0">
-  <link rel="stylesheet" href="css/components.css?v=2.13.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.14.0">
+  <link rel="stylesheet" href="css/base.css?v=2.14.0">
+  <link rel="stylesheet" href="css/components.css?v=2.14.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.14.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, activeSubscriptionOf, exchangeFeeLabel, upgrade, currentUser, PLANS } from './js/store.js?v=2.13.0';
-  import { page, html, icon, walletOptions, onSubmit, open } from './js/ui.js?v=2.13.0';
-  import { money } from './js/format.js?v=2.13.0';
-  import { priceIn } from './js/rates.js?v=2.13.0';
+  import { walletsOf, activeSubscriptionOf, exchangeFeeLabel, upgrade, currentUser, refresh, PLANS } from './js/store.js?v=2.14.0';
+  import { page, html, icon, walletOptions, onSubmit, open } from './js/ui.js?v=2.14.0';
+  import { nextPayment, setRenewal } from './js/plans.js?v=2.14.0';
+  import { date, money } from './js/format.js?v=2.14.0';
+  import { priceIn } from './js/rates.js?v=2.14.0';
 
-  const period = new URLSearchParams(window.location.search).get('period') === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
-  const every = period === 'YEARLY' ? 'a year' : 'a month';
+  /** The one that was chosen, or the one that is paid now. */
+  function periodShown(active) {
+    const chosen = new URLSearchParams(window.location.search).get('period');
+    return ['MONTHLY', 'YEARLY'].includes(chosen) ? chosen : (active.price > 0 && active.period) || 'MONTHLY';
+  }
+
+  function warning(text) {
+    return html`<p class="notice notice-loss after">${icon('circle-alert')}<span>${text}</span></p>`;
+  }
+
+  /** What happens to the plan on its last day. */
+  function outlook(active, current) {
+    const { price, wallet, amount, frozen, covered } = nextPayment(active);
+    const renews = active.renewalAllowed;
+    return html`
+      <section class="panel" aria-labelledby="own-title">
+        <div class="panel-head">
+          <h2 id="own-title">Your ${current.name} plan</h2>
+          <form data-do="${renews ? 'stop' : 'renew'}"><button class="button button-soft button-small" type="submit">Turn ${renews ? 'off' : 'on'} renewal</button></form>
+        </div>
+        ${renews ? html`
+          <p>Renews on ${date(active.expiryOn)}.</p>
+          <p class="muted">${money(price)} will be taken from ${wallet.nickname}${wallet.currency !== 'EUR' && `, at today’s rate that is ${money(amount, wallet.currency)}`}.</p>
+          ${frozen ? warning(`${wallet.nickname} is frozen. Unfreeze it until then, or the plan ends.`)
+            : !covered && warning(`There is only ${money(wallet.balance, wallet.currency)} in ${wallet.nickname}. Add money until then, or the plan ends.`)}`
+          : html`
+          <p>Ends on ${date(active.expiryOn)}.</p>
+          <p class="muted">You have the Standard plan from then on.</p>`}
+      </section>`;
+  }
 
   page('Plans', 'subscriptions', (user) => {
     const active = activeSubscriptionOf(user.id);
     const current = PLANS.find(({ type }) => type === active.type);
+    const period = periodShown(active);
+    const every = period === 'YEARLY' ? 'a year' : 'a month';
 
     return html`
+      ${active.price > 0 && outlook(active, current)}
+
       <nav class="segments" aria-label="Billing period">
         <a href="subscriptions.html?period=MONTHLY" ${period === 'MONTHLY' && html`aria-current="true"`}>Monthly</a>
         <a href="subscriptions.html?period=YEARLY" ${period === 'YEARLY' && html`aria-current="true"`}>Yearly</a>
@@ -57,7 +90,8 @@
                     <h2 id="plan-${plan.type}-title">${action}</h2>
                     <button class="icon-button" type="button" data-close aria-label="Close">${icon('x')}</button>
                   </div>
-                  <p class="muted">Your ${current.name} plan ends as soon as you switch. ${active.price > 0 && 'Time you have already paid for is not refunded.'}</p>
+                  <p class="muted">Your ${current.name} plan ends as soon as you switch.${active.price > 0 && html` Time you have already paid for is not refunded.${plan.type === 'DEFAULT'
+                    && (active.renewalAllowed ? ` To keep it until ${date(active.expiryOn)}, turn off its renewal instead.` : ` You could keep it until ${date(active.expiryOn)}.`)}`}</p>
                   <form class="form" data-do="switch">
                     <input type="hidden" name="plan" value="${plan.type}">
                     <div class="field">
@@ -80,11 +114,19 @@
       if (!wallet) {
         return { wallet: 'Choose a wallet to pay from' };
       }
-      const { transaction, error } = upgrade(currentUser(), plan, period, wallet);
+      const { transaction, error } = upgrade(currentUser(), plan, periodShown(activeSubscriptionOf(currentUser().id)), wallet);
       return error ? { wallet: error } : open(`transaction.html?id=${encodeURIComponent(transaction.id)}`);
+    },
+    stop() {
+      const { name, lastDay } = setRenewal(currentUser(), false);
+      refresh(`Your ${name} plan is not paid again. You keep it until ${date(lastDay)}.`);
+    },
+    renew() {
+      const { name, lastDay } = setRenewal(currentUser(), true);
+      refresh(`Your ${name} plan is paid again on ${date(lastDay)}.`);
     },
   });
 </script>
-<script src="js/app.js?v=2.13.0" defer></script>
+<script src="js/app.js?v=2.14.0" defer></script>
 </body>
 </html>

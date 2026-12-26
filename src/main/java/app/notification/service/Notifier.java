@@ -4,6 +4,9 @@ import app.budget.model.BudgetChange;
 import app.budget.model.BudgetProgress;
 import app.budget.model.BudgetState;
 import app.budget.service.BudgetService;
+import app.event.PlanDue;
+import app.event.PlanEnded;
+import app.event.PlanRenewed;
 import app.event.RequestAnswered;
 import app.event.RequestSent;
 import app.event.ScheduledTransferMade;
@@ -14,6 +17,10 @@ import app.notification.repository.NotificationRepository;
 import app.request.model.PaymentRequest;
 import app.request.model.PaymentRequestStatus;
 import app.request.repository.PaymentRequestRepository;
+import app.subscription.model.NextPayment;
+import app.subscription.model.Subscription;
+import app.subscription.model.SubscriptionType;
+import app.subscription.service.PlanRenewalService;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
@@ -43,20 +50,24 @@ public class Notifier {
     private static final String PAYMENT_LINK = "/transactions/%s";
     private static final String REQUEST_LINK = "/requests#%s";
     private static final String BUDGETS_LINK = "/budgets";
+    private static final String PLANS_LINK = "/subscriptions";
 
     private final NotificationRepository notificationRepository;
     private final TransactionService transactionService;
     private final PaymentRequestRepository requestRepository;
     private final BudgetService budgetService;
+    private final PlanRenewalService renewalService;
     private final ViewFormat format;
 
     @Autowired
     public Notifier(NotificationRepository notificationRepository, TransactionService transactionService,
-                    PaymentRequestRepository requestRepository, BudgetService budgetService, ViewFormat format) {
+                    PaymentRequestRepository requestRepository, BudgetService budgetService,
+                    PlanRenewalService renewalService, ViewFormat format) {
         this.notificationRepository = notificationRepository;
         this.transactionService = transactionService;
         this.requestRepository = requestRepository;
         this.budgetService = budgetService;
+        this.renewalService = renewalService;
         this.format = format;
     }
 
@@ -132,6 +143,70 @@ public class Notifier {
         }
     }
 
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PlanDue event) {
+
+        Subscription plan = renewalService.getById(event.subscriptionId());
+        String name = plan.getType().getDisplayName();
+        String day = format.date(plan.getExpiryOn());
+
+        if (plan.isRenewalAllowed()) {
+            tell(plan, NotificationKind.PLAN_DUE, "Your %s plan renews on %s".formatted(name, day),
+                    describe(renewalService.getNextPayment(plan)));
+        } else {
+            tell(plan, NotificationKind.PLAN_DUE, "Your %s plan ends on %s".formatted(name, day),
+                    "You have the %s plan from then on. Turn on the renewal to keep %s.".formatted(
+                            SubscriptionType.DEFAULT.getDisplayName(), name));
+        }
+    }
+
+    private String describe(NextPayment payment) {
+
+        String problem = "";
+        if (payment.isFrozen()) {
+            problem = " It is still frozen.";
+        } else if (!payment.isCovered()) {
+            problem = " There is not enough in it yet.";
+        }
+
+        return "%s will be taken from %s.%s".formatted(
+                format.euro(payment.price()), payment.wallet().getNickname(), problem);
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PlanRenewed event) {
+
+        Subscription plan = renewalService.getById(event.subscriptionId());
+        Transaction payment = transactionService.getById(event.transactionId());
+
+        tell(payment, NotificationKind.PLAN_RENEWED,
+                "Your %s plan goes on until %s".formatted(
+                        plan.getType().getDisplayName(), format.date(plan.getExpiryOn())),
+                "%s was paid for it.".formatted(amountOf(payment)));
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PlanEnded event) {
+
+        Subscription plan = renewalService.getById(event.subscriptionId());
+        String title = "Your %s plan has ended".formatted(plan.getType().getDisplayName());
+        String now = "You have the %s plan now.".formatted(SubscriptionType.DEFAULT.getDisplayName());
+
+        if (event.transactionId() == null) {
+            tell(plan, NotificationKind.PLAN_ENDED, title, now);
+        } else {
+            Transaction payment = transactionService.getById(event.transactionId());
+            tell(plan, NotificationKind.PLAN_UNPAID, title, "%s could not be paid: %s. %s".formatted(
+                    amountOf(payment), payment.getFailureReason(), now));
+        }
+    }
+
     private PaymentRequest getRequest(UUID id) {
         return requestRepository.findById(id).orElseThrow();
     }
@@ -171,6 +246,10 @@ public class Notifier {
 
     private void tell(Transaction about, NotificationKind kind, String title, String detail) {
         tell(about.getOwner(), kind, title, detail, PAYMENT_LINK.formatted(about.getId()), about.getCreatedOn());
+    }
+
+    private void tell(Subscription plan, NotificationKind kind, String title, String detail) {
+        tell(plan.getOwner(), kind, title, detail, PLANS_LINK, LocalDateTime.now());
     }
 
     private void tell(User owner, NotificationKind kind, String title, String detail, String link,

@@ -94,7 +94,7 @@ public class DtoMapper {
         return row.build();
     }
 
-    /** "Upgrade request for MONTHLY PREMIUM" was the charge for the Premium plan. */
+    /** "Upgrade request for MONTHLY PREMIUM" and "Renewal of MONTHLY PREMIUM" were charges for the Premium plan. */
     private static String planIn(String description) {
         for (SubscriptionType plan : SubscriptionType.values()) {
             if (description.endsWith(" " + plan.name())) {

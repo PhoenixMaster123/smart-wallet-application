@@ -82,6 +82,12 @@ public class User {
         return subscriptions.isEmpty() ? SubscriptionType.DEFAULT : subscriptions.get(0).getType();
     }
 
+    /** Money from others arrives there, and plans are paid from it. There is always exactly one. */
+    public Wallet getMainWallet() {
+        return wallets.stream().filter(Wallet::isMain).findFirst()
+                .orElseThrow(() -> new IllegalStateException("User %s has no main wallet".formatted(id)));
+    }
+
     public boolean isMultiCurrency() {
         return wallets.stream().map(Wallet::getCurrency).distinct().count() > 1;
     }

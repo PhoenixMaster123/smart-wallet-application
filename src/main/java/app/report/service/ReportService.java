@@ -81,7 +81,8 @@ public class ReportService {
                 .failedShare(CountShare.partOf(count(failed), count(payments)))
                 .reasons(reasons(failed))
                 .plans(plans())
-                .paidForPlans(reportRepository.sumPlanPrices(firstDay.atStartOfDay()))
+                .paidForPlans(inEuro(settled.stream()
+                        .filter(payment -> payment.category() == TransactionCategory.SUBSCRIPTION)))
                 .build();
     }
 

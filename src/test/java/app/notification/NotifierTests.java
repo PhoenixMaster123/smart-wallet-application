@@ -6,6 +6,7 @@ import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
+import app.job.PlanRenewalJob;
 import app.job.ScheduledTransferJob;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
@@ -16,6 +17,10 @@ import app.request.model.PaymentRequest;
 import app.request.service.PaymentRequestService;
 import app.schedule.model.Frequency;
 import app.schedule.service.ScheduledTransferService;
+import app.subscription.model.SubscriptionPeriod;
+import app.subscription.model.SubscriptionType;
+import app.subscription.service.PlanRenewalService;
+import app.subscription.service.SubscriptionService;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -30,6 +35,8 @@ import app.web.dto.PocketRequest;
 import app.web.dto.ScheduleRequest;
 import app.web.dto.SplitRequest;
 import app.web.dto.TransferRequest;
+import app.web.dto.UpgradeRequest;
+import app.web.view.ViewFormat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -76,6 +83,18 @@ public class NotifierTests extends CommittedChanges {
 
     @Autowired
     private PocketService pocketService;
+
+    @Autowired
+    private SubscriptionService subscriptionService;
+
+    @Autowired
+    private PlanRenewalService renewalService;
+
+    @Autowired
+    private PlanRenewalJob renewalJob;
+
+    @Autowired
+    private ViewFormat format;
 
     @Autowired
     private TransactionTemplate inTransaction;
@@ -336,6 +355,101 @@ public class NotifierTests extends CommittedChanges {
             assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
         });
         assertThat(toldTo(emil)).hasSize(1);
+    }
+
+    /** Switches dora to Premium and returns the day that is paid for until then. €10.01 more than that are left. */
+    private LocalDate switchToPremium() {
+        walletService.topUp(dora, walletOf(dora), new BigDecimal("29.99"));
+        subscriptionService.upgrade(dora, UpgradeRequest.builder()
+                .period(SubscriptionPeriod.MONTHLY).walletId(walletOf(dora)).build(), SubscriptionType.PREMIUM);
+        return SubscriptionPeriod.MONTHLY.after(LocalDate.now());
+    }
+
+    @Test
+    @DisplayName("Before a plan is paid again its owner is told when, how much and from which wallet. Once is enough")
+    void whenAPlanIsAboutToBeRenewed_thenItsOwnerIsTold_andAgainWhenItWas() {
+        LocalDate day = switchToPremium();
+        renewalJob.run(day.minusDays(4));
+        assertThat(toldTo(dora)).isEmpty();
+
+        renewalJob.run(day.minusDays(3));
+        renewalJob.run(day.minusDays(3));
+        renewalJob.run(day.minusDays(1));
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.PLAN_DUE);
+            assertThat(notification.getTitle()).isEqualTo("Your Premium plan renews on " + format.date(day));
+            assertThat(notification.getDetail()).isEqualTo("€19.99 will be taken from Vault Zero.");
+            assertThat(notification.getLink()).isEqualTo("/subscriptions");
+        });
+
+        renewalJob.run(day);
+
+        assertThat(toldTo(dora)).hasSize(2).first().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.PLAN_RENEWED);
+            assertThat(notification.getTitle())
+                    .isEqualTo("Your Premium plan goes on until " + format.date(day.plusMonths(1)));
+            assertThat(notification.getDetail()).isEqualTo("€19.99 was paid for it.");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
+        });
+    }
+
+    @Test
+    @DisplayName("There is still time to add money or to unfreeze the wallet, so the notification says so")
+    void whenAPlanCouldNotBePaid_thenItsOwnerIsToldInTime_andAgainWhenItHasEnded() {
+        LocalDate day = switchToPremium();
+        send(dora, emil, "20", null);
+
+        renewalJob.run(day.minusDays(3));
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> assertThat(notification.getDetail())
+                .isEqualTo("€19.99 will be taken from Vault Zero. There is not enough in it yet."));
+
+        walletService.setFrozen(dora, walletOf(dora), true);
+        renewalJob.run(day);
+
+        assertThat(toldTo(dora)).hasSize(2).first().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.PLAN_UNPAID);
+            assertThat(notification.getKind().isWarning()).isTrue();
+            assertThat(notification.getTitle()).isEqualTo("Your Premium plan has ended");
+            assertThat(notification.getDetail())
+                    .isEqualTo("€19.99 could not be paid: Inactive wallet. You have the Standard plan now.");
+            assertThat(notification.getLink()).isEqualTo("/subscriptions");
+        });
+    }
+
+    @Test
+    void whenTheMainWalletIsFrozen_thenTheNotificationSaysSo() {
+        LocalDate day = switchToPremium();
+        walletService.setFrozen(dora, walletOf(dora), true);
+
+        renewalJob.run(day.minusDays(3));
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> assertThat(notification.getDetail())
+                .isEqualTo("€19.99 will be taken from Vault Zero. It is still frozen."));
+    }
+
+    @Test
+    void whenAPlanIsNotToBeRenewed_thenItsOwnerIsToldBeforeItEnds_andWhenItHas() {
+        LocalDate day = switchToPremium();
+        renewalService.setRenewal(dora, false);
+
+        renewalJob.run(day.minusDays(3));
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.PLAN_DUE);
+            assertThat(notification.getTitle()).isEqualTo("Your Premium plan ends on " + format.date(day));
+            assertThat(notification.getDetail())
+                    .isEqualTo("You have the Standard plan from then on. Turn on the renewal to keep Premium.");
+        });
+
+        renewalJob.run(day);
+        assertThat(toldTo(dora)).hasSize(2).first().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.PLAN_ENDED);
+            assertThat(notification.getKind().isWarning()).isFalse();
+            assertThat(notification.getTitle()).isEqualTo("Your Premium plan has ended");
+            assertThat(notification.getDetail()).isEqualTo("You have the Standard plan now.");
+            assertThat(notification.getLink()).isEqualTo("/subscriptions");
+        });
     }
 
     @Test

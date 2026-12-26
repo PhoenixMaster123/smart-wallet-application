@@ -6,22 +6,22 @@
   <title>Security - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.13.0"></script>
+  <script src="js/theme.js?v=2.14.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.13.0">
-  <link rel="stylesheet" href="css/base.css?v=2.13.0">
-  <link rel="stylesheet" href="css/components.css?v=2.13.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.13.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.14.0">
+  <link rel="stylesheet" href="css/base.css?v=2.14.0">
+  <link rel="stylesheet" href="css/components.css?v=2.14.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.14.0">
 </head>
 <body>
 <script type="module">
-  import { currentUser, refresh } from './js/store.js?v=2.13.0';
+  import { currentUser, refresh } from './js/store.js?v=2.14.0';
   import {
     beginSetUp, changePassword, passwordHint, renewRecoveryCodes, takeRecoveryCodes, turnOff,
-  } from './js/security.js?v=2.13.0';
-  import { page, html, icon, confirmDialog, passwordField, onSubmit, open } from './js/ui.js?v=2.13.0';
-  import { date } from './js/format.js?v=2.13.0';
+  } from './js/security.js?v=2.14.0';
+  import { page, html, icon, confirmDialog, passwordField, onSubmit, open } from './js/ui.js?v=2.14.0';
+  import { date } from './js/format.js?v=2.14.0';
 
   function newCodes(codes) {
     return html`
@@ -92,6 +92,6 @@
     'turn-off': ({ password }) => turnOff(currentUser(), password) ?? refresh('Two-step login is off.'),
   });
 </script>
-<script src="js/app.js?v=2.13.0" defer></script>
+<script src="js/app.js?v=2.14.0" defer></script>
 </body>
 </html>

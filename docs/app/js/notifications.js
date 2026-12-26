@@ -4,10 +4,10 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, rows } from './store.js?v=2.13.0';
-import { SEEN_UNTIL } from './seed.js?v=2.13.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.13.0';
-import { money } from './format.js?v=2.13.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.14.0';
+import { SEEN_UNTIL } from './seed.js?v=2.14.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.14.0';
+import { date, money } from './format.js?v=2.14.0';
 
 const SHOWN = 50;
 
@@ -21,6 +21,10 @@ const KINDS = {
   BUDGET_REACHED: { icon: 'gauge', warning: true },
   SCHEDULE_PAID: { icon: 'calendar-clock' },
   SCHEDULE_FAILED: { icon: 'calendar-clock', warning: true },
+  PLAN_DUE: { icon: 'crown' },
+  PLAN_RENEWED: { icon: 'crown' },
+  PLAN_ENDED: { icon: 'crown' },
+  PLAN_UNPAID: { icon: 'crown', warning: true },
 };
 
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
@@ -28,7 +32,7 @@ const quote = (note) => (note ? `“${note}”` : null);
 const paymentPage = ({ id }) => `transaction.html?id=${encodeURIComponent(id)}`;
 
 /** Everybody is told once about the same thing. */
-function tell(ownerId, kind, about, { title, detail, link, createdOn }) {
+export function tell(ownerId, kind, about, { title, detail, link, createdOn = nowIso() }) {
   const { told } = rows('news');
   const id = `${kind}-${about}`;
   if (!told.some((notification) => notification.id === id)) {
@@ -75,6 +79,11 @@ function tellAboutPayment(payment) {
     } else {
       about('SCHEDULE_FAILED', `${amount} to ${counterparty} could not be sent as scheduled`, payment.failureReason);
     }
+  }
+  if (payment.renewed) {
+    const { type, until } = payment.renewed;
+    about('PLAN_RENEWED', `Your ${PLANS.find((plan) => plan.type === type).name} plan goes on until ${date(until)}`,
+      `${amount} was paid for it.`);
   }
   if (succeeded) {
     tellAboutBudgets(payment);

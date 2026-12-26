@@ -2,7 +2,29 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
       th:replace="~{fragments/layout :: page('Plans', 'subscriptions', ~{::main})}">
 <body>
-<main class="main" id="main" th:with="current=${user.subscriptions[0].type}, yearly=${period.name() == 'YEARLY'}">
+<main class="main" id="main" th:with="own=${user.subscriptions[0]}, current=${own.type}, lastDay=${@format.date(own.expiryOn)}, yearly=${period.name() == 'YEARLY'}">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <section class="panel" aria-labelledby="own-title" th:unless="${own.free}">
+        <div class="panel-head">
+            <h2 id="own-title" th:text="|Your ${current.displayName} plan|">Your Premium plan</h2>
+            <form th:action="@{/subscriptions/renewal}" th:method="put">
+                <input type="hidden" name="on" th:value="${!own.renewalAllowed}">
+                <button class="button button-soft button-small" type="submit" th:text="${own.renewalAllowed} ? 'Turn off renewal' : 'Turn on renewal'">Turn off renewal</button>
+            </form>
+        </div>
+        <th:block th:if="${own.renewalAllowed}" th:with="wallet=${nextPayment.wallet}, foreign=${@format.code(wallet.currency) != 'EUR'}">
+            <p th:text="|Renews on ${lastDay}.|">Renews on 26 Jan 2027.</p>
+            <p class="muted" th:text="|${@format.euro(nextPayment.price)} will be taken from ${wallet.nickname}${foreign ? ', at today’s rate that is ' + @format.money(nextPayment.amount, wallet.currency) : ''}.|">€19.99 will be taken from Vault Zero.</p>
+            <p class="notice notice-loss after" th:if="${nextPayment.frozen}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="|${wallet.nickname} is frozen. Unfreeze it until then, or the plan ends.|">Vault Zero is frozen.</span></p>
+            <p class="notice notice-loss after" th:unless="${nextPayment.frozen or nextPayment.covered}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="|There is only ${@format.money(wallet.balance, wallet.currency)} in ${wallet.nickname}. Add money until then, or the plan ends.|">There is only €10.00 in Vault Zero.</span></p>
+        </th:block>
+        <th:block th:unless="${own.renewalAllowed}">
+            <p th:text="|Ends on ${lastDay}.|">Ends on 26 Jan 2027.</p>
+            <p class="muted">You have the Standard plan from then on.</p>
+        </th:block>
+    </section>
+
     <nav class="segments" aria-label="Billing period">
         <a th:href="@{/subscriptions(period='MONTHLY')}" th:aria-current="${!yearly} ? 'true'">Monthly</a>
         <a th:href="@{/subscriptions(period='YEARLY')}" th:aria-current="${yearly} ? 'true'">Yearly</a>
@@ -12,11 +34,11 @@
 
     <div class="plans">
         <section class="panel plan" th:each="plan : ${plans}" th:classappend="${plan.name() == 'ULTIMATE'} ? 'plan-top'"
-                 th:with="price=${plan.priceFor(period)}, own=${plan == current and (plan.name() == 'DEFAULT' or period == user.subscriptions[0].period)},
+                 th:with="price=${plan.priceFor(period)}, chosen=${plan == current and (plan.name() == 'DEFAULT' or period == own.period)},
                           action=${plan == current ? (yearly ? 'Switch to yearly billing' : 'Switch to monthly billing') : 'Switch to ' + plan.displayName}">
             <div class="plan-head">
                 <h2 th:text="${plan.displayName}">Premium</h2>
-                <span class="badge badge-iris" th:if="${own}">Your plan</span>
+                <span class="badge badge-iris" th:if="${chosen}">Your plan</span>
             </div>
             <p><span class="plan-price num" th:text="${price.signum() == 0} ? 'Free' : ${@format.euro(price)}">€19.99</span>
                 <span class="muted" th:unless="${price.signum() == 0}" th:text="${yearly} ? 'a year' : 'a month'">a month</span></p>
@@ -27,14 +49,14 @@
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.exchangeFee.signum() == 0} ? 'No fee when you exchange money' : |${plan.exchangeFeeLabel} fee when you exchange money|">0.5% fee when you exchange money</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Spending analytics</li>
             </ul>
-            <button class="button" type="button" th:unless="${own}" th:data-open="|plan-${plan.name()}|" th:text="${action}">Switch to Premium</button>
+            <button class="button" type="button" th:unless="${chosen}" th:data-open="|plan-${plan.name()}|" th:text="${action}">Switch to Premium</button>
 
-            <dialog class="dialog" th:unless="${own}" th:id="|plan-${plan.name()}|" th:aria-labelledby="|plan-${plan.name()}-title|">
+            <dialog class="dialog" th:unless="${chosen}" th:id="|plan-${plan.name()}|" th:aria-labelledby="|plan-${plan.name()}-title|">
                 <div class="dialog-head">
                     <h2 th:id="|plan-${plan.name()}-title|" th:text="${action}">Switch to Premium</h2>
                     <button class="icon-button" type="button" data-close aria-label="Close"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
                 </div>
-                <p class="muted" th:text="|Your ${current.displayName} plan ends as soon as you switch. ${user.subscriptions[0].price.signum() == 0 ? '' : 'Time you have already paid for is not refunded.'}|">Your Standard plan ends as soon as you switch.</p>
+                <p class="muted"><th:block th:text="|Your ${current.displayName} plan ends as soon as you switch.|">Your Premium plan ends as soon as you switch.</th:block><th:block th:unless="${own.free}"> Time you have already paid for is not refunded.<th:block th:if="${plan.name() == 'DEFAULT'}" th:text="${own.renewalAllowed ? ' To keep it until ' + lastDay + ', turn off its renewal instead.' : ' You could keep it until ' + lastDay + '.'}"> You could keep it until 26 Jan 2027.</th:block></th:block></p>
                 <form class="form" th:action="@{/subscriptions}" method="post">
                     <input type="hidden" name="subscriptionType" th:value="${plan.name()}">
                     <input type="hidden" name="period" th:value="${period.name()}">

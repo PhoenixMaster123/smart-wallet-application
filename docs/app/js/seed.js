@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter } from './dates.js?v=2.13.0';
-import { convert, quote, rateOf } from './rates.js?v=2.13.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.14.0';
+import { convert, quote, rateOf } from './rates.js?v=2.14.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -34,6 +34,11 @@ function daysAhead(days) {
   date.setDate(date.getDate() + days);
   date.setHours(0, 0, 0, 0);
   return localIso(date);
+}
+
+/** The last day of a month that was paid for some days ago. */
+function monthFrom(daysAgo) {
+  return periodAfter('MONTHLY', dayOf(at(daysAgo, 0, 0)));
 }
 
 export const SEED_USERS = [
@@ -253,15 +258,15 @@ const SEED_LEDGER = [
   { daysAgo: 24, hour: 9, minute: 35, kind: 'POCKET', pocket: 'Rainy day', amount: 25.00 },
   { daysAgo: 22, hour: 20, minute: 14, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 33.20 },
   { daysAgo: 21, hour: 17, minute: 22, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 31.85 },
-  { daysAgo: 20, hour: 7, minute: 30, kind: 'SUBSCRIPTION', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
+  { daysAgo: 20, hour: 0, minute: 10, kind: 'RENEWAL', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
-  { daysAgo: 17, hour: 7, minute: 15, kind: 'SUBSCRIPTION', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
+  { daysAgo: 17, hour: 0, minute: 10, kind: 'RENEWAL', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 15, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum', scheduled: true },
   { daysAgo: 13, hour: 12, minute: 15, kind: 'EXCHANGE', from: 'example', to: 'USD', amount: 80.00, feePerMille: 5 },
   { daysAgo: 12, hour: 8, minute: 5, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00 },
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 120.00 },
   { daysAgo: 11, hour: 10, minute: 50, kind: 'POCKET', pocket: 'Holiday', amount: 60.00 },
-  { daysAgo: 10, hour: 7, minute: 5, kind: 'SUBSCRIPTION', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
+  { daysAgo: 10, hour: 0, minute: 10, kind: 'RENEWAL', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill', scheduled: true },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
@@ -324,10 +329,11 @@ function buildRegistry() {
       continue;
     }
 
-    if (event.kind === 'SUBSCRIPTION') {
-      const price = SUBSCRIPTION_PRICES[event.type][event.period];
-      record(walletFor(event.from), moment, 'WITHDRAWAL', price,
-        { description: `Upgrade request for ${event.period} ${event.type}`, category: 'SUBSCRIPTION' });
+    if (event.kind === 'SUBSCRIPTION' || event.kind === 'RENEWAL') {
+      const { from, type, period } = event;
+      record(walletFor(from), moment, 'WITHDRAWAL', SUBSCRIPTION_PRICES[type][period], event.kind === 'RENEWAL'
+        ? { description: `Renewal of ${period} ${type}`, category: 'SUBSCRIPTION', renewed: { type, until: monthFrom(event.daysAgo) } }
+        : { description: `Upgrade request for ${period} ${type}`, category: 'SUBSCRIPTION' });
       continue;
     }
 
@@ -472,7 +478,8 @@ export const SEED_SCHEDULES = [
 });
 
 // Dated off today so the dashboard never opens on a subscription that ran out
-// months ago. The completed rows are the tiers the ledger's charges paid for.
+// months ago. The completed rows are the tiers the ledger's charges paid for,
+// and the active ones go on for a month from the day the ledger renews them.
 export const SEED_SUBSCRIPTIONS = [
   {
     id: '126af97e-46af-4596-900e-1609c4769c90',
@@ -494,7 +501,7 @@ export const SEED_SUBSCRIPTIONS = [
     price: 19.99,
     renewalAllowed: true,
     createdOn: localIso(at(47, 7, 15)),
-    expiryOn: daysAhead(13),
+    expiryOn: `${monthFrom(17)}T00:00:00`,
   },
   {
     id: '8c1d0e9f-2a3b-4c5d-8e7f-6a5b4c3d2e11',
@@ -516,7 +523,7 @@ export const SEED_SUBSCRIPTIONS = [
     price: 49.99,
     renewalAllowed: true,
     createdOn: localIso(at(40, 7, 5)),
-    expiryOn: daysAhead(20),
+    expiryOn: `${monthFrom(10)}T00:00:00`,
   },
   {
     id: '348cf19a-68cb-67b8-122a-3821e6981e12',
@@ -538,6 +545,6 @@ export const SEED_SUBSCRIPTIONS = [
     price: 19.99,
     renewalAllowed: true,
     createdOn: localIso(at(50, 7, 30)),
-    expiryOn: daysAhead(10),
+    expiryOn: `${monthFrom(20)}T00:00:00`,
   },
 ];
