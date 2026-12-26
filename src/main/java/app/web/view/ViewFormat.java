@@ -1,10 +1,10 @@
 package app.web.view;
 
+import app.exchange.service.ExchangeRates;
 import app.transaction.model.TransactionCategory;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -24,10 +24,9 @@ public class ViewFormat {
 
     private static final Currency EURO = Currency.getInstance("EUR");
 
-    private static final MathContext RATE_DIGITS = new MathContext(5);
-
     private static final DateTimeFormatter TIME = pattern("HH:mm");
     private static final DateTimeFormatter DATE = pattern("d MMM yyyy");
+    private static final DateTimeFormatter DAY_AND_MONTH = pattern("d MMM");
     private static final DateTimeFormatter DAY_THIS_YEAR = pattern("EEEE, d MMMM");
     private static final DateTimeFormatter DAY = pattern("d MMMM yyyy");
 
@@ -66,9 +65,26 @@ public class ViewFormat {
 
     /** "1 EUR = 1.0695 USD" */
     public String rate(BigDecimal rate, Currency from, Currency to) {
-        String shortened = rate.round(RATE_DIGITS).stripTrailingZeros().toPlainString();
+        return exactRate(ExchangeRates.shorten(rate), from, to);
+    }
 
-        return "1 %s = %s %s".formatted(from, shortened, to);
+    /** "1.0695" */
+    public String rate(BigDecimal rate) {
+        return exactRate(ExchangeRates.shorten(rate));
+    }
+
+    /** With every digit that somebody has typed. */
+    public String exactRate(BigDecimal rate, Currency from, Currency to) {
+        return "1 %s = %s %s".formatted(from, exactRate(rate), to);
+    }
+
+    public String exactRate(BigDecimal rate) {
+        return rate.stripTrailingZeros().toPlainString();
+    }
+
+    /** "+1.2%", with the sign, for something that goes up and down. */
+    public String change(BigDecimal percent) {
+        return (percent.signum() > 0 ? "+" : "") + percent.toPlainString() + "%";
     }
 
     /** The amount up to the decimal point, for a balance set in two sizes. */
@@ -149,6 +165,11 @@ public class ViewFormat {
 
     public String date(LocalDate day) {
         return day.format(DATE);
+    }
+
+    /** "24 Dec", where the year is clear. */
+    public String dayAndMonth(LocalDate day) {
+        return day.format(DAY_AND_MONTH);
     }
 
     public String time(LocalDateTime moment) {

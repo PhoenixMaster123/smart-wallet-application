@@ -18,7 +18,8 @@ public enum NotificationKind {
     PLAN_DUE("crown"),
     PLAN_RENEWED("crown"),
     PLAN_ENDED("crown"),
-    PLAN_UNPAID("crown");
+    PLAN_UNPAID("crown"),
+    RATE_REACHED("bell-ring");
 
     /** A symbol in images/icons.svg. */
     private final String icon;
