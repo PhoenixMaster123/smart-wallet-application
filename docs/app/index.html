@@ -79,7 +79,7 @@
   document.querySelectorAll('[data-account]').forEach((button) => button.addEventListener('click', () => {
     form.elements.username.value = button.dataset.account;
     form.elements.password.value = 'password123';
-    form.querySelector('button').focus();
+    form.querySelector('[type=submit]').focus();
   }));
 
   onSubmit({
