@@ -7,3 +7,7 @@
   border-radius: var(--round-m);
   background: var(--surface);
 }
+
+.panel .demo-accounts {
+  background: var(--inset);
+}

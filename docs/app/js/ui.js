@@ -3,12 +3,12 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.12.0';
-import { initials, money, tone } from './format.js?v=2.12.0';
-import { countUnread, tellNews } from './notifications.js?v=2.12.0';
-import { runDue } from './schedules.js?v=2.12.0';
+} from './store.js?v=2.13.0';
+import { initials, money, tone } from './format.js?v=2.13.0';
+import { countUnread, tellNews } from './notifications.js?v=2.13.0';
+import { runDue } from './schedules.js?v=2.13.0';
 
-const ICONS = 'images/icons.svg?v=2.12.0';
+const ICONS = 'images/icons.svg?v=2.13.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -306,6 +306,7 @@ function frame(title, active, user, content) {
           <p class="menu-who"><strong>${name}</strong><span class="muted small">${user.username}, ${planOf(user.id).name} plan</span></p>
           <hr>
           <a href="profile.html">${icon('user')}Profile</a>
+          <a href="security.html">${icon('shield-check')}Security</a>
           <a href="subscriptions.html">${icon('crown')}Plans</a>
           <button type="button" data-theme-toggle>${icon('moon')}<span>Use dark theme</span></button>
           ${admin && html`<div class="menu-phone"><hr>${ADMIN_PAGES.map(([page, symbol, text]) => html`<a href="${page}.html">${icon(symbol)}${text}</a>`)}</div>`}
@@ -397,6 +398,26 @@ export function textField(id, name, label, initial, placeholder, limit) {
     </div>`;
 }
 
+/** `first`: whether to type into it as soon as its dialog opens. */
+export function passwordField(id, name, label, autocomplete, { hint = null, first = false } = {}) {
+  return html`
+    <div class="field">
+      <label for="${id}-${name}">${label}</label>
+      <input class="input" type="password" ${first && 'autofocus'} autocomplete="${autocomplete}" id="${id}-${name}" name="${name}">
+      ${hint && html`<p class="hint">${hint}</p>`}
+    </div>`;
+}
+
+/** A dialog that asks for the password before it goes on. */
+export function confirmDialog(id, title, explanation, action, { hint = null, danger = false } = {}) {
+  return dialog(id, title, html`
+    <p class="muted">${explanation}</p>
+    <form class="form after" data-do="${id}" novalidate>
+      ${passwordField(id, 'password', 'Your password', 'current-password', { hint, first: true })}
+      <button class="button button-wide${danger && ' button-danger'}" type="submit">${action}</button>
+    </form>`);
+}
+
 /** People to choose from. `attribute` says what a tap on one of them does. */
 export function people(names, attribute) {
   return names.length > 0 && html`
@@ -474,7 +495,8 @@ export function showErrors(form, errors) {
 
 /**
  * Handles the forms of a page by their data-do name. A handler gets the values
- * and either moves on to another page or returns { field: message }.
+ * and either moves on to another page or returns { field: message }, at once or
+ * as a promise.
  */
 export function onSubmit(handlers) {
   document.addEventListener('submit', (event) => {
@@ -485,7 +507,13 @@ export function onSubmit(handlers) {
     }
     event.preventDefault();
     const values = Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, value.trim()]));
-    showErrors(form, handler(values, form) ?? {});
+    Promise.resolve(handler(values, form)).then((errors) => {
+      if (errors) {
+        // Like the application, which does not send passwords back
+        form.querySelectorAll('input[type=password]').forEach((input) => { input.value = ''; });
+      }
+      showErrors(form, errors ?? {});
+    });
   });
 }
 

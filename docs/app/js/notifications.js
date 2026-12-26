@@ -4,10 +4,10 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, rows } from './store.js?v=2.12.0';
-import { SEEN_UNTIL } from './seed.js?v=2.12.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.12.0';
-import { money } from './format.js?v=2.12.0';
+import { nowIso, persist, rows } from './store.js?v=2.13.0';
+import { SEEN_UNTIL } from './seed.js?v=2.13.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.13.0';
+import { money } from './format.js?v=2.13.0';
 
 const SHOWN = 50;
 
