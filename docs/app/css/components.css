@@ -463,6 +463,18 @@ a.row:hover {
   }
 }
 
+/* A row with something to do. Where there is little room, the button goes under the text */
+@container (width < 480px) {
+  .row-task {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .row-task > .button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
 /* A row about money that waits for an answer: its buttons go under it, too. */
 .row-ask {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -1039,6 +1051,18 @@ summary.chip .icon {
 
 .after {
   margin-top: 16px;
+}
+
+/* A few sentences under each other */
+.points {
+  display: grid;
+  gap: 12px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.points > li::marker {
+  color: var(--ink-2);
 }
 
 .halves {
