@@ -278,7 +278,11 @@
   </div>
   <div class="card">
     <h3>Activity</h3>
-    <p>Every movement grouped by day, with a search by name, note or amount and filters for wallet, direction, period, category and status. What is found can be downloaded as a CSV statement.</p>
+    <p>Every movement grouped by day, with a search by name, note or amount and filters for wallet, direction, period, category and status. What is found can be downloaded as a CSV file.</p>
+  </div>
+  <div class="card">
+    <h3>Statements</h3>
+    <p>One wallet and one month on a page for paper: the balance at the beginning and at the end, what came in and went out, and every movement with the balance after it. The browser prints it or saves it as a PDF, without the navigation and always in light colours.</p>
   </div>
   <div class="card">
     <h3>Categories</h3>
@@ -396,6 +400,7 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/register</code></td><td>Public</td><td>Create an account</td></tr>
     <tr><td><span class="method">GET</span> <code>/home</code></td><td>User</td><td>Balance, people to pay again, latest activity, spending and plan</td></tr>
     <tr><td><span class="method">GET</span> <code>/wallets</code></td><td>User</td><td>Balances and latest activity, add money, open, rename, freeze and choose the main wallet</td></tr>
+    <tr><td><span class="method">GET</span> <code>/wallets/{id}/statement</code></td><td>Owner</td><td>What one wallet got and spent in a month, to print or save as a PDF. <code>?month=2026-12</code></td></tr>
     <tr><td><span class="method">GET</span> <code>/cards</code></td><td>User</td><td>Create virtual cards, try them out, freeze, limit and delete them</td></tr>
     <tr><td><span class="method">GET</span> <code>/pockets</code></td><td>User</td><td>Put money aside, take it back, round up card payments, set a target and close a pocket</td></tr>
     <tr><td><span class="method">GET</span> <code>/transfers</code></td><td>User</td><td>Send money to another user, with an optional note. <code>?to=username</code> fills in the name</td></tr>

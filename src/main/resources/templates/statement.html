@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page('Statement', 'wallets', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <div class="stack sheet" th:with="wallet=${statement.wallet}, months=${statement.months()}, month=${@format.month(statement.month)}">
+        <div class="switches">
+            <div class="filters">
+                <details class="menu" th:if="${wallets.size() > 1}">
+                    <summary class="chip"><span th:text="${wallet.nickname}">Vault Zero</span><svg th:replace="~{fragments/parts :: icon('chevron-down')}"></svg></summary>
+                    <div class="menu-panel">
+                        <a th:each="other : ${wallets}" th:href="@{/wallets/{id}/statement(id=${other.id}, month=${statement.month})}"
+                           th:aria-current="${other.id == wallet.id} ? 'true'"><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${other.nickname}">Vault Zero</span></a>
+                    </div>
+                </details>
+                <details class="menu" th:if="${months.size() > 1}">
+                    <summary class="chip"><span th:text="${month}">December 2026</span><svg th:replace="~{fragments/parts :: icon('chevron-down')}"></svg></summary>
+                    <div class="menu-panel">
+                        <a th:each="other : ${months}" th:href="@{/wallets/{id}/statement(id=${wallet.id}, month=${other})}"
+                           th:aria-current="${other == statement.month} ? 'true'"><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${@format.month(other)}">December 2026</span></a>
+                    </div>
+                </details>
+            </div>
+            <button class="button button-small" type="button" data-print><svg th:replace="~{fragments/parts :: icon('printer')}"></svg>Print or save as PDF</button>
+        </div>
+
+        <section class="panel statement" aria-labelledby="statement-title">
+            <p class="brand on-paper" translate="no"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</p>
+            <div class="statement-head">
+                <div>
+                    <h2 id="statement-title" th:text="|Statement for ${month}|">Statement for December 2026</h2>
+                    <p class="muted" th:text="${@format.period(statement.from(), statement.to())}">1 to 26 December 2026</p>
+                </div>
+                <div>
+                    <p><strong th:text="${me.displayName}">Viktor Todorov</strong> <span class="muted" th:unless="${me.displayName == me.username}" th:text="${me.username}">Vik1234</span></p>
+                    <p class="muted" th:text="|${wallet.nickname}, ${@format.name(wallet.currency)}|">Vault Zero, Euro (EUR)</p>
+                </div>
+            </div>
+
+            <dl class="figures">
+                <div class="figure"><dt>Opening balance</dt><dd class="num" th:text="${@format.money(statement.opening(), wallet.currency)}">€120.00</dd></div>
+                <div class="figure"><dt>Money in</dt><dd class="num" th:text="${@format.money(statement.moneyIn(), wallet.currency)}">€30.00</dd></div>
+                <div class="figure"><dt>Money out</dt><dd class="num" th:text="${@format.money(statement.moneyOut(), wallet.currency)}">€50.00</dd></div>
+                <div class="figure"><dt>Closing balance</dt><dd class="num" th:text="${@format.money(statement.closing, wallet.currency)}">€100.00</dd></div>
+            </dl>
+
+            <!--/* On a phone the cells are placed in another way. Some browsers forget then that it is a table, so it has its roles. */-->
+            <table class="table statement-rows" role="table" aria-labelledby="statement-title" th:unless="${rows.empty}" th:with="balances=${statement.balances()}">
+                <thead role="rowgroup">
+                    <tr role="row"><th role="columnheader">Date</th><th role="columnheader">Description</th><th role="columnheader" class="num">Amount</th><th role="columnheader" class="num">Balance</th></tr>
+                </thead>
+                <tbody role="rowgroup">
+                    <tr role="row" th:each="row, place : ${rows}">
+                        <td role="cell" th:text="${@format.dayAndMonth(row.createdOn.toLocalDate())}">1 Dec</td>
+                        <td role="cell"><strong th:text="${row.title}">Corner Market</strong> <span class="muted" th:text="${row.card ?: row.action} + ${row.note == null ? '' : ' “' + row.note + '”'}">Everyday •• 4821</span></td>
+                        <td role="cell" class="num" th:classappend="${row.incoming} ? 'gain'" th:text="${(row.incoming ? '+' : '-') + @format.money(row.amount, row.currency)}">-€27.30</td>
+                        <td role="cell" class="num" th:text="${@format.money(balances[place.index], row.currency)}">€684.92</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p th:if="${rows.empty}" th:text="|Nothing moved in this wallet in ${month}.|">Nothing moved in this wallet in December 2026.</p>
+
+            <p class="muted small" th:text="|Created on ${@format.dateTime(now)}. Smart Wallet is not a bank. The money in this app is made up.|">Created on 26 Dec 2026, 18:36. Smart Wallet is not a bank. The money in this app is made up.</p>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -1431,6 +1431,92 @@ html:not(.can-share) [data-share] {
   text-align: right;
 }
 
+/* ------------------------------------------------------- monthly statement
+   Looks like a sheet of paper and is one when it is printed, see the end of shell.css. */
+
+.sheet {
+  width: 100%;
+  max-width: 820px;
+}
+
+.statement .on-paper {
+  display: none;
+}
+
+.statement > :not(.on-paper) + * {
+  margin-top: 24px;
+}
+
+.statement-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 40px;
+  justify-content: space-between;
+}
+
+.statement-rows {
+  width: calc(100% + 24px);
+  margin-inline: -12px;
+}
+
+.statement-rows td {
+  vertical-align: top;
+}
+
+/* The description takes the room that the others leave */
+.statement-rows td:nth-child(2) {
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.statement-rows td > * {
+  display: block;
+}
+
+/* What and how much, and under that when and what was left. The headings are only read out. */
+@media screen and (max-width: 600px) {
+  .statement-rows,
+  .statement-rows tbody {
+    display: block;
+  }
+
+  .statement-rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .statement-rows tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .statement-rows td {
+    padding: 0;
+    border: 0;
+  }
+
+  .statement-rows td:nth-child(1) {
+    grid-area: 2 / 1;
+    color: var(--ink-2);
+  }
+
+  .statement-rows td:nth-child(2) {
+    grid-area: 1 / 1;
+  }
+
+  .statement-rows td:nth-child(4) {
+    grid-area: 2 / 2;
+    color: var(--ink-2);
+  }
+}
+
 /* ---------------------------------------------------------------- dialogs */
 
 .dialog {

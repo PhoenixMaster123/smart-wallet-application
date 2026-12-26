@@ -4,10 +4,13 @@
     entry it belongs to and its <main>:
 
     <html th:replace="~{fragments/layout :: page('Wallets', 'wallets', ~{::main})}">
+
+    The tab has the same title, unless the model has another one for it: `tabTitle`.
+    The browser suggests that as the name of the file when a page is saved.
 */-->
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
       th:fragment="page(title, active, content)">
-<head th:replace="~{fragments/head :: head(${title}, 'canvas')}"></head>
+<head th:replace="~{fragments/head :: head(${tabTitle ?: title}, 'canvas')}"></head>
 <body class="app">
 <a class="skip" href="#main">Skip to content</a>
 

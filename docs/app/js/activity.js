@@ -1,9 +1,9 @@
 // What the activity page works with: TransactionFilter, TransactionPeriod,
 // TransactionSearch and Statement of the application, in JavaScript.
 
-import { countedFor, transactionsOf, walletsOf, CATEGORIES } from './store.js?v=2.20.0';
-import { movementOf } from './ui.js?v=2.20.0';
-import { time } from './format.js?v=2.20.0';
+import { countedFor, transactionsOf, walletsOf, CATEGORIES } from './store.js?v=2.21.0';
+import { movementOf } from './ui.js?v=2.21.0';
+import { time } from './format.js?v=2.21.0';
 
 export const TYPES = { DEPOSIT: 'Money in', WITHDRAWAL: 'Money out' };
 export const STATUSES = { SUCCEEDED: 'Completed', FAILED: 'Failed' };

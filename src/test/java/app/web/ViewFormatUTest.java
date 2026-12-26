@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.Currency;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +18,17 @@ public class ViewFormatUTest {
     private static final Currency EUR = Currency.getInstance("EUR");
 
     private final ViewFormat format = new ViewFormat();
+
+    @Test
+    @DisplayName("A period names its month once, and a single day is not a period")
+    void whenPeriod_thenFirstAndLastDay() {
+        LocalDate first = LocalDate.of(2026, 2, 1);
+
+        assertThat(format.period(first, first.plusDays(27))).isEqualTo("1 to 28 February 2026");
+        assertThat(format.period(first.plusDays(4), first.plusDays(5))).isEqualTo("5 to 6 February 2026");
+        assertThat(format.period(first, first)).isEqualTo("1 February 2026");
+        assertThat(format.month(YearMonth.of(2026, 2))).isEqualTo("February 2026");
+    }
 
     @Test
     @DisplayName("Money always shows its currency, two decimals and grouped thousands")

@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Currency;
 import java.util.Locale;
@@ -29,6 +30,7 @@ public class ViewFormat {
     private static final DateTimeFormatter DAY_AND_MONTH = pattern("d MMM");
     private static final DateTimeFormatter DAY_THIS_YEAR = pattern("EEEE, d MMMM");
     private static final DateTimeFormatter DAY = pattern("d MMMM yyyy");
+    private static final DateTimeFormatter MONTH = pattern("MMMM yyyy");
 
     private static DateTimeFormatter pattern(String pattern) {
         return DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
@@ -170,6 +172,16 @@ public class ViewFormat {
     /** "24 Dec", where the year is clear. */
     public String dayAndMonth(LocalDate day) {
         return day.format(DAY_AND_MONTH);
+    }
+
+    /** "December 2026" */
+    public String month(YearMonth month) {
+        return month.format(MONTH);
+    }
+
+    /** "1 to 26 December 2026", for two days of the same month. */
+    public String period(LocalDate from, LocalDate to) {
+        return (from.equals(to) ? "" : from.getDayOfMonth() + " to ") + to.format(DAY);
     }
 
     public String time(LocalDateTime moment) {

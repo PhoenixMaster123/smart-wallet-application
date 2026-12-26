@@ -620,3 +620,74 @@
     padding-left: calc(20px + env(safe-area-inset-left));
   }
 }
+
+/* ----------------------------------------------------------------- paper
+   What a page is about, without the frame and without anything to press. The
+   colours are the light ones, see tokens.css. */
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  :root {
+    font-size: 13px;
+  }
+
+  body {
+    background: none;
+  }
+
+  .skip,
+  .side,
+  .top > :not(h1),
+  .app:has(.sheet) .top,
+  .tabs,
+  .foot,
+  .switches,
+  .button,
+  .icon-button,
+  .id > .icon,
+  .notice {
+    display: none;
+  }
+
+  .app,
+  .main {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+
+  .main > * + * {
+    margin-top: 20px;
+  }
+
+  .sheet {
+    display: block;
+    max-width: none;
+  }
+
+  .sheet .panel {
+    padding: 0;
+  }
+
+  .statement .on-paper {
+    display: flex;
+    margin-bottom: 24px;
+    padding: 0;
+  }
+
+  /* One line for a movement, so that a month needs few sheets */
+  .statement-rows td {
+    padding-block: 5px;
+  }
+
+  .statement-rows td > * {
+    display: inline;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+}
