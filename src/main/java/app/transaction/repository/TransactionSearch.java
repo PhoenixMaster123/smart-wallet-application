@@ -13,6 +13,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -51,6 +52,9 @@ public final class TransactionSearch {
                 rules.add(builder.lessThan(
                         transaction.get("createdOn"), filter.getPeriod().until(today).atStartOfDay()));
             }
+            if (filter.getCategory() != null) {
+                rules.add(countsFor(filter.getCategory(), transaction, builder));
+            }
             if (filter.getQ() != null && !filter.getQ().isBlank()) {
                 rules.add(mentions(filter.getQ().strip(), transaction, builder));
             }
@@ -73,9 +77,16 @@ public final class TransactionSearch {
                 builder.like(builder.lower(description), pattern, ESCAPE)));
 
         // Some rows are called something else than what is stored
+        Path<TransactionCategory> chosen = transaction.get("chosenCategory");
         for (TransactionCategory category : TransactionCategory.values()) {
+            if (contains(category.getLabel(), text)) {
+                places.add(builder.equal(chosen, category));
+            }
             if (contains(category.getWording(), text)) {
-                places.add(isA(category, transaction, builder));
+                Predicate kind = isA(category, transaction, builder);
+                // What was bought is called by what it counts for. A plan is always called one.
+                places.add(category == TransactionCategory.SUBSCRIPTION
+                        ? kind : builder.and(builder.isNull(chosen), kind));
             }
         }
         for (SubscriptionType plan : SubscriptionType.values()) {
@@ -98,13 +109,33 @@ public final class TransactionSearch {
         return builder.or(places.toArray(Predicate[]::new));
     }
 
-    /** Older transactions were stored without a category, and their description tells it. */
+    /** {@link TransactionCategory#countedFor} as a query. */
+    private static Predicate countsFor(TransactionCategory category, Root<Transaction> transaction,
+                                       CriteriaBuilder builder) {
+        Path<TransactionCategory> chosen = transaction.get("chosenCategory");
+
+        return builder.or(builder.equal(chosen, category),
+                builder.and(builder.isNull(chosen), isA(category, transaction, builder)));
+    }
+
+    /** {@link TransactionCategory#of} as a query. */
     private static Predicate isA(TransactionCategory category, Root<Transaction> transaction,
                                  CriteriaBuilder builder) {
         Predicate stored = builder.equal(transaction.get("category"), category);
 
-        return category.getDescriptionStart() == null ? stored : builder.or(stored,
-                builder.like(transaction.get("description"), category.getDescriptionStart() + "%"));
+        if (category == TransactionCategory.OTHER) {
+            return builder.or(stored, builder.and(builder.isNull(transaction.get("category")),
+                    builder.not(builder.or(Arrays.stream(TransactionCategory.values())
+                            .filter(known -> known.getDescriptionStart() != null)
+                            .map(known -> begins(known, transaction, builder)).toArray(Predicate[]::new)))));
+        }
+        return category.getDescriptionStart() == null ? stored
+                : builder.or(stored, begins(category, transaction, builder));
+    }
+
+    private static Predicate begins(TransactionCategory category, Root<Transaction> transaction,
+                                    CriteriaBuilder builder) {
+        return builder.like(transaction.get("description"), category.getDescriptionStart() + "%");
     }
 
     private static boolean contains(String wording, String text) {

@@ -1,5 +1,6 @@
 package app.web;
 
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionPeriod;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
@@ -28,11 +29,12 @@ public class TransactionFilterUTest {
     void whenSeveralThingsAreFiltered_thenAllOfThemAreInTheQuery() {
         TransactionFilter filter = TransactionFilter.builder()
                 .q(" Pizza & beer=50% ").wallet(WALLET).type(TransactionType.WITHDRAWAL)
-                .status(TransactionStatus.FAILED).period(TransactionPeriod.LAST_MONTH).build();
+                .status(TransactionStatus.FAILED).period(TransactionPeriod.LAST_MONTH)
+                .category(TransactionCategory.BILLS).build();
 
         assertThat(filter.isActive()).isTrue();
         assertThat(filter.toQuery()).isEqualTo("?q=Pizza%20%26%20beer%3D50%25&wallet=" + WALLET
-                + "&type=WITHDRAWAL&status=FAILED&period=LAST_MONTH");
+                + "&type=WITHDRAWAL&status=FAILED&period=LAST_MONTH&category=BILLS");
     }
 
     @Test

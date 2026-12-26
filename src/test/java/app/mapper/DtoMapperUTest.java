@@ -148,6 +148,55 @@ public class DtoMapperUTest {
     }
 
     @Test
+    @DisplayName("A shop shows the category that was chosen instead of its own")
+    void whenToMovement_andAPaymentIsInAnotherCategory_thenThatOneIsShown() {
+        Transaction payment = transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
+                "Card payment at Corner Market");
+        payment.setCategory(TransactionCategory.GROCERIES);
+        payment.setChosenCategory(TransactionCategory.RESTAURANTS);
+        payment.setCounterparty("Corner Market");
+
+        Movement row = DtoMapper.toMovement(payment, "Vik1234");
+
+        assertThat(row.getTitle()).isEqualTo("Corner Market");
+        assertThat(row.getAction()).isEqualTo("Restaurants");
+        assertThat(row.getTag()).as("the action says it already").isNull();
+        assertThat(row.getIcon()).isEqualTo("utensils");
+        assertThat(row.getCategory()).isEqualTo(TransactionCategory.RESTAURANTS);
+    }
+
+    @ParameterizedTest(name = "{0}: {2}, {3}")
+    @DisplayName("Everything else keeps its words and says the category as well, unless it failed")
+    @CsvSource({
+            "TRANSFER,     SUCCEEDED, Sent,         Bills",
+            "SUBSCRIPTION, SUCCEEDED, Plan payment, Bills",
+            "OTHER,        SUCCEEDED, Paid,         Bills",
+            "TRANSFER,     FAILED,    Sent,         ",
+    })
+    void whenToMovement_andSomethingElseIsInAnotherCategory_thenItSaysBoth(
+            TransactionCategory kind, TransactionStatus status, String action, String tag) {
+        Transaction payment = transaction(TransactionType.WITHDRAWAL, status, "Renewal of MONTHLY ULTIMATE");
+        payment.setCategory(kind);
+        payment.setChosenCategory(TransactionCategory.BILLS);
+        payment.setCounterparty("ivan123");
+
+        Movement row = DtoMapper.toMovement(payment, "Vik1234");
+
+        assertThat(row.getAction()).isEqualTo(action);
+        assertThat(row.getTag()).isEqualTo(tag);
+        assertThat(row.getIcon()).isEqualTo("zap");
+    }
+
+    @Test
+    void whenToMovement_andNothingWasChosen_thenThereIsNothingToAdd() {
+        Movement row = DtoMapper.toMovement(transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
+                "Transfer Vik1234 <> ivan123 (12.75 EUR)"), "Vik1234");
+
+        assertThat(row.getTag()).isNull();
+        assertThat(row.getCategory()).isEqualTo(TransactionCategory.TRANSFER);
+    }
+
+    @Test
     @DisplayName("A round-up names the pocket, and that the money came from a payment")
     void whenToMovement_andChangeWasPutAside_thenThePocketIsShown() {
         Transaction change = transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,

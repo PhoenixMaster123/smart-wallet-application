@@ -616,9 +616,11 @@ a.row:hover {
   gap: 10px;
 }
 
+/* A long one ends above the bar at the bottom of a phone */
 .filters .menu-panel {
   right: auto;
   left: 0;
+  max-height: max(230px, calc(100dvh - 370px));
 }
 
 .filters summary {
@@ -917,6 +919,37 @@ summary.chip .icon {
   white-space: nowrap;
 }
 
+/* A name that leads to everything it is made of */
+.ranked li:has(a) {
+  position: relative;
+  border-radius: 6px;
+}
+
+.ranked li:has(a:hover) {
+  background: var(--inset);
+  box-shadow: 0 0 0 9px var(--inset);
+}
+
+.ranked a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ranked a::after {
+  position: absolute;
+  inset: -9px;
+  border-radius: 14px;
+  content: "";
+}
+
+.ranked a:focus-visible {
+  outline: none;
+}
+
+.ranked a:focus-visible::after {
+  outline: 3px solid var(--iris);
+}
+
 .ranked-share {
   color: var(--ink-2);
   font-size: var(--text-s);
@@ -1021,6 +1054,7 @@ summary.chip .icon {
 .facts > div {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
   gap: 2px 24px;
   padding: 12px 0;
@@ -1675,13 +1709,17 @@ html:not(.can-share) [data-share] {
   font-weight: 600;
 }
 
-/* Colours to pick from. The chosen one has a tick. */
-.swatches {
-  grid-template-columns: repeat(auto-fill, 44px);
-  gap: 8px;
+/* Things to pick one of. The chosen one has a tick. */
+.swatches,
+.choices {
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.swatches {
+  grid-template-columns: repeat(auto-fill, 44px);
+  gap: 8px;
 }
 
 .swatches legend {
@@ -1704,7 +1742,7 @@ html:not(.can-share) [data-share] {
   color: #fff;
 }
 
-.swatch input {
+:is(.swatch, .choice) input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1722,9 +1760,33 @@ html:not(.can-share) [data-share] {
   visibility: visible;
 }
 
-.swatch:has(:focus-visible) {
+:is(.swatch, .choice):has(:focus-visible) {
   outline: 3px solid var(--iris);
   outline-offset: 2px;
+}
+
+.choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 11px;
+}
+
+.choice .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.choice:not(:has(:checked)) .icon:last-of-type,
+.choice:has(:checked) .icon:first-of-type {
+  display: none;
+}
+
+.choice:has(:checked) {
+  border-color: transparent;
+  background: var(--iris-soft);
+  color: var(--iris);
 }
 
 /* ---------------------------------------------------------------- pockets */

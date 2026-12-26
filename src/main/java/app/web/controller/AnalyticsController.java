@@ -3,6 +3,10 @@ package app.web.controller;
 import app.analytics.model.SpendingSummary;
 import app.analytics.service.AnalyticsService;
 import app.security.UserData;
+import app.transaction.model.TransactionPeriod;
+import app.transaction.model.TransactionStatus;
+import app.transaction.model.TransactionType;
+import app.web.dto.TransactionFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -39,6 +43,10 @@ public class AnalyticsController {
         modelAndView.setViewName("analytics");
         modelAndView.addObject("summary", summary);
         modelAndView.addObject("period", days == null ? "all" : String.valueOf(days));
+        // What the amounts are made of, for the links to it
+        modelAndView.addObject("spent", TransactionFilter.builder()
+                .type(TransactionType.WITHDRAWAL).status(TransactionStatus.SUCCEEDED)
+                .period(days == null ? null : TransactionPeriod.valueOf("DAYS_" + days)).build());
 
         return modelAndView;
     }

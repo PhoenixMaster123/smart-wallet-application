@@ -30,12 +30,12 @@
     <div class="halves">
         <section class="panel">
             <div class="panel-head"><h2>By category</h2></div>
-            <th:block th:unless="${summary.categories.isEmpty()}"><ul th:replace="~{fragments/parts :: ranked(${summary.categories}, false)}"></ul></th:block>
+            <th:block th:unless="${summary.categories.isEmpty()}"><ul th:replace="~{fragments/parts :: ranked(${summary.categories}, false, ${spent})}"></ul></th:block>
             <p class="muted" th:if="${summary.categories.isEmpty()}">No spending in this period.</p>
         </section>
         <section class="panel">
             <div class="panel-head"><h2>By recipient</h2></div>
-            <th:block th:unless="${summary.counterparties.isEmpty()}"><ul th:replace="~{fragments/parts :: ranked(${summary.counterparties}, true)}"></ul></th:block>
+            <th:block th:unless="${summary.counterparties.isEmpty()}"><ul th:replace="~{fragments/parts :: ranked(${summary.counterparties}, true, null)}"></ul></th:block>
             <p class="muted" th:if="${summary.counterparties.isEmpty()}">Nobody received money from you in this period.</p>
         </section>
     </div>

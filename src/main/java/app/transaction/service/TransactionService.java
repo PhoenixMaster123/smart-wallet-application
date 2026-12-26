@@ -5,8 +5,10 @@ import app.exception.NotFoundException;
 import app.exchange.service.ExchangeRates;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
+import app.transaction.repository.CategoryRuleRepository;
 import app.transaction.repository.PaidByCard;
 import app.transaction.repository.TransactionRepository;
 import app.transaction.repository.TransactionSearch;
@@ -36,13 +38,15 @@ public class TransactionService {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdOn", "id");
 
     private final TransactionRepository transactionRepository;
+    private final CategoryRuleRepository ruleRepository;
     private final ExchangeRates exchangeRates;
     private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
-    public TransactionService(TransactionRepository transactionRepository, ExchangeRates exchangeRates,
-                              ApplicationEventPublisher eventPublisher) {
+    public TransactionService(TransactionRepository transactionRepository, CategoryRuleRepository ruleRepository,
+                              ExchangeRates exchangeRates, ApplicationEventPublisher eventPublisher) {
         this.transactionRepository = transactionRepository;
+        this.ruleRepository = ruleRepository;
         this.exchangeRates = exchangeRates;
         this.eventPublisher = eventPublisher;
     }
@@ -76,10 +80,26 @@ public class TransactionService {
 
     public Transaction upsert(Transaction transaction) {
 
+        if (transaction.getId() == null) {
+            followRule(transaction);
+        }
         Transaction stored = transactionRepository.save(transaction);
         eventPublisher.publishEvent(new TransactionRecorded(stored.getId()));
 
         return stored;
+    }
+
+    /** Its owner may have decided what everything paid to that person or at that shop counts for. */
+    private void followRule(Transaction payment) {
+
+        boolean person = payment.getCategory() == TransactionCategory.TRANSFER;
+
+        if (payment.getType() == TransactionType.WITHDRAWAL && payment.getCounterparty() != null
+                && (person || payment.getCard() != null)) {
+            ruleRepository.findByOwnerIdAndPersonAndName(
+                            payment.getOwner().getId(), person, payment.getCounterparty())
+                    .ifPresent(rule -> payment.setChosenCategory(rule.getCategory()));
+        }
     }
 
     public Transaction getById(UUID id) {

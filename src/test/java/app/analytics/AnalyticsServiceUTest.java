@@ -7,6 +7,7 @@ import app.analytics.service.AnalyticsService;
 import app.exchange.ExchangeRatesUTest;
 import app.exchange.service.ExchangeRates;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionPeriod;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.service.TransactionService;
@@ -19,6 +20,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.List;
@@ -134,6 +136,25 @@ public class AnalyticsServiceUTest {
         assertThat(summary.getMoneyOut()).isEqualByComparingTo("49.99");
         assertThat(summary.getNet()).isEqualByComparingTo("50.01");
         assertThat(summary.getMovements()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("The window is made of whole days, the last of them today, like the activity it leads to")
+    void whenTheWindowBegins_thenItIsMidnight() {
+        LocalDateTime midnight = LocalDate.now().minusDays(29).atStartOfDay();
+        Transaction first = transaction(TransactionType.WITHDRAWAL, "30.00", "Transfer example <> admin (30.00 EUR)", 0);
+        first.setCreatedOn(midnight);
+        Transaction before = transaction(TransactionType.WITHDRAWAL, "7.00", "Transfer example <> admin (7.00 EUR)", 0);
+        before.setCreatedOn(midnight.minusMinutes(1));
+        Transaction longBefore = transaction(TransactionType.WITHDRAWAL, "9.00", "Transfer example <> admin (9.00 EUR)", 0);
+        longBefore.setCreatedOn(midnight.minusDays(30).minusMinutes(1));
+        when(transactionService.getAllByUserId(USER_ID)).thenReturn(List.of(first, before, longBefore));
+
+        SpendingSummary summary = analyticsService.summarise(USER_ID, USERNAME, 30);
+
+        assertThat(summary.getMoneyOut()).isEqualByComparingTo("30.00");
+        assertThat(summary.getPreviousOut()).isEqualByComparingTo("7.00");
+        assertThat(TransactionPeriod.valueOf("DAYS_30").from(LocalDate.now())).isEqualTo(midnight.toLocalDate());
     }
 
     @Test
