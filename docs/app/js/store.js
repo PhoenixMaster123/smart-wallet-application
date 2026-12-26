@@ -10,13 +10,13 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.17.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.17.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.17.0';
+} from './seed.js?v=2.18.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.18.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.18.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v12';
+const KEY = 'smart-wallet-demo-v13';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -43,6 +43,8 @@ function freshState() {
     requests: structuredClone(SEED_REQUESTS),
     budgets: structuredClone(SEED_BUDGETS),
     schedules: structuredClone(SEED_SCHEDULES),
+    // Which exchange rates somebody waits for
+    alerts: [],
     // What people were told, and how many of the transactions they were told about
     news: { told: [], payments: 0 },
   };

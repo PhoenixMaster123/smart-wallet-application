@@ -28,9 +28,19 @@ export function minor(amount, currency) {
   return money(amount, currency).slice(-3);
 }
 
-/** "1 EUR = 1.0695 USD", with five digits that count. */
+/** "1.0695", with five digits that count. */
+export function rateNumber(rate) {
+  return String(Number(rate.toPrecision(5)));
+}
+
+/** "1 EUR = 1.0695 USD" */
 export function rateText(rate, from, to) {
-  return `1 ${from} = ${Number(rate.toPrecision(5))} ${to}`;
+  return `1 ${from} = ${rateNumber(rate)} ${to}`;
+}
+
+/** "+1.2%", with the sign, for something that goes up and down. */
+export function change(percent) {
+  return `${percent > 0 ? '+' : ''}${percent.toFixed(1)}%`;
 }
 
 /** First and last name give one letter each, a single name its first two. */
@@ -65,6 +75,11 @@ export function date(moment) {
   // Without a time it would be midnight in London, which is the day before in New York
   const d = new Date(/^\d{4}-\d\d-\d\d$/.test(moment) ? `${moment}T00:00` : moment);
   return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+}
+
+/** "24 Dec", where the year is clear. */
+export function dayAndMonth(moment) {
+  return date(moment).slice(0, -5);
 }
 
 export function time(iso) {

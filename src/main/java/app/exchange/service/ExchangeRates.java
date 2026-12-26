@@ -4,6 +4,7 @@ import app.exception.RejectedException;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Currency;
@@ -23,6 +24,9 @@ public class ExchangeRates {
     private static final int CENTS = 2;
 
     private static final int RATE_DIGITS = 8;
+
+    /** Like the bank publishes them. */
+    private static final MathContext SHOWN = new MathContext(5);
 
     /** Only ever replaced as a whole, so they are always from the same day. */
     private volatile Rates rates;
@@ -63,9 +67,23 @@ public class ExchangeRates {
         return List.copyOf(rates.perEuro().keySet());
     }
 
+    /** A rate as the pages show it. */
+    public static BigDecimal shorten(BigDecimal rate) {
+        return rate.round(SHOWN);
+    }
+
     /** What one unit of the first currency buys of the second. */
     public BigDecimal rate(Currency from, Currency to) {
         return exchange(BigDecimal.ONE, from, to, RATE_DIGITS, RoundingMode.HALF_UP);
+    }
+
+    /** What one unit of a currency buys of each of the others. */
+    public Map<Currency, BigDecimal> ratesOf(Currency from) {
+        Map<Currency, BigDecimal> others = new LinkedHashMap<>();
+        getCurrencies().stream().filter(currency -> !currency.equals(from))
+                .forEach(currency -> others.put(currency, rate(from, currency)));
+
+        return others;
     }
 
     /**

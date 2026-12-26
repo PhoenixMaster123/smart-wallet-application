@@ -35,6 +35,22 @@ public class ViewFormatUTest {
         assertThat(format.rate(new BigDecimal("11.23800000"), EUR, sek)).isEqualTo("1 EUR = 11.238 SEK");
         assertThat(format.rate(new BigDecimal("0.08898381"), sek, EUR)).isEqualTo("1 SEK = 0.088984 EUR");
         assertThat(format.rate(new BigDecimal("10.00000000"), EUR, sek)).isEqualTo("1 EUR = 10 SEK");
+        assertThat(format.rate(new BigDecimal("0.08898381"))).isEqualTo("0.088984");
+    }
+
+    @Test
+    @DisplayName("What somebody has typed is shown with all of its digits, but without zeros at the end")
+    void whenExactRate_thenNothingIsRounded() {
+        assertThat(format.exactRate(new BigDecimal("1.069512"))).isEqualTo("1.069512");
+        assertThat(format.exactRate(new BigDecimal("1.100000"), EUR, Currency.getInstance("USD")))
+                .isEqualTo("1 EUR = 1.1 USD");
+    }
+
+    @Test
+    void whenChange_thenItSaysWhetherItIsMoreOrLess() {
+        assertThat(format.change(new BigDecimal("1.2"))).isEqualTo("+1.2%");
+        assertThat(format.change(new BigDecimal("-0.8"))).isEqualTo("-0.8%");
+        assertThat(format.change(new BigDecimal("0.0"))).isEqualTo("0.0%");
     }
 
     @Test
@@ -96,5 +112,6 @@ public class ViewFormatUTest {
         assertThat(format.date(moment)).isEqualTo("5 Jan 2026");
         assertThat(format.time(moment)).isEqualTo("07:04");
         assertThat(format.dateTime(moment)).isEqualTo("5 Jan 2026, 07:04");
+        assertThat(format.dayAndMonth(moment.toLocalDate())).isEqualTo("5 Jan");
     }
 }
