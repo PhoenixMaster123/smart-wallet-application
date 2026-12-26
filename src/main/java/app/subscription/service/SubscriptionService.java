@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Optional;
 
 @Service
 public class SubscriptionService {
@@ -52,14 +51,7 @@ public class SubscriptionService {
     @Transactional
     public Transaction upgrade(User user, UpgradeRequest upgradeRequest, SubscriptionType subscriptionType) {
 
-        Optional<Subscription> currentActiveSubscriptionOpt =
-                subscriptionRepository.findByStatusAndOwnerId(SubscriptionStatus.ACTIVE, user.getId());
-
-        if (currentActiveSubscriptionOpt.isEmpty()) {
-            throw new RuntimeException("User has no active subscription");
-        }
-
-        Subscription currentActiveSubscription = currentActiveSubscriptionOpt.get();
+        Subscription currentActiveSubscription = lockActive(user);
 
         BigDecimal subscriptionPrice = subscriptionType.priceFor(upgradeRequest.getPeriod());
 
@@ -105,5 +97,29 @@ public class SubscriptionService {
         subscriptionRepository.save(newActiveSubscription);
 
         return chargeResultTransaction;
+    }
+
+    /** Ends the plan of the user now, whatever is left of the time that was paid for. */
+    @Transactional
+    public Subscription switchToFree(User user) {
+
+        Subscription plan = lockActive(user);
+
+        if (plan.getType() == SubscriptionType.DEFAULT) {
+            throw new RejectedException("You have the %s plan already."
+                    .formatted(SubscriptionType.DEFAULT.getDisplayName()));
+        }
+
+        plan.setStatus(SubscriptionStatus.COMPLETED);
+        plan.setExpiryOn(LocalDateTime.now());
+        subscriptionRepository.save(plan);
+
+        return createDefaultSubscription(user);
+    }
+
+    /** There is none only for a moment, while the renewal or a click in another tab replaces it. */
+    private Subscription lockActive(User user) {
+        return subscriptionRepository.findByStatusAndOwnerId(SubscriptionStatus.ACTIVE, user.getId())
+                .orElseThrow(() -> new RejectedException("Your plan has just changed. Nothing was charged."));
     }
 }

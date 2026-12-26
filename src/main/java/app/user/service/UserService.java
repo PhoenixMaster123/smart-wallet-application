@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -83,7 +84,7 @@ public class UserService implements UserDetailsService {
         Optional<User> userOpt = userRepository.findByUsername(registerRequest.getUsername());
 
         if (userOpt.isPresent()) {
-            throw new RejectedException("username", "This username is already taken. Choose another one.");
+            throw usernameTaken();
         }
         requireWithoutName(registerRequest.getPassword(), registerRequest.getUsername(), "password");
 
@@ -98,6 +99,12 @@ public class UserService implements UserDetailsService {
                 .build();
 
         user = userRepository.save(user);
+        try {
+            userRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            // Somebody else has registered it since it was looked up
+            throw usernameTaken();
+        }
         Wallet defaultWallet = walletService.createDefaultWallet(user);
         Subscription defaultSubscription = subscriptionService.createDefaultSubscription(user);
 
@@ -109,6 +116,10 @@ public class UserService implements UserDetailsService {
         notificationService.upsertPreference(user.getId(), false, null);
 
         return user;
+    }
+
+    private static RejectedException usernameTaken() {
+        return new RejectedException("username", "This username is already taken. Choose another one.");
     }
 
     @Cacheable("users")
@@ -125,11 +136,23 @@ public class UserService implements UserDetailsService {
         return  userRepository.findById(id).orElseThrow(() -> new RuntimeException("User by id " + id + " not found"));
     }
 
-    /** @param field where the form that asks for the person shows the problem */
+    /**
+     * Somebody to have a payment with.
+     *
+     * @param field where the form that asks for the person shows the problem
+     */
     public User getByUsername(String username, String field) {
-        return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RejectedException(field,
-                        "Nobody here is called %s. Check the spelling.".formatted(username)));
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> RejectedException.unknownPerson(field, username));
+
+        if (!user.isActive()) {
+            // That the account is deactivated is only for its owner to know
+            throw new RejectedException(field, "Payments with %s are not possible at the moment."
+                    .formatted(user.getUsername()));
+        }
+
+        return user;
     }
 
     /** The same for something that nobody does with themselves. */
@@ -155,13 +178,7 @@ public class UserService implements UserDetailsService {
 
         if (editProfileRequest.getEmail() != null
                 && userRepository.existsByEmailAndIdNot(editProfileRequest.getEmail(), id)) {
-            throw new RejectedException("email", "This e-mail address is already used by another account.");
-        }
-
-        if (editProfileRequest.getEmail() != null && !editProfileRequest.getEmail().isBlank()) {
-            notificationService.upsertPreference(user.getId(), true, editProfileRequest.getEmail());
-        } else {
-            notificationService.upsertPreference(user.getId(), false, null);
+            throw emailTaken();
         }
 
         user.setFirstName(editProfileRequest.getFirstName());
@@ -169,7 +186,23 @@ public class UserService implements UserDetailsService {
         user.setEmail(editProfileRequest.getEmail());
         user.setProfilePicture(editProfileRequest.getProfilePicture());
 
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            // Somebody else has saved it since it was looked up
+            throw emailTaken();
+        }
+
+        // Not before it is certain whose address it is
+        if (editProfileRequest.getEmail() != null && !editProfileRequest.getEmail().isBlank()) {
+            notificationService.upsertPreference(user.getId(), true, editProfileRequest.getEmail());
+        } else {
+            notificationService.upsertPreference(user.getId(), false, null);
+        }
+    }
+
+    private static RejectedException emailTaken() {
+        return new RejectedException("email", "This e-mail address is already used by another account.");
     }
 
     /**
@@ -264,6 +297,6 @@ public class UserService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         // TODO: pass the List<String> permissions through once they are modelled.
-        return new UserData(user.getId(), username, user.getPassword(), user.getRole(), user.isActive());
+        return new UserData(user.getId(), user.getUsername(), user.getPassword(), user.getRole(), user.isActive());
     }
 }

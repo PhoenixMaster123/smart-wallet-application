@@ -6,19 +6,19 @@
   <title>Profile - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.15.0"></script>
+  <script src="js/theme.js?v=2.16.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.15.0">
-  <link rel="stylesheet" href="css/base.css?v=2.15.0">
-  <link rel="stylesheet" href="css/components.css?v=2.15.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.15.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.16.0">
+  <link rel="stylesheet" href="css/base.css?v=2.16.0">
+  <link rel="stylesheet" href="css/components.css?v=2.16.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.16.0">
 </head>
 <body>
 <script type="module">
-  import { updateProfile, allUsers, currentUser } from './js/store.js?v=2.15.0';
-  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.15.0';
-  import { date, label } from './js/format.js?v=2.15.0';
+  import { updateProfile, allUsers, currentUser } from './js/store.js?v=2.16.0';
+  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.16.0';
+  import { date, label } from './js/format.js?v=2.16.0';
 
   page('Profile', 'profile', (user) => html`
     <div class="columns">
@@ -68,17 +68,21 @@
       const { id } = currentUser();
       const errors = {};
       for (const field of ['firstName', 'lastName']) {
-        if (values[field] && (values[field].length < 2 || values[field].length > 30)) {
-          errors[field] = 'Use 2 to 30 characters';
+        if (values[field].length > 30) {
+          errors[field] = 'Use at most 30 characters';
         }
       }
       if (values.email && !/^[^\s@]+@[^\s@]+$/.test(values.email)) {
         errors.email = 'Enter an address like name@example.com';
+      } else if (values.email.length > 254) {
+        errors.email = 'Use at most 254 characters';
       } else if (values.email && allUsers().some((user) => user.id !== id && user.email === values.email)) {
         errors.email = 'This e-mail address is already used by another account';
       }
-      if (values.profilePicture && !/^https?:\/\/\S+$/i.test(values.profilePicture)) {
+      if (values.profilePicture && !/^https:\/\/\S+$/i.test(values.profilePicture)) {
         errors.profilePicture = 'Enter a full link that starts with https://';
+      } else if (values.profilePicture.length > 255) {
+        errors.profilePicture = 'This link is too long. Use one with at most 255 characters.';
       }
       if (Object.keys(errors).length > 0) {
         return errors;
@@ -88,6 +92,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.15.0" defer></script>
+<script src="js/app.js?v=2.16.0" defer></script>
 </body>
 </html>

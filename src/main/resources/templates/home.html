@@ -3,6 +3,7 @@
       th:replace="~{fragments/layout :: page('Home', 'home', ~{::main})}">
 <body>
 <main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
 
     <section class="hero" aria-labelledby="balance-label">
         <div>

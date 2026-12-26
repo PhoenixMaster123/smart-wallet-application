@@ -9,6 +9,7 @@ import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.user.model.User;
+import app.utils.ComingDays;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.PocketRequest;
@@ -221,8 +222,12 @@ public class PocketService {
     }
 
     private static void requireFuture(LocalDate date) {
-        if (date != null && !date.isAfter(LocalDate.now())) {
+        if (date == null) {
+            return;
+        }
+        if (!date.isAfter(LocalDate.now())) {
             throw new RejectedException("targetDate", "Choose a day in the future");
         }
+        ComingDays.requireInReach(date, "targetDate");
     }
 }

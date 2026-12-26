@@ -59,13 +59,13 @@
                 <p class="muted"><th:block th:text="|Your ${current.displayName} plan ends as soon as you switch.|">Your Premium plan ends as soon as you switch.</th:block><th:block th:unless="${own.free}"> Time you have already paid for is not refunded.<th:block th:if="${plan.name() == 'DEFAULT'}" th:text="${own.renewalAllowed ? ' To keep it until ' + lastDay + ', turn off its renewal instead.' : ' You could keep it until ' + lastDay + '.'}"> You could keep it until 26 Jan 2027.</th:block></th:block></p>
                 <form class="form" th:action="@{/subscriptions}" method="post">
                     <input type="hidden" name="subscriptionType" th:value="${plan.name()}">
-                    <input type="hidden" name="period" th:value="${period.name()}">
-                    <input type="hidden" name="ratesDate" th:value="${rates.date}">
-                    <div class="field">
+                    <input type="hidden" name="period" th:value="${period.name()}" th:unless="${price.signum() == 0}">
+                    <input type="hidden" name="ratesDate" th:value="${rates.date}" th:unless="${price.signum() == 0}">
+                    <div class="field" th:unless="${price.signum() == 0}">
                         <label th:for="|wallet-${plan.name()}|">Pay from</label>
                         <select class="input" name="walletId" th:id="|wallet-${plan.name()}|">
                             <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
-                                    th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}${price.signum() == 0 or @format.code(wallet.currency) == 'EUR' ? '' : ', you pay ' + @format.money(rates.price(price, wallet.currency), wallet.currency)}|">Vault Zero, €36.03</option>
+                                    th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}${@format.code(wallet.currency) == 'EUR' ? '' : ', you pay ' + @format.money(rates.price(price, wallet.currency), wallet.currency)}|">Vault Zero, €36.03</option>
                         </select>
                     </div>
                     <button class="button button-wide" type="submit" th:text="${price.signum() == 0} ? ${action} : |Pay ${@format.euro(price)}|">Pay €19.99</button>

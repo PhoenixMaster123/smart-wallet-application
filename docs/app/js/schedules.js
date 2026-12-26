@@ -4,9 +4,9 @@
 // when it opens.
 
 import {
-  decline, nowIso, persist, rows, transactionById, transfer, uuid, walletsOf,
-} from './store.js?v=2.15.0';
-import { dayOf, nextAfter } from './dates.js?v=2.15.0';
+  decline, nowIso, persist, personNamed, rows, transactionById, transfer, uuid, walletsOf,
+} from './store.js?v=2.16.0';
+import { dayOf, nextAfter, reachProblem } from './dates.js?v=2.16.0';
 
 const DONE_SHOWN = 10;
 
@@ -59,13 +59,16 @@ export function createSchedule(user, { username, amount, wallet, frequency, firs
   if (firstDay <= today()) {
     return { field: 'firstDay', error: 'Choose a day from tomorrow on' };
   }
+  if (reachProblem(firstDay)) {
+    return { field: 'firstDay', error: reachProblem(firstDay) };
+  }
   const from = walletsOf(user.id).find(({ id }) => id === wallet);
   if (from.status !== 'ACTIVE') {
     return { field: 'wallet', error: `${from.nickname} is frozen. Unfreeze it first.` };
   }
-  const recipient = rows('users').find((candidate) => candidate.username === username);
+  const { user: recipient, ...unknown } = personNamed(username, 'username');
   if (!recipient) {
-    return { field: 'username', error: `Nobody here is called ${username}. Check the spelling.` };
+    return unknown;
   }
   if (recipient.id === user.id) {
     return { field: 'username', error: "This is your own username. Enter somebody else's." };

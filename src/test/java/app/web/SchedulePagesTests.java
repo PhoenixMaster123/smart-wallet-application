@@ -131,15 +131,15 @@ public class SchedulePagesTests extends SignedInPages {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "nobody|12.50|MONTHLY|2099-01-31|Nobody here is called nobody. Check the spelling.",
-            "anna2026|12.50|MONTHLY|2099-01-31|This is your own username.",
-            "'  '|12.50|MONTHLY|2099-01-31|Enter the username",
-            "boris99|0|MONTHLY|2099-01-31|Enter an amount above zero",
-            "boris99|1e5|MONTHLY|2099-01-31|Enter an amount like 12.50",
-            "boris99|12.50|DAILY|2099-01-31|Choose how often",
-            "boris99|12.50|''|2099-01-31|Choose how often",
+            "nobody|12.50|MONTHLY|2049-01-31|Nobody here is called nobody. Check the spelling.",
+            "anna2026|12.50|MONTHLY|2049-01-31|This is your own username.",
+            "'  '|12.50|MONTHLY|2049-01-31|Enter the username",
+            "boris99|0|MONTHLY|2049-01-31|Enter an amount above zero",
+            "boris99|1e5|MONTHLY|2049-01-31|Enter an amount like 12.50",
+            "boris99|12.50|DAILY|2049-01-31|Choose how often",
+            "boris99|12.50|''|2049-01-31|Choose how often",
             "boris99|12.50|MONTHLY|''|Choose a day",
-            "boris99|12.50|MONTHLY|31.01.2099|Enter a date",
+            "boris99|12.50|MONTHLY|31.01.2049|Enter a date",
             "boris99|12.50|MONTHLY|2026-12-24|Choose a day from tomorrow on"
     })
     void whenSomethingMakesNoSense_thenTheDialogOpensAgainAndSaysWhat(String username, String amount, String frequency,

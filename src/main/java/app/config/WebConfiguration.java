@@ -4,6 +4,7 @@ import app.security.CodeLogin;
 import app.security.LoginFailureHandler;
 import app.security.LoginProblem;
 import app.security.PasswordLogin;
+import app.web.OutdatedForms;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
@@ -25,7 +26,8 @@ public class WebConfiguration implements WebMvcConfigurer {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity, PasswordLogin passwordLogin,
                                                    CodeLogin codeLogin, LoginFailureHandler loginFailureHandler,
-                                                   SessionRegistry sessionRegistry) throws Exception {
+                                                   SessionRegistry sessionRegistry,
+                                                   OutdatedForms outdatedForms) throws Exception {
 
         httpSecurity.authorizeHttpRequests(matcher -> matcher
                 .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
@@ -53,6 +55,7 @@ public class WebConfiguration implements WebMvcConfigurer {
                 .sessionRegistry(sessionRegistry)
                 .expiredUrl(LoginProblem.ACCOUNT_CHANGED.getPage())
         )
+        .exceptionHandling(refusals -> refusals.accessDeniedHandler(outdatedForms))
         .logout(logout -> logout
                 .logoutRequestMatcher(new AntPathRequestMatcher("/logout", "GET"))
                 .logoutSuccessUrl("/")

@@ -151,6 +151,13 @@ A new password logs its owner out everywhere else. When an administrator changes
 status or the role of somebody, their sessions end as well. Sessions and wrong attempts
 are kept in memory, so this works for one running instance.
 
+A deactivated account keeps its money but gets no more: nobody can pay it, ask it for
+money or split a bill with it. Administrators cannot deactivate or demote themselves, so
+there is always one left.
+
+A form that is older than the session is not sent. `OutdatedForms` leads back to its page
+or to the login and says so, for every form in one place.
+
 Whoever has neither the phone nor a recovery code needs help from somebody with access
 to the database. This turns the second step off, and the password is enough again:
 

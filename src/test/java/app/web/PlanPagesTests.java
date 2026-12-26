@@ -2,8 +2,10 @@ package app.web;
 
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionPeriod;
+import app.subscription.model.SubscriptionStatus;
 import app.subscription.model.SubscriptionType;
 import app.subscription.service.PlanRenewalService;
+import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.wallet.model.Wallet;
 import app.web.dto.UpgradeRequest;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
@@ -19,6 +22,7 @@ import java.time.LocalDate;
 import java.util.Currency;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** What the pages say about the plan somebody has, and how long it goes on. */
@@ -33,6 +37,9 @@ public class PlanPagesTests extends SignedInPages {
     private PlanRenewalService renewalService;
 
     @Autowired
+    private TransactionService transactionService;
+
+    @Autowired
     private ViewFormat format;
 
     /** On Premium, with €20.00 left. */
@@ -45,6 +52,10 @@ public class PlanPagesTests extends SignedInPages {
 
     private static MockHttpServletRequestBuilder renewal(boolean on) {
         return put("/subscriptions/renewal").param("on", String.valueOf(on));
+    }
+
+    private static MockHttpServletRequestBuilder choose(String plan) {
+        return post("/subscriptions").param("subscriptionType", plan);
     }
 
     private Subscription planOf(User user) {
@@ -138,6 +149,43 @@ public class PlanPagesTests extends SignedInPages {
         assertThat(sendAndFollow(renewal(false), anna)).doesNotContain(advice)
                 .containsOnlyOnce("You could keep it until " + format.date(DAY) + ".");
         assertThat(page("/subscriptions", register("boris99"))).doesNotContain("keep it until");
+    }
+
+    @Test
+    @DisplayName("It costs nothing, so it needs no wallet and leaves no payment of €0.00 behind")
+    void whenSomebodyReturnsToTheFreePlan_thenTheyHaveItAtOnce() throws Exception {
+        walletService.setFrozen(anna, walletOf(anna).getId(), true);
+        forget();
+        String dialog = page("/subscriptions", anna).split("id=\"plan-DEFAULT\"")[1].split("</dialog>")[0];
+        assertThat(dialog).contains("Switch to Standard", "value=\"DEFAULT\"").doesNotContain("Pay from", "<select");
+        int payments = transactionService.getAllByUserId(anna.getId()).size();
+
+        assertThat(sendAndFollow(choose("DEFAULT"), anna)).contains("You have the Standard plan now.")
+                .doesNotContain("Your Premium plan");
+
+        assertThat(planOf(anna).getType()).isEqualTo(SubscriptionType.DEFAULT);
+        assertThat(reload(anna).getSubscriptions()).extracting(Subscription::getStatus).containsExactly(
+                SubscriptionStatus.ACTIVE, SubscriptionStatus.COMPLETED, SubscriptionStatus.COMPLETED);
+        assertThat(transactionService.getAllByUserId(anna.getId())).hasSize(payments);
+        assertThat(sendAndFollow(choose("DEFAULT"), anna)).contains("You have the Standard plan already.");
+        assertThat(reload(anna).getSubscriptions()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("The other one may end in the moment between opening the page and pressing the button")
+    void whenThePlanIsJustChanging_thenThePageSaysSo() throws Exception {
+        Subscription plan = planOf(anna);
+        plan.setStatus(SubscriptionStatus.TERMINATED);
+        forget();
+
+        MvcResult answer = send(choose("ULTIMATE").param("period", "MONTHLY")
+                .param("walletId", walletOf(anna).getId().toString()), anna);
+
+        assertThat(answer.getResponse().getStatus()).isEqualTo(200);
+        assertThat(answer.getResponse().getContentAsString())
+                .contains("Your plan has just changed. Nothing was charged.");
+        assertThat(sendAndFollow(choose("DEFAULT"), anna))
+                .contains("Your plan has just changed. Nothing was charged.");
     }
 
     @Test

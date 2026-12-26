@@ -29,6 +29,19 @@ export function periodAfter(period, day) {
   return dayOf(plusMonths(year, month, date, period === 'YEARLY' ? 12 : 1));
 }
 
+/** ComingDays: the last day that can be chosen for something that is still to come. */
+const YEARS_AHEAD = 30;
+
+export function lastComingDay() {
+  const [year, month, date] = dayOf(new Date()).split('-').map(Number);
+  return dayOf(plusMonths(year, month, date, 12 * YEARS_AHEAD));
+}
+
+/** What is wrong with a day that is too far away, or null. */
+export function reachProblem(day) {
+  return day > lastComingDay() ? `Choose a day in the next ${YEARS_AHEAD} years` : null;
+}
+
 export function daysAfter(day, count) {
   const [year, month, date] = day.split('-').map(Number);
   return dayOf(new Date(year, month - 1, date + count));
