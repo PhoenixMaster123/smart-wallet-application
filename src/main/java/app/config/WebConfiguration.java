@@ -21,7 +21,11 @@ import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatchers;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.util.stream.Stream;
 
 @Configuration
 @EnableMethodSecurity
@@ -38,9 +42,9 @@ public class WebConfiguration implements WebMvcConfigurer {
                 .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
                 // An error raised for somebody who is not signed in has to reach its page too
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                // The common locations know neither fonts nor an icon with its version in the name
+                // The common locations know neither fonts nor files with their version in the name
                 .requestMatchers("/", "/login", CodeLogin.PAGE, "/register", PaymentLinks.PAGE,
-                        "/fonts/**", "/favicon-*.svg").permitAll()
+                        "/fonts/**", "/favicon-*.svg", "/manifest-*.webmanifest").permitAll()
 //              .requestMatchers("admin-panel").hasRole("ADMIN")
 //              This is for the admin panel, but we will do it on methods
                 .anyRequest().authenticated()
@@ -70,11 +74,16 @@ public class WebConfiguration implements WebMvcConfigurer {
         return httpSecurity.build();
     }
 
-    /** After the login people get back to a link they have opened before it. All others get to their home page. */
+    /**
+     * After the login people get back to a link they have opened before it, or to one of the shortcuts in
+     * static/manifest.webmanifest. All others get to their home page.
+     */
     @Bean
     public RequestCache requestCache() {
         HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
-        requestCache.setRequestMatcher(new AntPathRequestMatcher(PaymentLinks.PAGE, "GET"));
+        requestCache.setRequestMatcher(RequestMatchers.anyOf(
+                Stream.of(PaymentLinks.PAGE, "/transfers", "/requests", "/exchange")
+                        .map(page -> new AntPathRequestMatcher(page, "GET")).toArray(RequestMatcher[]::new)));
 
         return requestCache;
     }

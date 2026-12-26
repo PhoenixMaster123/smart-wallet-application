@@ -7,6 +7,8 @@
 //   data-add="id"      adds the button's value to the list in that field, or removes it
 //   data-theme-toggle  switches between the light and the dark theme
 //   data-amounts       "hidden" keeps all amounts off the screen from now on, "shown" ends that
+//   data-install       puts the application among the apps of the device. Hidden until the
+//                      browser says that it can do that
 //   data-copy="text"   copies the text, and says so with a tick and in the status after it
 //   data-share="link"  sends the link with whatever the device has for that. Without anything
 //                      like it the button is hidden
@@ -32,6 +34,21 @@ function label(button) {
 function names(field) {
   return field.value.split(/[,;\s]+/).filter(Boolean);
 }
+
+// What Chrome and Edge give a page that can be installed. It can be used once.
+let offer;
+
+function offerToInstall(event) {
+  offer = event;
+  document.querySelectorAll('[data-install]').forEach((button) => { button.hidden = !event; });
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  // Not with a banner over the page as well
+  event.preventDefault();
+  offerToInstall(event);
+});
+window.addEventListener('appinstalled', () => offerToInstall(null));
 
 // A dialog closes with a click beside it. That has to begin there as well: text can be
 // selected past the edge of a dialog.
@@ -180,6 +197,11 @@ document.addEventListener('click', async (event) => {
   if (share) {
     // It fails if somebody changes their mind
     navigator.share({ url: share.dataset.share }).catch(() => {});
+  }
+
+  if (event.target.closest('[data-install]')) {
+    offer?.prompt();
+    offerToInstall(null);
   }
 
   if (event.target.closest('[data-print]')) {
