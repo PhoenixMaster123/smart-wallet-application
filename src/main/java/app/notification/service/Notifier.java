@@ -7,10 +7,12 @@ import app.budget.service.BudgetService;
 import app.event.PlanDue;
 import app.event.PlanEnded;
 import app.event.PlanRenewed;
+import app.event.RateReached;
 import app.event.RequestAnswered;
 import app.event.RequestSent;
 import app.event.ScheduledTransferMade;
 import app.event.TransactionRecorded;
+import app.exchange.model.RateAlert;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
@@ -29,6 +31,7 @@ import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.web.view.ViewFormat;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -51,6 +54,7 @@ public class Notifier {
     private static final String REQUEST_LINK = "/requests#%s";
     private static final String BUDGETS_LINK = "/budgets";
     private static final String PLANS_LINK = "/subscriptions";
+    private static final String RATES_LINK = "/exchange";
 
     private final NotificationRepository notificationRepository;
     private final TransactionService transactionService;
@@ -209,6 +213,23 @@ public class Notifier {
 
     private PaymentRequest getRequest(UUID id) {
         return requestRepository.findById(id).orElseThrow();
+    }
+
+    /**
+     * The alert is deleted in the same transaction. So unlike the others, this does not wait for
+     * its end: either both happen or none, and nobody is told twice or not at all.
+     */
+    @EventListener
+    public void on(RateReached event) {
+
+        RateAlert alert = event.alert();
+
+        tell(alert.getOwner(), NotificationKind.RATE_REACHED,
+                "1 %s is %s %s now".formatted(
+                        alert.getFromCurrency(), format.rate(event.rate()), alert.getToCurrency()),
+                "You wanted to know when it %s to %s.".formatted(
+                        alert.isRising() ? "rises" : "falls", format.exactRate(alert.getTarget())),
+                RATES_LINK, LocalDateTime.now());
     }
 
     private static String linkTo(PaymentRequest request) {

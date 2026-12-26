@@ -6,6 +6,9 @@ import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
+import app.exchange.model.RateAlert;
+import app.exchange.repository.RateAlertRepository;
+import app.exchange.service.RateAlertService;
 import app.job.PlanRenewalJob;
 import app.job.ScheduledTransferJob;
 import app.notification.model.Notification;
@@ -45,15 +48,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /** What people are told about, after it has happened. Everybody has €20.00. */
@@ -92,6 +100,12 @@ public class NotifierTests extends CommittedChanges {
 
     @Autowired
     private PlanRenewalJob renewalJob;
+
+    @Autowired
+    private RateAlertRepository alertRepository;
+
+    @Autowired
+    private RateAlertService alertService;
 
     @Autowired
     private ViewFormat format;
@@ -450,6 +464,52 @@ public class NotifierTests extends CommittedChanges {
             assertThat(notification.getDetail()).isEqualTo("You have the Standard plan now.");
             assertThat(notification.getLink()).isEqualTo("/subscriptions");
         });
+    }
+
+    /** The rate of 1.0695 dollars is already beyond it. */
+    private UUID reachedAlertOf(User user) {
+        return alertRepository.save(RateAlert.builder()
+                .owner(user).fromCurrency(Currency.getInstance("EUR")).toCurrency(Currency.getInstance("USD"))
+                .target(new BigDecimal("1.05")).rising(true).createdOn(LocalDateTime.now()).build()).getId();
+    }
+
+    @Test
+    @DisplayName("The job may run in two applications at the same moment")
+    void whenTwoJobsFindTheSameRateAlert_thenItsOwnerIsToldOnce() throws Exception {
+        UUID alert = reachedAlertOf(dora);
+        assertThat(alertService.getReached()).contains(alert);
+
+        Callable<Boolean> tell = () -> {
+            alertService.tell(alert);
+            return true;
+        };
+        assertThat(atOnce(List.of(tell, tell, tell, tell))).containsOnly(true);
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.RATE_REACHED);
+            assertThat(notification.getKind().isWarning()).isFalse();
+            assertThat(notification.getTitle()).isEqualTo("1 EUR is 1.0695 USD now");
+            assertThat(notification.getDetail()).isEqualTo("You wanted to know when it rises to 1.05.");
+            assertThat(notification.getLink()).isEqualTo("/exchange");
+        });
+        assertThat(alertService.getAll(dora.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Somebody who could not be told is told later: the alert stays until the notification is written")
+    void whenTheNotificationOfARateFails_thenTheAlertStays() {
+        UUID alert = reachedAlertOf(dora);
+
+        jdbcTemplate.execute("alter table notification rename to notification_gone");
+        try {
+            assertThatThrownBy(() -> alertService.tell(alert)).isInstanceOf(DataAccessException.class);
+        } finally {
+            jdbcTemplate.execute("alter table notification_gone rename to notification");
+        }
+        assertThat(alertService.getReached()).contains(alert);
+
+        alertService.tell(alert);
+        assertThat(toldTo(dora)).hasSize(1);
     }
 
     @Test

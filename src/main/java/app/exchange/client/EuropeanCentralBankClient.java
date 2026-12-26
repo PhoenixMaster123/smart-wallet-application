@@ -10,4 +10,8 @@ public interface EuropeanCentralBankClient {
     /** An XML file, see {@link app.exchange.client.dto.DailyRates#read}. */
     @GetMapping("/stats/eurofxref/eurofxref-daily.xml")
     byte[] getDailyRates();
+
+    /** The same for each of the last 90 days. */
+    @GetMapping("/stats/eurofxref/eurofxref-hist-90d.xml")
+    byte[] getRecentRates();
 }
