@@ -1,7 +1,7 @@
-package app.twostep;
+package app.web;
 
 import app.twostep.model.AuthenticatorKey;
-import app.twostep.model.QrCode;
+import app.web.view.QrCode;
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
@@ -62,7 +62,7 @@ class QrCodeUTest {
     }
 
     /** Fills the bars like a browser and looks at the picture. */
-    private static String read(QrCode code) throws Exception {
+    static String read(QrCode code) throws Exception {
         int width = code.size() * PIXELS;
         int[] picture = new int[width * width];
         Arrays.fill(picture, WHITE);

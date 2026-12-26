@@ -16,6 +16,7 @@
                 <div class="button-row">
                     <button class="button" type="button" data-open="new-request">Request money</button>
                     <a class="button button-soft" th:href="@{/requests/split}">Split a bill</a>
+                    <a class="button button-soft" th:href="@{/requests/link}">Your link</a>
                 </div>
             </div>
         </section>
@@ -23,6 +24,7 @@
         <div class="button-row" th:unless="${none}">
             <button class="button" type="button" data-open="new-request">Request money</button>
             <a class="button button-soft" th:href="@{/requests/split}">Split a bill</a>
+            <a class="button button-soft" th:href="@{/requests/link}">Your link</a>
         </div>
     </th:block>
 

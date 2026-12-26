@@ -365,6 +365,13 @@ select.input {
   flex-wrap: wrap;
   gap: 10px;
 }
+/* They share the whole width */
+.button-row-wide > * {
+  flex: 1;
+}
+.button-row-wide .button {
+  width: 100%;
+}
 
 /* A checkbox drawn as a switch: it is the control people expect for something
    that is simply on or off. */
