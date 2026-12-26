@@ -1,6 +1,8 @@
 package app.transaction;
 
 import app.event.TransactionRecorded;
+import app.exchange.ExchangeRatesUTest;
+import app.exchange.service.ExchangeRates;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -43,6 +46,9 @@ public class TransactionServiceUTest {
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
+
+    @Spy
+    private ExchangeRates exchangeRates = ExchangeRatesUTest.rates();
 
     @InjectMocks
     private TransactionService transactionService;
@@ -88,6 +94,7 @@ public class TransactionServiceUTest {
         assertEquals(0, new BigDecimal("7.50").compareTo(saved.getAmount()));
         assertEquals(0, new BigDecimal("12.50").compareTo(saved.getBalanceLeft()));
         assertEquals(EUR, saved.getCurrency());
+        assertEquals(new BigDecimal("7.50"), saved.getEuros());
         assertEquals(TransactionType.WITHDRAWAL, saved.getType());
         assertEquals(TransactionStatus.SUCCEEDED, saved.getStatus());
         assertEquals("Coffee", saved.getDescription());

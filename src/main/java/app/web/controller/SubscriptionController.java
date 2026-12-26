@@ -86,6 +86,7 @@ public class SubscriptionController {
         }
 
         try {
+            requireShownPrice(user, upgradeRequest, subscriptionType);
             Transaction transaction = subscriptionService.upgrade(user, upgradeRequest, subscriptionType);
 
             return new ModelAndView("redirect:/transactions/" + transaction.getId());
@@ -94,5 +95,17 @@ public class SubscriptionController {
 
             return plansPage(user, upgradeRequest);
         }
+    }
+
+    private void requireShownPrice(User user, UpgradeRequest upgradeRequest, SubscriptionType plan) {
+
+        if (plan.priceFor(upgradeRequest.getPeriod()).signum() == 0) {
+            return;
+        }
+
+        user.getWallets().stream()
+                .filter(wallet -> wallet.getId().equals(upgradeRequest.getWalletId()))
+                .forEach(wallet -> exchangeRates.requireShown(
+                        upgradeRequest.getRatesDate(), ExchangeRates.EURO, wallet.getCurrency(), "walletId"));
     }
 }

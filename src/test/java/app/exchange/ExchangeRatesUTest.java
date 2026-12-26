@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -143,6 +144,47 @@ public class ExchangeRatesUTest {
 
         assertThatThrownBy(() -> new ExchangeRates(DATE, wrong))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(code);
+    }
+
+    @Test
+    @DisplayName("Newer rates apply at once, but only to the currencies that are on offer")
+    void whenThereAreNewerRates_thenTheyReplaceTheOthers() {
+        boolean replaced = rates.update(DATE.plusDays(4), Map.of("SEK", amount("11"), "GBP", amount("0.8"),
+                "USD", amount("1.25"), "JPY", amount("170"), "a new one", amount("3")));
+
+        assertThat(replaced).isTrue();
+        assertThat(rates.getDate()).isEqualTo(DATE.plusDays(4));
+        assertThat(rates.getCurrencies()).extracting(Currency::getCurrencyCode)
+                .containsExactly("EUR", "USD", "GBP", "SEK");
+        assertThat(rates.convert(amount("10.00"), currency("EUR"), currency("USD"))).isEqualTo("12.50");
+        assertThat(rates.convert(amount("10.00"), currency("GBP"), currency("SEK"))).isEqualTo("137.50");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    @DisplayName("Rates of the same day or of an earlier one change nothing")
+    void whenTheRatesAreNotNewer_thenTheyAreIgnored(int days) {
+        assertThat(rates.update(DATE.plusDays(days),
+                Map.of("USD", amount("1.25"), "GBP", amount("0.8"), "SEK", amount("11")))).isFalse();
+
+        assertUnchanged();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CHF, 0.92", "GBP, 0", "GBP, -0.8"})
+    @DisplayName("If one of them is missing or makes no sense, all stay, so they are always from the same day")
+    void whenOneOfTheNewRatesIsWrong_thenAllStay(String code, String rate) {
+        Map<String, BigDecimal> latest = Map.of("USD", amount("1.25"), "SEK", amount("11"), code, amount(rate));
+
+        assertThatThrownBy(() -> rates.update(DATE.plusDays(4), latest))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("GBP");
+        assertUnchanged();
+    }
+
+    private void assertUnchanged() {
+        assertThat(rates.getDate()).isEqualTo(DATE);
+        assertThat(rates.rate(currency("EUR"), currency("USD"))).isEqualByComparingTo("1.0695");
+        assertThat(rates.rate(currency("EUR"), currency("GBP"))).isEqualByComparingTo("0.83718");
     }
 
     @Test

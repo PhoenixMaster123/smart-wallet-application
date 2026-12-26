@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Currency;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -145,6 +146,19 @@ public class ReportPagesTests extends SignedInPages {
         moveTo(TODAY.minusDays(29).atStartOfDay().minusSeconds(1), send(anna, boris, "7"));
 
         assertThat(report().paid().subtract(before.paid())).isEqualByComparingTo("5.00");
+    }
+
+    @Test
+    @DisplayName("Older payments count with today's rate, as nobody has stored what they were worth")
+    void whenAPaymentHasNoValueInEuros_thenItIsConverted() {
+        Transaction older = transactionRepository.findById(send(anna, boris, "10").getId()).orElseThrow();
+        older.setCurrency(Currency.getInstance("USD"));
+        older.setEuros(null);
+        transactionRepository.save(older);
+        send(anna, boris, "1");
+
+        // $10.00 are €9.35
+        assertThat(report().paid().subtract(before.paid())).isEqualByComparingTo("10.35");
     }
 
     @Test

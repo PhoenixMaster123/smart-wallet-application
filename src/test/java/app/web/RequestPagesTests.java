@@ -74,7 +74,8 @@ public class RequestPagesTests extends SignedInPages {
     }
 
     private static MockHttpServletRequestBuilder payment(RequestEntry request, Wallet from) {
-        return post("/requests/" + request.id() + "/payment").param("wallet", from.getId().toString());
+        return post("/requests/" + request.id() + "/payment").param("wallet", from.getId().toString())
+                .param("ratesDate", "2026-12-24");
     }
 
     private static MockHttpServletRequestBuilder decline(RequestEntry request) {
