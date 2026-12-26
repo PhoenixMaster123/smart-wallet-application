@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
@@ -134,6 +135,21 @@ class RoundUpPagesTests extends SignedInPages {
         assertThat(sendAndFollow(roundUps(holiday, false), anna)).containsOnlyOnce(SWITCHED_ON);
         send(pay(card, "1.50"), anna);
         assertThat(pocket("Rainy day").getBalance()).isEqualByComparingTo("1.20");
+    }
+
+    @Test
+    @DisplayName("If the change of a card payment fills the pocket, nothing more goes in by itself")
+    void whenTheChangeReachesTheTarget_thenRegularSavingEnds() throws Exception {
+        send(put("/pockets/" + holiday.getId()).param("name", "Holiday").param("targetAmount", "0.70"), anna);
+        send(put("/pockets/" + holiday.getId() + "/saving").param("amount", "0.50").param("frequency", "WEEKLY")
+                .param("firstDay", LocalDate.now().plusDays(1).toString()), anna);
+        send(roundUps(holiday, true), anna);
+        assertThat(pocket("Holiday").getSaving()).isNotNull();
+
+        send(pay(card, "12.30"), anna);
+
+        assertMoney("87.00", "0.70");
+        assertThat(pocket("Holiday").getSaving()).isNull();
     }
 
     @Test

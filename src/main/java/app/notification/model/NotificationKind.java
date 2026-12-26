@@ -19,6 +19,8 @@ public enum NotificationKind {
     PLAN_RENEWED("crown"),
     PLAN_ENDED("crown"),
     PLAN_UNPAID("crown"),
+    SAVING_FAILED("piggy-bank"),
+    TARGET_REACHED("piggy-bank"),
     RATE_REACHED("bell-ring"),
     NEW_BROWSER("shield-check");
 
@@ -27,6 +29,7 @@ public enum NotificationKind {
 
     /** Something did not work, or money is running out. */
     public boolean isWarning() {
-        return this == CARD_DECLINED || this == BUDGET_REACHED || this == SCHEDULE_FAILED || this == PLAN_UNPAID;
+        return this == CARD_DECLINED || this == BUDGET_REACHED || this == SCHEDULE_FAILED || this == PLAN_UNPAID
+                || this == SAVING_FAILED;
     }
 }

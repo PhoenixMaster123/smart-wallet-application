@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,7 +17,16 @@ public interface PocketRepository extends JpaRepository<Pocket, UUID> {
 
     List<Pocket> findAllByOwnerIdOrderByCreatedOn(UUID ownerId);
 
-    /** The pocket, locked until the transaction ends. Empty for one of somebody else, too. */
+    @Query("select pocket.id from Pocket pocket where pocket.saving.nextDate <= :today"
+            + " order by pocket.saving.nextDate, pocket.createdOn")
+    List<UUID> findDue(LocalDate today);
+
+    /** The pocket, locked until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select pocket from Pocket pocket where pocket.id = :id")
+    Optional<Pocket> lockById(UUID id);
+
+    /** The same for its owner. Empty for everybody else. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select pocket from Pocket pocket where pocket.id = :id and pocket.owner.id = :ownerId")
     Optional<Pocket> lockByIdAndOwnerId(UUID id, UUID ownerId);

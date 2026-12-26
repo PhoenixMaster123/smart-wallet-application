@@ -42,6 +42,15 @@
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Enter a date</p>
 </div>
 
+<div th:fragment="frequency(dialog, frequencies, initial)" class="field" th:with="chosen=${rejected.value(dialog, 'frequency', initial)}">
+    <label th:for="|${dialog}-frequency|">How often</label>
+    <select class="input" name="frequency" th:id="|${dialog}-frequency|"
+            th:aria-invalid="${rejected.has(dialog, 'frequency')} ? 'true'" th:aria-describedby="|${dialog}-frequency-error|">
+        <option th:each="frequency : ${frequencies}" th:value="${frequency.name()}" th:selected="${frequency.name() == chosen}" th:text="${frequency.label}">Every month</option>
+    </select>
+    <p class="error" th:id="|${dialog}-frequency-error|" th:if="${rejected.has(dialog, 'frequency')}" th:text="${rejected.error(dialog, 'frequency')}">Choose how often</p>
+</div>
+
 <!--/* Somebody by their username, with a few people to choose from. */-->
 <div th:fragment="person(dialog, field, label, suggestions)" class="field">
     <label th:for="|${dialog}-${field}|" th:text="${label}">From</label>

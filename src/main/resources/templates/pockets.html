@@ -18,7 +18,7 @@
 
     <div class="cards" th:unless="${pockets.empty}">
         <section class="panel wallet" th:each="pocket : ${pockets}"
-                 th:with="wallet=${pocket.wallet}, currency=${pocket.wallet.currency}, frozen=${pocket.wallet.status.name() == 'INACTIVE'}, perMonth=${pocket.getNeededPerMonth(today)}, in=|in-${pocket.id}|, out=|out-${pocket.id}|, edit=|edit-${pocket.id}|, close=|close-${pocket.id}|"
+                 th:with="wallet=${pocket.wallet}, currency=${pocket.wallet.currency}, frozen=${pocket.wallet.status.name() == 'INACTIVE'}, perMonth=${pocket.getNeededPerMonth(today)}, in=|in-${pocket.id}|, out=|out-${pocket.id}|, edit=|edit-${pocket.id}|, close=|close-${pocket.id}|, save=|save-${pocket.id}|, plan=${pocket.saving}"
                  th:aria-labelledby="|name-${pocket.id}|">
             <div class="pocket">
                 <span class="level" aria-hidden="true" th:if="${pocket.targetAmount != null}" th:classappend="${pocket.reached} ? 'level-full'"><span th:if="${pocket.percent > 0}" th:styleappend="|height: ${pocket.percent}%|"></span></span>
@@ -49,6 +49,17 @@
             </div>
             <p class="hint" th:if="${frozen}" th:text="|${wallet.nickname} is frozen, so the money stays where it is.|">Vault Zero is frozen, so the money stays where it is.</p>
 
+            <div class="saving" th:unless="${pocket.reached}">
+                <div class="saving-head">
+                    <h3 th:text="${plan == null} ? 'Save regularly' : |${@format.money(plan.amount, currency)} ${#strings.toLowerCase(plan.frequency.label)}|">€50.00 every month</h3>
+                    <button class="button button-soft button-small" type="button" th:data-open="${save}"
+                            th:with="action=${plan == null ? 'Set up' : 'Change'}" th:aria-label="|${action} regular saving into ${pocket.name}|" th:text="${action}">Change</button>
+                </div>
+                <p class="hint" th:if="${plan != null and plan.paused}">Paused. Nothing goes in here until you resume it.</p>
+                <p class="hint" th:if="${plan != null and !plan.paused}" th:with="reachedOn=${pocket.getReachedOn(T(app.utils.ComingDays).last())}"
+                   th:text="|Next on ${@format.date(plan.nextDate)}.${pocket.targetAmount == null ? '' : (reachedOn == null ? ' At this pace your target is more than 30 years away.' : ' At this pace you reach your target on ' + @format.date(reachedOn) + '.')}|">Next on 1 Jan 2027. At this pace you reach your target on 1 Oct 2027.</p>
+            </div>
+
             <form class="round-ups" th:unless="${frozen}" th:action="@{/pockets/{id}/round-ups(id=${pocket.id})}" th:method="patch">
                 <input type="hidden" name="on" th:value="${!pocket.collecting}">
                 <button class="switch" type="submit" role="switch" th:aria-checked="${pocket.collecting}" th:aria-describedby="|round-ups-${pocket.id}|">Round up card payments<span></span></button>
@@ -77,6 +88,28 @@
                     <p class="hint" th:text="|It goes back to ${wallet.nickname}.|">It goes back to Vault Zero.</p>
                     <button class="button button-wide" type="submit">Take out</button>
                 </form>
+            </dialog>
+
+            <dialog class="dialog" th:unless="${pocket.reached}" th:id="${save}" th:aria-labelledby="|${save}-title|" th:data-open-now="${rejected.isFor(save)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${save}, |Save regularly into ${pocket.name}|)}"></div>
+                <form class="form" th:action="@{/pockets/{id}/saving(id=${pocket.id})}" th:method="put" novalidate>
+                    <div th:replace="~{fragments/forms :: small-amount(${save}, 'amount', 'Amount', ${plan == null ? perMonth?.toPlainString() : plan.amount.toPlainString()})}"></div>
+                    <div class="field-pair">
+                        <div th:replace="~{fragments/forms :: frequency(${save}, ${frequencies}, ${plan == null ? 'MONTHLY' : plan.frequency.name()})}"></div>
+                        <div th:replace="~{fragments/forms :: date(${save}, 'firstDay', ${plan == null ? 'First day' : 'Next on'}, ${#strings.toString(plan == null ? tomorrow : plan.firstDateAfter(today))}, ${tomorrow})}"></div>
+                    </div>
+                    <p class="hint" th:text="|It is taken from ${wallet.nickname} shortly after midnight. The money has to be there by then.|">It is taken from Vault Zero shortly after midnight. The money has to be there by then.</p>
+                    <button class="button button-wide" type="submit" th:text="${plan == null} ? 'Start saving' : 'Save changes'">Save changes</button>
+                </form>
+                <div class="button-row after" th:if="${plan != null}">
+                    <form th:action="@{/pockets/{id}/saving(id=${pocket.id})}" th:method="patch">
+                        <input type="hidden" name="paused" th:value="${!plan.paused}">
+                        <button class="button button-soft" type="submit" th:text="${plan.paused} ? 'Resume' : 'Pause'">Pause</button>
+                    </form>
+                    <form th:action="@{/pockets/{id}/saving(id=${pocket.id})}" th:method="delete">
+                        <button class="button button-soft" type="submit">Stop saving regularly</button>
+                    </form>
+                </div>
             </dialog>
 
             <dialog class="dialog" th:id="${edit}" th:aria-labelledby="|${edit}-title|" th:data-open-now="${rejected.isFor(edit)} ? 'true'">
