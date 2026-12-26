@@ -309,6 +309,38 @@ select.input {
   letter-spacing: .16em;
 }
 
+/* A password, with a button at its end that shows it */
+.secret {
+  position: relative;
+}
+
+.secret .input {
+  padding-right: 52px;
+}
+
+.secret .input::-ms-reveal {
+  display: none;
+}
+
+.secret .icon-button {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  background: none;
+  color: var(--ink-2);
+}
+
+.secret .icon-button:hover,
+.secret .icon-button[aria-pressed="true"] {
+  color: var(--iris);
+}
+
+@media (scripting: none) {
+  .secret .icon-button {
+    display: none;
+  }
+}
+
 /* Two short fields that belong together, side by side if a date fits into half the width. */
 .field-pair {
   display: grid;
