@@ -9,6 +9,7 @@
 //   data-copy="text"   copies the text, and says so with a tick and in the status after it
 //   data-share="link"  sends the link with whatever the device has for that. Without anything
 //                      like it the button is hidden
+//   data-print         opens the browser's window for printing, which can also save a PDF
 //   data-swap="a b"    exchanges the values of the fields with these two ids
 //   data-reveal        shows what was typed into the password field before it, or hides it
 //   data-open-now      on a dialog: open it as soon as the page loads, which is
@@ -164,6 +165,10 @@ document.addEventListener('click', async (event) => {
   if (share) {
     // It fails if somebody changes their mind
     navigator.share({ url: share.dataset.share }).catch(() => {});
+  }
+
+  if (event.target.closest('[data-print]')) {
+    window.print();
   }
 
   // The profile menu closes when anything outside it is clicked.

@@ -3,14 +3,14 @@
 
 import {
   countedFor, requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.20.0';
-import { initials, money, tone } from './format.js?v=2.20.0';
-import { lastComingDay } from './dates.js?v=2.20.0';
-import { countUnread, tellNews } from './notifications.js?v=2.20.0';
-import { runDue } from './schedules.js?v=2.20.0';
-import { runRenewals } from './plans.js?v=2.20.0';
+} from './store.js?v=2.21.0';
+import { initials, money, tone } from './format.js?v=2.21.0';
+import { lastComingDay } from './dates.js?v=2.21.0';
+import { countUnread, tellNews } from './notifications.js?v=2.21.0';
+import { runDue } from './schedules.js?v=2.21.0';
+import { runRenewals } from './plans.js?v=2.21.0';
 
-const ICONS = 'images/icons.svg?v=2.20.0';
+const ICONS = 'images/icons.svg?v=2.21.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -54,8 +54,12 @@ export function icon(name) {
   return html`<svg class="icon" aria-hidden="true"><use href="${ICONS}#${name}"></use></svg>`;
 }
 
+export function brandMark() {
+  return html`<svg class="brand-mark" aria-hidden="true"><use href="${ICONS}#mark"></use></svg>`;
+}
+
 export function brand(href) {
-  return html`<a class="brand" translate="no" href="${href}"><svg class="brand-mark" aria-hidden="true"><use href="${ICONS}#mark"></use></svg>Smart Wallet</a>`;
+  return html`<a class="brand" translate="no" href="${href}">${brandMark()}Smart Wallet</a>`;
 }
 
 /** Initials on a colour of their own, under the picture if there is one. */
@@ -299,8 +303,12 @@ function menuLinks(pages) {
   return pages.map(([page, symbol, text]) => html`<a href="${page}.html">${icon(symbol)}${text}</a>`);
 }
 
+export function fullName(user) {
+  return [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
+}
+
 function frame(title, active, user, content) {
-  const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
+  const name = fullName(user);
   const admin = user.role === 'ADMIN';
   const notice = takeNotice();
   const unread = countUnread(user);

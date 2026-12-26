@@ -82,6 +82,18 @@ export function dayAndMonth(moment) {
   return date(moment).slice(0, -5);
 }
 
+/** "2026-12" reads as December 2026. */
+export function monthAndYear(month) {
+  const [year, number] = month.split('-');
+  return `${MONTHS[number - 1]} ${year}`;
+}
+
+/** "1 to 26 December 2026", for two days of the same month. */
+export function period(from, to) {
+  const [first, last] = [from, to].map((day) => Number(day.slice(8)));
+  return `${first === last ? '' : `${first} to `}${last} ${monthAndYear(to.slice(0, 7))}`;
+}
+
 export function time(iso) {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
