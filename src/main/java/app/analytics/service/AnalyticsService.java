@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,9 +55,9 @@ public class AnalyticsService {
         this.exchangeRates = exchangeRates;
     }
 
-    /** What kind of movement a transaction is, as the pages call it. */
+    /** What a transaction counts for, as the pages call it. */
     public static String categoryOf(Transaction transaction) {
-        return TransactionCategory.of(transaction).getLabel();
+        return TransactionCategory.countedFor(transaction).getLabel();
     }
 
     /** Who the money moved to or from. Older transactions only have it in their description. */
@@ -93,8 +94,9 @@ public class AnalyticsService {
     public SpendingSummary summarise(UUID userId, String username, Integer days) {
         List<Transaction> settled = settled(transactionService.getAllByUserId(userId));
 
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime from = days == null ? null : now.minusDays(days);
+        // Whole days, like the activity that a category leads to
+        LocalDate today = LocalDate.now();
+        LocalDateTime from = days == null ? null : today.minusDays(days - 1L).atStartOfDay();
         LocalDateTime previousFrom = from == null ? null : from.minusDays(days);
 
         List<Transaction> current = between(settled, from, null);
@@ -108,7 +110,7 @@ public class AnalyticsService {
                 .filter(transaction -> transaction.getType() == TransactionType.WITHDRAWAL)
                 .toList();
 
-        WeeklyChart chart = WeeklyChart.upTo(now.toLocalDate(),
+        WeeklyChart chart = WeeklyChart.upTo(today,
                 (monday, next) -> total(between(settled, monday.atStartOfDay(), next.atStartOfDay()),
                         TransactionType.DEPOSIT),
                 (monday, next) -> total(between(settled, monday.atStartOfDay(), next.atStartOfDay()),
@@ -129,22 +131,31 @@ public class AnalyticsService {
                 .build();
     }
 
-    /** The same person or shop in everything else. Empty for a payment that has nobody on the other side. */
-    public Optional<Dealings> dealingsAround(Transaction payment, String username) {
+    /** Everything with the same person or shop, the newest first. Nothing if there is nobody on the other side. */
+    public List<Transaction> getAllLike(Transaction payment, String username) {
         boolean person = isTransfer(payment);
         if (!person && payment.getCard() == null) {
-            return Optional.empty();
+            return List.of();
         }
 
         // A pocket can have the name of a shop, and a shop the name of a person
         String name = counterpartyOf(payment, username);
-        List<Transaction> all = transactionService.getAllWith(payment.getOwner().getId(), name).stream()
+        return transactionService.getAllWith(payment.getOwner().getId(), name).stream()
                 .filter(other -> person ? isTransfer(other) : other.getCard() != null)
                 .filter(other -> name.equals(counterpartyOf(other, username)))
                 .toList();
+    }
+
+    /** The same person or shop in everything else. Empty for a payment that has nobody on the other side. */
+    public Optional<Dealings> dealingsAround(Transaction payment, String username) {
+        List<Transaction> all = getAllLike(payment, username);
+        if (all.isEmpty()) {
+            return Optional.empty();
+        }
         List<Transaction> settled = settled(all);
 
-        return Optional.of(new Dealings(name, person, total(settled, TransactionType.WITHDRAWAL),
+        return Optional.of(new Dealings(counterpartyOf(payment, username), isTransfer(payment),
+                total(settled, TransactionType.WITHDRAWAL),
                 total(settled, TransactionType.DEPOSIT), settled.size(),
                 settled.stream().anyMatch(other -> !other.getCurrency().equals(ExchangeRates.EURO)),
                 all.stream().filter(other -> !other.getId().equals(payment.getId())).limit(OTHERS_SHOWN).toList()));
@@ -170,7 +181,7 @@ public class AnalyticsService {
         Map<TransactionCategory, BigDecimal> spent = new EnumMap<>(TransactionCategory.class);
         for (Transaction transaction : settled(transactions)) {
             if (transaction.getType() == TransactionType.WITHDRAWAL) {
-                spent.merge(TransactionCategory.of(transaction), inEuro(transaction), BigDecimal::add);
+                spent.merge(TransactionCategory.countedFor(transaction), inEuro(transaction), BigDecimal::add);
             }
         }
         return spent;

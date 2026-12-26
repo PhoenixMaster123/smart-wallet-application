@@ -180,13 +180,13 @@ public class ViewFormat {
         return date(moment) + ", " + time(moment);
     }
 
-    /** The symbol in images/icons.svg that stands for a category in analytics. */
-    public String categoryIcon(String label) {
+    /** The category that analytics and reports call by this name. */
+    public TransactionCategory category(String label) {
         for (TransactionCategory category : TransactionCategory.values()) {
             if (category.getLabel().equals(label)) {
-                return category.getIcon();
+                return category;
             }
         }
-        return TransactionCategory.OTHER.getIcon();
+        return TransactionCategory.OTHER;
     }
 }

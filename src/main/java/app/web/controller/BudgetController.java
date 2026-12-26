@@ -28,7 +28,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.format.TextStyle;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -67,8 +66,8 @@ public class BudgetController {
         modelAndView.addObject("budgets", budgets);
         modelAndView.addObject("month", LocalDate.now().getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
         modelAndView.addObject("everythingIsFree", budgets.size() == taken.size());
-        modelAndView.addObject("categories", Arrays.stream(TransactionCategory.values())
-                .filter(category -> category.isSpending() && !taken.contains(category)).toList());
+        modelAndView.addObject("categories", TransactionCategory.spending().stream()
+                .filter(category -> !taken.contains(category)).toList());
 
         return modelAndView;
     }
