@@ -2,15 +2,15 @@
 // and parts.html in JavaScript, with the same markup and the same class names.
 
 import {
-  countedFor, requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.22.0';
-import { initials, money, tone } from './format.js?v=2.22.0';
-import { lastComingDay } from './dates.js?v=2.22.0';
-import { countUnread, tellNews } from './notifications.js?v=2.22.0';
-import { runDue } from './schedules.js?v=2.22.0';
-import { runRenewals } from './plans.js?v=2.22.0';
+  countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
+} from './store.js?v=2.23.0';
+import { initials, money, tone } from './format.js?v=2.23.0';
+import { lastComingDay } from './dates.js?v=2.23.0';
+import { countUnread, tellNews } from './notifications.js?v=2.23.0';
+import { runDue } from './schedules.js?v=2.23.0';
+import { runRenewals } from './plans.js?v=2.23.0';
 
-const ICONS = 'images/icons.svg?v=2.22.0';
+const ICONS = 'images/icons.svg?v=2.23.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -312,6 +312,7 @@ function frame(title, active, user, content) {
   const admin = user.role === 'ADMIN';
   const notice = takeNotice();
   const unread = countUnread(user);
+  const amounts = amountsSwitch();
 
   return html`
     <a class="skip" href="#main">Skip to content</a>
@@ -339,6 +340,7 @@ function frame(title, active, user, content) {
           <a href="security.html">${icon('shield-check')}Security</a>
           <a href="subscriptions.html">${icon('crown')}Plans</a>
           <button type="button" data-theme-toggle>${icon('moon')}<span>Use dark theme</span></button>
+          <button type="button" data-amounts>${icon(amounts.symbol)}<span>${amounts.label}</span></button>
           ${admin && html`<div class="menu-phone"><hr>${menuLinks(ADMIN_PAGES)}</div>`}
           <hr>
           <a href="index.html?logout=true">${icon('log-out')}Log out</a>
@@ -379,6 +381,17 @@ export function page(title, active, content, { adminOnly = false } = {}) {
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) {
     refresh();
+  }
+});
+
+/** What the button that hides all amounts does next. */
+export function amountsSwitch() {
+  return hidesAmounts() ? { symbol: 'eye', label: 'Show amounts' } : { symbol: 'eye-off', label: 'Hide amounts' };
+}
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-amounts]')) {
+    switchAmounts();
   }
 });
 

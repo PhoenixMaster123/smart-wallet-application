@@ -4,10 +4,10 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.22.0';
-import { SEEN_UNTIL } from './seed.js?v=2.22.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.22.0';
-import { date, money } from './format.js?v=2.22.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.23.0';
+import { SEEN_UNTIL } from './seed.js?v=2.23.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.23.0';
+import { date, exact } from './format.js?v=2.23.0';
 
 const SHOWN = 50;
 
@@ -53,8 +53,8 @@ function tellAboutBudgets(payment) {
       const close = news === 'BUDGET_CLOSE';
       tell(payment.ownerId, news, `${budget.id}-${payment.id}`, {
         title: close ? `You have used ${after.percent}% of your budget for ${name}` : `Your budget for ${name} is used up`,
-        detail: close ? `${money(after.left)} of ${money(budget.amount)} left this month`
-          : `You have spent ${money(after.spent)} of ${money(budget.amount)} this month`,
+        detail: close ? `${exact(after.left)} of ${exact(budget.amount)} left this month`
+          : `You have spent ${exact(after.spent)} of ${exact(budget.amount)} this month`,
         link: 'budgets.html',
         createdOn: payment.createdOn,
       });
@@ -64,7 +64,7 @@ function tellAboutBudgets(payment) {
 
 function tellAboutPayment(payment) {
   const { ownerId, counterparty, note, createdOn } = payment;
-  const amount = money(payment.amount, payment.currency);
+  const amount = exact(payment.amount, payment.currency);
   const succeeded = payment.status === 'SUCCEEDED';
   const about = (kind, title, detail) => tell(ownerId, kind, payment.id, { title, detail, link: paymentPage(payment), createdOn });
 
@@ -96,7 +96,7 @@ function tellAboutPayment(payment) {
 
 function tellAboutRequest(request) {
   const [requester, payer] = [request.requesterId, request.payerId].map(userById);
-  const amount = money(request.amount, rows('wallets').find(({ id }) => id === request.walletId).currency);
+  const amount = exact(request.amount, rows('wallets').find(({ id }) => id === request.walletId).currency);
   const link = `requests.html#${request.id}`;
   const detail = quote(request.note);
 

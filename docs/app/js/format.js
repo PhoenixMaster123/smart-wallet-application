@@ -1,16 +1,32 @@
 // How the pages write money, names and dates: app.web.view.ViewFormat in
 // JavaScript, so an amount reads the same in the demo as in the application.
 
+import { hidesAmounts } from './store.js?v=2.23.0';
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const SYMBOLS = { EUR: '€', USD: '$', GBP: '£' };
 
+/** What exact() writes: the symbol, or a code with a space that does not break, and the number. */
+const AMOUNT = /(\p{Sc}|\p{L}\u00a0)[\d,]+\.\d\d/gu;
+
 /** The avatar tints in tokens.css. */
 const TONES = 6;
 
-export function money(amount, currency = 'EUR') {
+/** Somebody's own money. It is hidden while they want that. */
+export function money(amount, currency) {
+  return masked(exact(amount, currency));
+}
+
+/** A text that was written with exact amounts, like the one of a notification. */
+export function masked(text) {
+  return text && hidesAmounts() ? text.replace(AMOUNT, '$1••••') : text;
+}
+
+/** What everybody may see, like a price, or what somebody has just typed and is about to confirm. */
+export function exact(amount, currency = 'EUR') {
   const rounded = Math.round(Math.abs(amount) * 100) / 100;
   // "€12.00", but "CHF 12.00": a code would run into the number.
   const symbol = SYMBOLS[currency] ?? `${currency}\u00a0`;
@@ -20,12 +36,17 @@ export function money(amount, currency = 'EUR') {
 
 /** The amount up to the decimal point, for a balance set in two sizes. */
 export function major(amount, currency) {
-  return money(amount, currency).slice(0, -3);
+  return hidesAmounts() ? money(amount, currency) : money(amount, currency).slice(0, -3);
 }
 
 /** The decimal point and what follows it. */
 export function minor(amount, currency) {
-  return money(amount, currency).slice(-3);
+  return hidesAmounts() ? '' : money(amount, currency).slice(-3);
+}
+
+/** "€50" for a round amount on a button. */
+export function whole(amount, currency) {
+  return exact(amount, currency).replace('.00', '');
 }
 
 /** "1.0695", with five digits that count. */

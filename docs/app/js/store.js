@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.22.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.22.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.22.0';
+} from './seed.js?v=2.23.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.23.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.23.0';
 
 export { localIso };
 
@@ -117,6 +117,17 @@ export function refresh(notice) {
     // storage being unavailable in the first place.
   }
   window.location.reload();
+}
+
+/** The cookie `amounts` of the application: whether no amounts should be on the screen. */
+export function hidesAmounts() {
+  return Boolean(state.hidesAmounts);
+}
+
+export function switchAmounts() {
+  state.hidesAmounts = !state.hidesAmounts;
+  persist();
+  refresh();
 }
 
 /** False if the browser blocks the storage. Every page would begin with nobody logged in. */
