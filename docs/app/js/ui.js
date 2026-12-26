@@ -3,13 +3,13 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.14.0';
-import { initials, money, tone } from './format.js?v=2.14.0';
-import { countUnread, tellNews } from './notifications.js?v=2.14.0';
-import { runDue } from './schedules.js?v=2.14.0';
-import { runRenewals } from './plans.js?v=2.14.0';
+} from './store.js?v=2.15.0';
+import { initials, money, tone } from './format.js?v=2.15.0';
+import { countUnread, tellNews } from './notifications.js?v=2.15.0';
+import { runDue } from './schedules.js?v=2.15.0';
+import { runRenewals } from './plans.js?v=2.15.0';
 
-const ICONS = 'images/icons.svg?v=2.14.0';
+const ICONS = 'images/icons.svg?v=2.15.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -405,7 +405,10 @@ export function passwordField(id, name, label, autocomplete, { hint = null, firs
   return html`
     <div class="field">
       <label for="${id}-${name}">${label}</label>
-      <input class="input" type="password" ${first && 'autofocus'} autocomplete="${autocomplete}" id="${id}-${name}" name="${name}">
+      <div class="secret">
+        <input class="input" type="password" ${first && 'autofocus'} autocomplete="${autocomplete}" id="${id}-${name}" name="${name}">
+        <button class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal>${icon('eye')}</button>
+      </div>
       ${hint && html`<p class="hint">${hint}</p>`}
     </div>`;
 }
@@ -508,7 +511,9 @@ export function onSubmit(handlers) {
       return;
     }
     event.preventDefault();
-    const values = Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, value.trim()]));
+    // A space at the end of a password is a part of it
+    const values = Object.fromEntries([...new FormData(form)].map(([name, value]) =>
+      [name, form.elements[name].type === 'password' ? value : value.trim()]));
     Promise.resolve(handler(values, form)).then((errors) => {
       if (errors) {
         // Like the application, which does not send passwords back

@@ -2,8 +2,8 @@
 // limit of attempts. The codes are real ones, so an authenticator app shows the
 // same. Only the key is not a secret: every account of the demo has this one.
 
-import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.14.0';
-import { html } from './ui.js?v=2.14.0';
+import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.15.0';
+import { html } from './ui.js?v=2.15.0';
 
 export const KEY = 'SMARTWALLETDEMOKEYNOTASECRETHERE';
 
@@ -52,6 +52,50 @@ function isPassword(user, typed) {
     || (!user.ownPassword && ['123123', 'password123', user.username.toLowerCase()].includes(typed));
 }
 
+/** PasswordRules: what fingers type by themselves, also backwards. */
+const RUNS = ['01234567890123456789', 'abcdefghijklmnopqrstuvwxyz', 'qwertyuiop', 'qwertzuiop', 'asdfghjkl',
+  '1qaz2wsx3edc4rfv', '1q2w3e4r5t6y7u8i9o0p', 'q1w2e3r4t5y6u7i8'];
+
+/** What the most common passwords are made of, once digits and signs around it are taken away. */
+const COMMON_WORDS = ['abc', 'abcd', 'abcde', 'abcdef', 'admin', 'asdf', 'asdfgh', 'baseball', 'changeme', 'computer',
+  'dragon', 'football', 'geheim', 'hallo', 'hello', 'iloveyou', 'internet', 'letmein', 'login', 'master', 'money',
+  'monkey', 'parola', 'pass', 'passwort', 'password', 'princess', 'qwer', 'qwert', 'qwerty', 'qwertz', 'secret',
+  'shadow', 'smartwallet', 'starwars', 'sunshine', 'superman', 'test', 'trustno', 'user', 'wallet', 'welcome',
+  'whatever', 'парола'];
+
+function isEasyToGuess(password) {
+  const backwards = [...password].reverse().join('');
+  const signs = { '@': 'a', 4: 'a', 0: 'o', 1: 'l', 3: 'e', $: 's', 5: 's' };
+  const word = password.replace(/^\P{L}+|\P{L}+$/gu, '').replace(/[@40135$]/g, (sign) => signs[sign]);
+  return new Set(password).size < 4
+    || RUNS.some((run) => run.includes(password) || run.includes(backwards))
+    || COMMON_WORDS.includes(word);
+}
+
+/** What is wrong with a password that somebody wants to have, or null if it is a good one. */
+export function newPasswordProblem(password) {
+  const length = [...password].length;
+  if (password.trim() === '') {
+    return 'Choose a password';
+  }
+  if (length < 8) {
+    return 'Use at least 8 characters';
+  }
+  if (length > 64) {
+    return 'Use at most 64 characters';
+  }
+  if (new TextEncoder().encode(password).length > 72) {
+    return 'This is too long. Emoji and letters like ж or é take more room than others.';
+  }
+  return isEasyToGuess(password.toLowerCase()) ? 'This is easy to guess. Choose another one.' : null;
+}
+
+/** UserService.requireWithoutName: whoever tries to get in begins with the name on the account. */
+export function nameProblem(password, username) {
+  return password.toLowerCase().includes(username.toLowerCase())
+    ? 'Leave out your username. It is the first that others try.' : null;
+}
+
 /** For somebody who had it filled in for them and has never seen it. */
 export function passwordHint(user) {
   return user.password === 'password123' ? 'This account of the demo has the password password123.' : null;
@@ -75,10 +119,9 @@ export function changePassword(user, { currentPassword, newPassword, repeatedPas
   if (currentPassword === '') {
     errors.currentPassword = 'Enter your current password';
   }
-  if (newPassword === '') {
-    errors.newPassword = 'Choose a password';
-  } else if (newPassword.length !== 6) {
-    errors.newPassword = 'Password must be exactly 6 characters';
+  const tooSimple = newPasswordProblem(newPassword);
+  if (tooSimple) {
+    errors.newPassword = tooSimple;
   }
   if (Object.keys(errors).length > 0) {
     return errors;
@@ -92,6 +135,10 @@ export function changePassword(user, { currentPassword, newPassword, repeatedPas
   const problem = passwordProblem(user, currentPassword);
   if (problem) {
     return { currentPassword: problem };
+  }
+  const named = nameProblem(newPassword, user.username);
+  if (named) {
+    return { newPassword: named };
   }
   Object.assign(user, { password: newPassword, ownPassword: true, updatedOn: nowIso() });
   persist();

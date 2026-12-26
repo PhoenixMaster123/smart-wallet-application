@@ -2,9 +2,9 @@
 
 import {
   CATEGORIES, PLANS, rows, shareOut, sumBy, weeklyChart,
-} from './store.js?v=2.14.0';
-import { SPENDING } from './budgets.js?v=2.14.0';
-import { inEuro } from './rates.js?v=2.14.0';
+} from './store.js?v=2.15.0';
+import { SPENDING } from './budgets.js?v=2.15.0';
+import { inEuro } from './rates.js?v=2.15.0';
 
 // With today
 const DAYS = 30;
