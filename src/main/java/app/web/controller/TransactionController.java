@@ -138,8 +138,8 @@ public class TransactionController {
 
     @GetMapping("/{id}")
     public ModelAndView getTransaction(@PathVariable UUID id, @AuthenticationPrincipal UserData userData) {
-        Movement movement = DtoMapper.toMovement(
-                transactionService.getOwnById(id, userData.getUserId()), userData.getUsername());
+        Transaction transaction = transactionService.getOwnById(id, userData.getUserId());
+        Movement movement = DtoMapper.toMovement(transaction, userData.getUsername());
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("transaction-result");
@@ -147,6 +147,16 @@ public class TransactionController {
         modelAndView.addObject("wallet", getWalletNames(userData).entrySet().stream()
                 .filter(wallet -> wallet.getKey().toString().equals(movement.getWalletId()))
                 .map(Map.Entry::getValue).findFirst().orElse(null));
+
+        // A card payment and its change are two entries that belong together
+        if (transaction.getRoundUpOf() != null) {
+            modelAndView.addObject("payment", DtoMapper.toMovement(
+                    transactionService.getOwnById(transaction.getRoundUpOf(), userData.getUserId()),
+                    userData.getUsername()));
+        } else if (transaction.getCard() != null) {
+            modelAndView.addObject("roundUp", transactionService.getRoundUpOf(transaction)
+                    .map(change -> DtoMapper.toMovement(change, userData.getUsername())).orElse(null));
+        }
 
         return modelAndView;
     }

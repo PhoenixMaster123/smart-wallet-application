@@ -3,12 +3,12 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.11.0';
-import { initials, money, tone } from './format.js?v=2.11.0';
-import { countUnread, tellNews } from './notifications.js?v=2.11.0';
-import { runDue } from './schedules.js?v=2.11.0';
+} from './store.js?v=2.12.0';
+import { initials, money, tone } from './format.js?v=2.12.0';
+import { countUnread, tellNews } from './notifications.js?v=2.12.0';
+import { runDue } from './schedules.js?v=2.12.0';
 
-const ICONS = 'images/icons.svg?v=2.11.0';
+const ICONS = 'images/icons.svg?v=2.12.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -107,6 +107,7 @@ export function movementOf(transaction) {
     case CATEGORIES.EXCHANGE:
     case CATEGORIES.OWN_WALLETS:
     case CATEGORIES.POCKET:
+    case CATEGORIES.ROUND_UP:
       return {
         ...row,
         title: `${incoming ? 'From' : 'To'} ${transaction.counterparty}`,

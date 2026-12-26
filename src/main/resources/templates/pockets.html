@@ -49,6 +49,15 @@
             </div>
             <p class="hint" th:if="${frozen}" th:text="|${wallet.nickname} is frozen, so the money stays where it is.|">Vault Zero is frozen, so the money stays where it is.</p>
 
+            <form class="round-ups" th:unless="${frozen}" th:action="@{/pockets/{id}/round-ups(id=${pocket.id})}" th:method="patch">
+                <input type="hidden" name="on" th:value="${!pocket.collecting}">
+                <button class="switch" type="submit" role="switch" th:aria-checked="${pocket.collecting}" th:aria-describedby="|round-ups-${pocket.id}|">Round up card payments<span></span></button>
+                <p class="hint" th:id="|round-ups-${pocket.id}|">
+                    <th:block th:text="|When you pay ${@format.money(4.3, currency)}, another ${@format.money(0.7, currency)} goes in here${!pocket.collecting or pocket.roundedUp == null ? '' : ': ' + @format.money(pocket.roundedUp, currency) + ' so far'}.|">When you pay €4.30, another €0.70 goes in here: €1.20 so far.</th:block>
+                    <th:block th:if="${pocket.collecting and !walletsWithCard.contains(wallet.id)}"><th:block th:text="|There is no card for ${wallet.nickname} yet.|">There is no card for Vault Zero yet.</th:block> <a th:href="@{/cards}">Your cards</a></th:block>
+                </p>
+            </form>
+
             <dialog class="dialog" th:id="${in}" th:aria-labelledby="|${in}-title|" th:data-open-now="${rejected.isFor(in)} ? 'true'">
                 <div th:replace="~{fragments/forms :: dialog-head(${in}, |Add money to ${pocket.name}|)}"></div>
                 <form class="form" method="post" th:action="@{/pockets/{id}/deposits(id=${pocket.id})}" novalidate>

@@ -86,6 +86,9 @@ public class Transaction {
     @Embedded
     private CardUsed card;
 
+    /** The card payment that this is the change of. Null for everything else. */
+    private UUID roundUpOf;
+
     @Column(nullable = false)
     private LocalDateTime createdOn;
 }

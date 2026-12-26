@@ -56,6 +56,7 @@
                         <p class="error" th:id="|${pay}-shop-error|" th:if="${rejected.has(pay, 'shop')}" th:text="${rejected.error(pay, 'shop')}">Choose a shop</p>
                     </div>
                     <p class="hint" th:if="${frozen or used}" th:text="${used} ? 'This card was already used, so it will decline the payment.' : 'This card is frozen, so it will decline the payment.'">This card is frozen, so it will decline the payment.</p>
+                    <p class="hint" th:if="${!frozen and !used and collecting.containsKey(card.wallet.id)}" th:text="|What is missing to the next whole amount goes into ${collecting.get(card.wallet.id)}.|">What is missing to the next whole amount goes into Holiday.</p>
                     <button class="button button-wide" type="submit">Pay</button>
                 </form>
             </dialog>

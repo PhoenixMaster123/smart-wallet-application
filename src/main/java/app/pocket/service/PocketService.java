@@ -6,6 +6,7 @@ import app.exchange.service.ExchangeRates;
 import app.pocket.model.Pocket;
 import app.pocket.repository.PocketRepository;
 import app.transaction.model.Purpose;
+import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.user.model.User;
 import app.wallet.model.Wallet;
@@ -13,12 +14,15 @@ import app.wallet.service.WalletService;
 import app.web.dto.PocketRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -124,6 +128,52 @@ public class PocketService {
         return pocketRepository.save(pocket);
     }
 
+    /** Lets card payments from its wallet be rounded up into this pocket instead of any other, or ends that. */
+    @Transactional
+    public Pocket setRoundUps(User user, UUID pocketId, boolean on) {
+
+        Pocket pocket = lockOwn(user, pocketId);
+        Wallet wallet = walletService.lockOwn(user, pocket.getWallet().getId());
+
+        if (on) {
+            wallet.setRoundUpsInto(pocketId);
+        } else {
+            stopCollecting(pocket, wallet);
+        }
+        return pocket;
+    }
+
+    /** The pocket that gets the change of card payments from this wallet, if there is one. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Pocket> lockForRoundUps(Wallet wallet) {
+        return Optional.ofNullable(wallet.getRoundUpsInto())
+                .flatMap(pocketId -> pocketRepository.lockByIdAndOwnerId(pocketId, wallet.getOwner().getId()));
+    }
+
+    /**
+     * Moves what the price was short of the next whole amount into the pocket. If that much is not left in the
+     * wallet, nothing moves: the payment is what matters.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void roundUp(Transaction payment, Pocket pocket) {
+
+        BigDecimal price = payment.getAmount();
+        BigDecimal change = price.setScale(0, RoundingMode.CEILING).subtract(price);
+
+        if (change.signum() == 0 || payment.getBalanceLeft().compareTo(change) < 0) {
+            return;
+        }
+
+        walletService.charge(pocket.getOwner(), pocket.getWallet().getId(), change, Purpose.builder()
+                .description("Round-up to pocket %s".formatted(pocket.getName()))
+                .category(TransactionCategory.ROUND_UP)
+                .counterparty(pocket.getName())
+                .roundUpOf(payment.getId())
+                .build());
+        pocket.collect(change);
+        pocketRepository.save(pocket);
+    }
+
     /** Removes the pocket and returns what is in it to its wallet. The result tells how much that was. */
     @Transactional
     public Pocket close(User user, UUID pocketId) {
@@ -133,9 +183,16 @@ public class PocketService {
         if (pocket.getBalance().signum() > 0) {
             returnMoney(pocket, pocket.getBalance());
         }
+        stopCollecting(pocket, walletService.lockOwn(user, pocket.getWallet().getId()));
         pocketRepository.delete(pocket);
 
         return pocket;
+    }
+
+    private static void stopCollecting(Pocket pocket, Wallet wallet) {
+        if (pocket.getId().equals(wallet.getRoundUpsInto())) {
+            wallet.setRoundUpsInto(null);
+        }
     }
 
     private void returnMoney(Pocket pocket, BigDecimal amount) {
