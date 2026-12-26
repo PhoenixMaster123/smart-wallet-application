@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Your link', 'transfers', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+    <nav th:replace="~{fragments/parts :: payment-tabs('requests', ${waiting})}"></nav>
+
+    <div class="beside" th:object="${paymentLink}">
+        <!--/* app.js asks for this part again whenever something in the form changes. */-->
+        <section class="panel" id="link" aria-labelledby="link-title">
+            <h2 class="sr-only" id="link-title">Your link and code</h2>
+            <div class="outcome" th:if="${address != null}">
+                <svg class="qr" role="img" aria-label="QR code with your link" th:attr="viewBox=|0 0 ${qrCode.size} ${qrCode.size}|"><path th:attr="d=${qrCode.path}"/></svg>
+                <p class="outcome-amount num" th:if="${link.asked != null}" th:text="${@format.money(link.asked, link.currency)}">€12.50</p>
+                <p class="muted" th:text="${link.asked != null} ? 'Whoever scans this code or opens your link can send you this amount. Nothing happens before they do.' : 'Whoever scans this code or opens your link can send you money. They choose how much.'">Whoever scans this code or opens your link can send you money. They choose how much.</p>
+            </div>
+            <th:block th:if="${address != null}">
+                <p class="address" translate="no" th:text="${address}">https://wallet.example/pay?to=anna2026</p>
+                <div class="button-row button-row-wide">
+                    <span><button class="button" type="button" th:data-copy="${address}"><svg th:replace="~{fragments/parts :: icon('copy')}"></svg>Copy link</button><span class="sr-only" role="status"></span></span>
+                    <button class="button button-soft" type="button" th:data-share="${address}"><svg th:replace="~{fragments/parts :: icon('share-2')}"></svg>Share</button>
+                </div>
+            </th:block>
+            <p class="muted" th:if="${address == null}" th:text="${#fields.hasErrors('asked')} ? ${#fields.errors('asked')[0]} : ${#fields.errors('note')[0]}">Enter an amount like 12.50</p>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Ask for an amount</h2>
+            </div>
+            <form class="form" method="get" th:action="@{/requests/link}" data-live="link" novalidate>
+                <div class="field">
+                    <label for="asked">Amount (optional)</label>
+                    <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" th:field="*{asked}">
+                </div>
+                <input type="hidden" name="currency" th:if="${currencies.size() == 1}" th:value="${currencies[0]}">
+                <div class="field" th:if="${currencies.size() > 1}">
+                    <label for="currency">Currency</label>
+                    <select class="input" id="currency" name="currency">
+                        <option th:each="currency : ${currencies}" th:value="${currency}" th:selected="${currency == paymentLink.currency}" th:text="${@format.name(currency)}">Euro (EUR)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="note">Note (optional)</label>
+                    <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for" th:field="*{note}">
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+</body>
+</html>

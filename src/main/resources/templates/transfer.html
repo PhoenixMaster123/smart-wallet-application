@@ -9,6 +9,14 @@
     <div class="beside">
         <section class="panel">
             <form class="form" th:action="@{/transfers}" method="post" th:object="${transferRequest}" novalidate>
+                <!--/* From a link. After a mistake it is still there. */-->
+                <div class="notice notice-plain" th:if="${link.asked != null}">
+                    <svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg>
+                    <span th:text="|${link.to} asks for ${@format.money(link.asked, link.currency)}.${converted ? ' Below is what that is in the currency of your wallet.' : ''}|">anna2026 asks for €12.50.</span>
+                    <input type="hidden" name="to" th:value="${link.to}">
+                    <input type="hidden" name="asked" th:value="${link.asked}">
+                    <input type="hidden" name="currency" th:value="${link.currency}">
+                </div>
                 <div class="field">
                     <label for="amount">Amount</label>
                     <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
@@ -26,8 +34,8 @@
                 </div>
                 <div class="field">
                     <label for="walletId">From</label>
-                    <select class="input" th:field="*{walletId}" th:aria-invalid="${#fields.hasErrors('walletId')} ? 'true'" aria-describedby="wallet-hint wallet-error">
-                        <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
+                    <select class="input" data-prices="amount" th:field="*{walletId}" th:aria-invalid="${#fields.hasErrors('walletId')} ? 'true'" aria-describedby="wallet-hint wallet-error">
+                        <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}" th:data-price="${prices[wallet.id]}"
                                 th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
                     </select>
                     <p class="hint" id="wallet-hint" th:if="${user.multiCurrency}">The amount is in the currency of this wallet. If the other person has none in it, it is converted without a fee.</p>

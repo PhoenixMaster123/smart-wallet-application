@@ -29,9 +29,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.Currency;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 /**
@@ -77,23 +79,22 @@ public class PaymentRequestService {
         return requestRepository.countByPayerIdAndStatus(userId, PaymentRequestStatus.OPEN);
     }
 
-    /** What the request would take from each of these wallets. */
-    public List<PaymentChoice> getChoices(RequestEntry request, List<Wallet> wallets) {
+    /** What an amount that somebody asks for would take from each of these wallets. */
+    public List<PaymentChoice> getChoices(BigDecimal amount, Currency currency, List<Wallet> wallets) {
+
+        Function<Wallet, BigDecimal> priceFrom = wallet ->
+                exchangeRates.price(amount, currency, wallet.getCurrency());
 
         // One with the same currency is better, but it has to have enough
         Optional<Wallet> suggested = wallets.stream()
                 .filter(walletService::isActiveWallet)
-                .filter(wallet -> walletService.hasSufficientFunds(wallet, priceFrom(wallet, request)))
-                .min(Comparator.comparing(wallet -> !wallet.getCurrency().equals(request.currency())));
+                .filter(wallet -> walletService.hasSufficientFunds(wallet, priceFrom.apply(wallet)))
+                .min(Comparator.comparing(wallet -> !wallet.getCurrency().equals(currency)));
 
         return wallets.stream()
-                .map(wallet -> new PaymentChoice(wallet, priceFrom(wallet, request),
+                .map(wallet -> new PaymentChoice(wallet, priceFrom.apply(wallet),
                         walletService.isActiveWallet(wallet), suggested.filter(wallet::equals).isPresent()))
                 .toList();
-    }
-
-    private BigDecimal priceFrom(Wallet wallet, RequestEntry request) {
-        return exchangeRates.price(request.amount(), request.currency(), wallet.getCurrency());
     }
 
     @Transactional

@@ -3,14 +3,14 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.18.0';
-import { initials, money, tone } from './format.js?v=2.18.0';
-import { lastComingDay } from './dates.js?v=2.18.0';
-import { countUnread, tellNews } from './notifications.js?v=2.18.0';
-import { runDue } from './schedules.js?v=2.18.0';
-import { runRenewals } from './plans.js?v=2.18.0';
+} from './store.js?v=2.19.0';
+import { initials, money, tone } from './format.js?v=2.19.0';
+import { lastComingDay } from './dates.js?v=2.19.0';
+import { countUnread, tellNews } from './notifications.js?v=2.19.0';
+import { runDue } from './schedules.js?v=2.19.0';
+import { runRenewals } from './plans.js?v=2.19.0';
 
-const ICONS = 'images/icons.svg?v=2.18.0';
+const ICONS = 'images/icons.svg?v=2.19.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -218,13 +218,15 @@ export function empty(name, title, text, action) {
 
 /**
  * The options of a wallet field. A frozen wallet is listed but cannot be chosen.
- * `remark` can add something about each of them.
+ * `remark` can add something about each of them, `priceOf` what somebody asks for
+ * in its currency.
  */
-export function walletOptions(wallets, wanted, remark = () => null) {
+export function walletOptions(wallets, wanted, remark = () => null, priceOf = () => null) {
   const usable = wallets.filter((wallet) => wallet.status === 'ACTIVE');
   const chosen = usable.find((wallet) => wallet.id === wanted) ?? usable[0];
   return wallets.map((wallet) => html`
-    <option value="${wallet.id}" ${wallet.status !== 'ACTIVE' && 'disabled'} ${wallet === chosen && 'selected'}>${
+    <option value="${wallet.id}" ${wallet.status !== 'ACTIVE' && 'disabled'} ${wallet === chosen && 'selected'} ${
+      priceOf(wallet) && html`data-price="${priceOf(wallet)}"`}>${
       wallet.nickname}, ${money(wallet.balance, wallet.currency)}${wallet.status !== 'ACTIVE' && ' (frozen)'}${remark(wallet)}</option>`);
 }
 

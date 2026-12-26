@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Your link - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/theme.js?v=2.19.0"></script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
+  <link rel="stylesheet" href="css/tokens.css?v=2.19.0">
+  <link rel="stylesheet" href="css/base.css?v=2.19.0">
+  <link rel="stylesheet" href="css/components.css?v=2.19.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.19.0">
+<script type="module" blocking="render">
+  import { currentUser, walletsOf } from './js/store.js?v=2.19.0';
+  import { page, html, icon, paymentTabs, amountProblem, toAmount } from './js/ui.js?v=2.19.0';
+  import { money } from './js/format.js?v=2.19.0';
+  import { currencyName } from './js/rates.js?v=2.19.0';
+  import { countToPay } from './js/requests.js?v=2.19.0';
+  import { addressOf, linkHere } from './js/links.js?v=2.19.0';
+  import { qrCode } from './js/qr.js?v=2.19.0';
+
+  /** What others are shown, for what is typed so far. */
+  function linkPart(user, { asked, currency, note }) {
+    const title = html`<h2 class="sr-only" id="link-title">Your link and code</h2>`;
+    if (asked !== '' && amountProblem(asked)) {
+      return html`${title}<p class="muted">${amountProblem(asked)}</p>`;
+    }
+    const amount = asked === '' ? null : toAmount(asked);
+    const address = addressOf({ to: user.username, asked: amount, currency, note });
+    const { size, path } = qrCode(address);
+
+    return html`
+      ${title}
+      <div class="outcome">
+        <svg class="qr" role="img" aria-label="QR code with your link" viewBox="0 0 ${size} ${size}"><path d="${path}"/></svg>
+        ${amount !== null && html`<p class="outcome-amount num">${money(amount, currency)}</p>`}
+        <p class="muted">${amount !== null
+          ? 'Whoever scans this code or opens your link can send you this amount. Nothing happens before they do.'
+          : 'Whoever scans this code or opens your link can send you money. They choose how much.'}</p>
+      </div>
+      <p class="address" translate="no">${address}</p>
+      <div class="button-row button-row-wide">
+        <span><button class="button" type="button" data-copy="${address}">${icon('copy')}Copy link</button><span class="sr-only" role="status"></span></span>
+        <button class="button button-soft" type="button" data-share="${address}">${icon('share-2')}Share</button>
+      </div>
+      <p class="hint after">To try it out, open the link in another tab and log in as somebody else there. Every tab is a demo of its own, with the accounts from the start.</p>`;
+  }
+
+  page('Your link', 'transfers', (user) => {
+    const link = linkHere();
+    const currencies = [...new Set(walletsOf(user.id).map(({ currency }) => currency))];
+    const chosen = currencies.includes(link.currency) ? link.currency : currencies[0];
+    const asked = link.asked === null || chosen !== link.currency ? '' : link.asked.toFixed(2);
+
+    return html`
+      ${paymentTabs('requests', countToPay(user))}
+      <div class="beside">
+        <section class="panel" id="link" aria-labelledby="link-title">${linkPart(user, { asked, currency: chosen, note: link.note })}</section>
+        <section class="panel">
+          <div class="panel-head"><h2>Ask for an amount</h2></div>
+          <form class="form" novalidate>
+            <div class="field">
+              <label for="asked">Amount (optional)</label>
+              <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="asked" name="asked" value="${asked}">
+            </div>
+            ${currencies.length === 1 ? html`<input type="hidden" name="currency" value="${chosen}">` : html`
+              <div class="field">
+                <label for="currency">Currency</label>
+                <select class="input" id="currency" name="currency">
+                  ${currencies.map((currency) => html`<option value="${currency}" ${currency === chosen && 'selected'}>${currencyName(currency)}</option>`)}
+                </select>
+              </div>`}
+            <div class="field">
+              <label for="note">Note (optional)</label>
+              <input class="input" type="text" autocomplete="off" maxlength="140" placeholder="What it is for" id="note" name="note" value="${link.note}">
+            </div>
+          </form>
+        </section>
+      </div>`;
+  });
+
+  document.querySelector('.form')?.addEventListener('input', (event) => {
+    const { asked, currency, note } = event.currentTarget.elements;
+    document.getElementById('link').innerHTML = linkPart(currentUser(),
+      { asked: asked.value.trim(), currency: currency.value, note: note.value.trim() });
+  });
+</script>
+</head>
+<body>
+<script src="js/app.js?v=2.19.0" defer></script>
+</body>
+</html>
