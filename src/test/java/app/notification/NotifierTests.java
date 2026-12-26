@@ -12,12 +12,14 @@ import app.exchange.model.RateAlert;
 import app.exchange.repository.RateAlertRepository;
 import app.exchange.service.RateAlertService;
 import app.job.PlanRenewalJob;
+import app.job.SavingJob;
 import app.job.ScheduledTransferJob;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.service.NotificationCentre;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
+import app.pocket.service.SavingService;
 import app.request.model.PaymentRequest;
 import app.request.service.PaymentRequestService;
 import app.schedule.model.Frequency;
@@ -37,6 +39,7 @@ import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
 import app.web.dto.PayRequest;
 import app.web.dto.PocketRequest;
+import app.web.dto.SavingRequest;
 import app.web.dto.ScheduleRequest;
 import app.web.dto.SplitRequest;
 import app.web.dto.TransferRequest;
@@ -93,6 +96,12 @@ public class NotifierTests extends CommittedChanges {
 
     @Autowired
     private PocketService pocketService;
+
+    @Autowired
+    private SavingService savingService;
+
+    @Autowired
+    private SavingJob savingJob;
 
     @Autowired
     private SubscriptionService subscriptionService;
@@ -411,6 +420,54 @@ public class NotifierTests extends CommittedChanges {
             assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
         });
         assertThat(toldTo(emil)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Money that is put aside regularly is mentioned if that fails, and when there is enough of it")
+    void whenSavingRegularlyFails_orIsDone_thenTheOwnerIsTold() {
+        LocalDate day = LocalDate.now().plusDays(1);
+        UUID holiday = pocketService.create(dora, PocketRequest.builder()
+                .name("Holiday").wallet(walletOf(dora)).targetAmount(new BigDecimal("30")).build()).getId();
+        savingService.setUp(dora, holiday, SavingRequest.builder()
+                .amount(new BigDecimal("15")).frequency(Frequency.WEEKLY).firstDay(day).build());
+
+        savingJob.run(day);
+        assertThat(toldTo(dora)).isEmpty();
+
+        savingJob.run(day.plusWeeks(1));
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.SAVING_FAILED);
+            assertThat(notification.getKind().isWarning()).isTrue();
+            assertThat(notification.getTitle()).isEqualTo("€15.00 could not be put into Holiday");
+            assertThat(notification.getDetail()).isEqualTo("Not enough funds");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
+        });
+
+        walletService.topUp(dora, walletOf(dora), new BigDecimal("10"));
+        savingJob.run(day.plusWeeks(2));
+        assertThat(toldTo(dora)).hasSize(2).first().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.TARGET_REACHED);
+            assertThat(notification.getKind().isWarning()).isFalse();
+            assertThat(notification.getTitle()).isEqualTo("Holiday has reached its target");
+            assertThat(notification.getDetail())
+                    .isEqualTo("You have the €30.00 you wanted. Nothing more goes in by itself.");
+            assertThat(notification.getLink()).isEqualTo("/pockets");
+        });
+    }
+
+    @Test
+    void whenAPocketIsClosedRightAfterItsTargetWasReached_thenThereIsNothingToTell() {
+        UUID holiday = pocketService.create(dora, PocketRequest.builder()
+                .name("Holiday").wallet(walletOf(dora)).targetAmount(new BigDecimal("5")).build()).getId();
+        savingService.setUp(dora, holiday, SavingRequest.builder()
+                .amount(new BigDecimal("1")).frequency(Frequency.WEEKLY).firstDay(LocalDate.now().plusDays(1)).build());
+
+        inTransaction.executeWithoutResult(transaction -> {
+            pocketService.moveIn(dora, holiday, new BigDecimal("5"));
+            pocketService.close(dora, holiday);
+        });
+
+        assertThat(toldTo(dora)).isEmpty();
     }
 
     /** Switches dora to Premium and returns the day that is paid for until then. €10.01 more than that are left. */

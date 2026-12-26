@@ -1,7 +1,7 @@
 // PaymentLinks of the application: links with which people get paid.
 
-import { CURRENCIES } from './rates.js?v=2.24.0';
-import { amountProblem, toAmount } from './ui.js?v=2.24.0';
+import { CURRENCIES } from './rates.js?v=2.25.0';
+import { amountProblem, toAmount } from './ui.js?v=2.25.0';
 
 /** What stands in the address of this page, without what makes no sense in it. An amount needs a currency. */
 export function linkHere() {
