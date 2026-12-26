@@ -1040,6 +1040,73 @@ summary.chip .icon {
   text-align: center;
 }
 
+/* --------------------------------------------------------------- security */
+
+/* What to do one after the other */
+.steps {
+  display: grid;
+  gap: 32px;
+  counter-reset: step;
+}
+
+.steps > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-left: 44px;
+  counter-increment: step;
+}
+
+.steps > li::before {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--iris-soft);
+  color: var(--iris);
+  font-weight: 600;
+  content: counter(step);
+}
+
+/* The key to type, which is longer than a phone is wide */
+.steps .id {
+  text-align: left;
+}
+
+/* Dark on white in both themes, because not every app reads it the other way round */
+.qr {
+  width: min(100%, 220px);
+  border-radius: var(--round-s);
+  background: #fff;
+  fill: var(--hero);
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 700px) {
+  .codes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.codes li {
+  padding: 12px;
+  border-radius: var(--round-s);
+  background: var(--inset);
+  font-size: var(--text-l);
+  font-weight: 600;
+  text-align: center;
+}
+
 /* ------------------------------------------------------- notices and empty */
 
 .notice {

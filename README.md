@@ -57,9 +57,8 @@ Set `APP_PORT` if 8080 is taken.
 The app is published on `127.0.0.1` only, because on its first start it creates a
 demo account (`Vik1234`) with a password anyone can read here. To use another
 password, set `DEMO_USER_PASSWORD` **before that first start**. It has no effect
-on a database that already holds the account; `docker compose -f
-src/docker/compose.yaml down -v` deletes the database and all its data, so the
-next start creates the account again.
+on a database that already holds the account: change the password in the
+application then, under Security.
 
 To run only the app against a database you already have, build the image and pass
 the connection in:
@@ -128,6 +127,32 @@ A test fails when a copy is out of date and says which file to copy.
 Fonts: [Onest](https://github.com/googlefonts/onest) and
 [Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font
 License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
+
+## Logging in
+
+Everybody can add a second step to their login under Security. After the password it
+asks for a code from an authenticator app (TOTP, RFC 6238), which gets its key from a
+QR code. Each code works once. Eight recovery codes stand in for the app when the phone
+is not there. They are shown once and stored as hashes. The key cannot be stored like
+that, because codes are calculated from it: whoever can read the database can read it.
+
+After five wrong passwords or codes in a row, an account has to wait for 15 minutes.
+Nobody can guess their way in like that, but anybody who knows a username can cause the
+pause. Sessions that are already open go on.
+
+A new password logs its owner out everywhere else. When an administrator changes the
+status or the role of somebody, their sessions end as well. Sessions and wrong attempts
+are kept in memory, so this works for one running instance.
+
+Whoever has neither the phone nor a recovery code needs help from somebody with access
+to the database. This turns the second step off, and the password is enough again:
+
+```sql
+delete recovery_code from recovery_code
+  join two_step on two_step.id = two_step_id join users on users.id = owner_id
+  where username = 'Vik1234';
+delete two_step from two_step join users on users.id = owner_id where username = 'Vik1234';
+```
 
 ## Currencies
 
@@ -235,7 +260,8 @@ Packages are organised by feature rather than by layer.
 | `app.budget` | The most to spend in a month, compared with that summary |
 | `app.report` | Totals over everybody, for administrators |
 | `app.web` | Controllers, DTOs and mappers |
-| `app.security` | `UserDetails` implementation |
+| `app.security` | Logging in: the password, the code after it, the limit of attempts and open sessions |
+| `app.twostep` | The second step of a login: its key, the codes and the recovery codes |
 | `app.notification` | What people are told in the application, and the client for the e-mail service |
 | `app.init` | A sample call to another service when the application starts |
 | `app.event`, `app.email`, `app.gift` | Application events and their listeners |

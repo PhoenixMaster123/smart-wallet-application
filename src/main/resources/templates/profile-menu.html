@@ -43,6 +43,7 @@
                 <div><dt>Role</dt><dd th:text="${user.role.displayName}">User</dd></div>
                 <div><dt>Country</dt><dd th:text="${@format.label(user.country)}">Bulgaria</dd></div>
                 <div><dt>Joined</dt><dd th:text="${@format.date(user.createdOn)}">9 Dec 2026</dd></div>
+                <div th:if="${user.id == me.id}"><dt>Password</dt><dd><a class="id" th:href="@{/security}">Change password</a></dd></div>
                 <div>
                     <dt>User ID</dt>
                     <dd><button type="button" class="id" th:data-copy="${user.id}" aria-label="Copy the user ID"><span th:text="${user.id}">55b23a12-71a1-4ccd-918d-08b2b09409b0</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span></dd>

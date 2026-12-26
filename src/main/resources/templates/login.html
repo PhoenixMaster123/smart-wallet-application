@@ -10,8 +10,7 @@
     <div class="sign-box">
         <h1>Log in</h1>
         <p class="notice" role="status" th:if="${successfulRegistration}" th:text="${successfulRegistration}">Your account is ready.</p>
-        <p class="notice notice-loss" role="alert" th:if="${errorMessage}" th:text="${errorMessage}">Wrong username or password.</p>
-        <p class="notice notice-loss" role="alert" th:if="${loginAttemptMessage}" th:text="${loginAttemptMessage}">Log in again.</p>
+        <p class="notice notice-loss" role="alert" th:if="${problem}" th:text="${problem.message}">Wrong username or password.</p>
         <form class="form" th:action="@{/login}" method="post" th:object="${loginRequest}">
             <div class="field">
                 <label for="username">Username</label>

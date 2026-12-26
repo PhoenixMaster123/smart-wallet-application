@@ -1,5 +1,6 @@
 package app.web;
 
+import app.security.Sessions;
 import app.user.model.User;
 import app.user.service.UserService;
 import app.web.controller.UserController;
@@ -28,6 +29,8 @@ public class UserControllerUTest {
 
     @Mock
     private UserService userService;
+    @Mock
+    private Sessions sessions;
     @Mock
     private BindingResult bindingResult;
 

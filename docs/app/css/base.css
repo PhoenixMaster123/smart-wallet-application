@@ -302,6 +302,13 @@ select.input {
   letter-spacing: -.02em;
 }
 
+/* Digits that are copied one by one from another screen */
+.input-code {
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .16em;
+}
+
 /* Two short fields that belong together, side by side if a date fits into half the width. */
 .field-pair {
   display: grid;

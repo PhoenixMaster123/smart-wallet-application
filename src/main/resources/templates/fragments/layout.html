@@ -52,6 +52,7 @@
             </p>
             <hr>
             <a th:href="@{/users/{id}/profile(id=${me.id})}"><svg th:replace="~{fragments/parts :: icon('user')}"></svg>Profile</a>
+            <a th:href="@{/security}"><svg th:replace="~{fragments/parts :: icon('shield-check')}"></svg>Security</a>
             <a th:href="@{/subscriptions}"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg>Plans</a>
             <button type="button" data-theme-toggle><svg th:replace="~{fragments/parts :: icon('moon')}"></svg><span>Use dark theme</span></button>
             <div class="menu-phone" sec:authorize="hasRole('ADMIN')">

@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exception.RejectedException;
+import app.security.Sessions;
 import app.user.model.User;
 import app.user.service.UserService;
 import app.web.dto.EditProfileRequest;
@@ -28,10 +29,12 @@ import java.util.UUID;
 public class UserController {
 
     private final UserService userService;
+    private final Sessions sessions;
 
     @Autowired
-    public UserController(UserService userService) {
+    public UserController(UserService userService, Sessions sessions) {
         this.userService = userService;
+        this.sessions = sessions;
     }
 
     /** A field left empty is a value left out, not a name that is too short. */
@@ -96,6 +99,7 @@ public class UserController {
     public String switchUserStatus(@PathVariable UUID userId) {
 
         userService.switchStatus(userId);
+        sessions.end(userId);
 
         return "redirect:/users";
     }
@@ -105,6 +109,8 @@ public class UserController {
     public String switchUserRole(@PathVariable UUID userId) {
 
         userService.switchRole(userId);
+        // What somebody may do is decided when they log in
+        sessions.end(userId);
 
         return "redirect:/users";
     }
