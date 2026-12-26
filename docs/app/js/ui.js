@@ -3,14 +3,14 @@
 
 import {
   countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.23.0';
-import { initials, money, tone } from './format.js?v=2.23.0';
-import { lastComingDay } from './dates.js?v=2.23.0';
-import { countUnread, tellNews } from './notifications.js?v=2.23.0';
-import { runDue } from './schedules.js?v=2.23.0';
-import { runRenewals } from './plans.js?v=2.23.0';
+} from './store.js?v=2.24.0';
+import { initials, money, tone } from './format.js?v=2.24.0';
+import { lastComingDay } from './dates.js?v=2.24.0';
+import { countUnread, tellNews } from './notifications.js?v=2.24.0';
+import { runDue } from './schedules.js?v=2.24.0';
+import { runRenewals } from './plans.js?v=2.24.0';
 
-const ICONS = 'images/icons.svg?v=2.23.0';
+const ICONS = 'images/icons.svg?v=2.24.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -341,6 +341,7 @@ function frame(title, active, user, content) {
           <a href="subscriptions.html">${icon('crown')}Plans</a>
           <button type="button" data-theme-toggle>${icon('moon')}<span>Use dark theme</span></button>
           <button type="button" data-amounts>${icon(amounts.symbol)}<span>${amounts.label}</span></button>
+          <button type="button" data-install hidden>${icon('download')}Install app</button>
           ${admin && html`<div class="menu-phone"><hr>${menuLinks(ADMIN_PAGES)}</div>`}
           <hr>
           <a href="index.html?logout=true">${icon('log-out')}Log out</a>
