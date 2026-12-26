@@ -278,7 +278,11 @@
   </div>
   <div class="card">
     <h3>Activity</h3>
-    <p>Every movement grouped by day, with a search by name, note or amount and filters for wallet, direction, period and status. What is found can be downloaded as a CSV statement.</p>
+    <p>Every movement grouped by day, with a search by name, note or amount and filters for wallet, direction, period, category and status. What is found can be downloaded as a CSV statement.</p>
+  </div>
+  <div class="card">
+    <h3>Categories</h3>
+    <p>Payments with a card have the category of the shop. Any payment can be put into another one, alone or together with all others at the same shop or to the same person, also those that follow. Analytics, budgets and the search use it from then on, and a category in analytics leads to its payments.</p>
   </div>
   <div class="card">
     <h3>Budgets</h3>
@@ -403,7 +407,7 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">GET</span> <code>/exchange</code></td><td>User</td><td>Exchange money between two of your own wallets, see how the rate has moved and set rate alerts. <code>?from=</code>, <code>to=</code>, <code>amount=</code> and <code>days=</code> fill in the page</td></tr>
     <tr><td><span class="method">GET</span> <code>/transactions</code></td><td>User</td><td>Every movement by day, with search and filters</td></tr>
     <tr><td><span class="method">GET</span> <code>/transactions/statement</code></td><td>User</td><td>The same as a CSV file, respecting the filters</td></tr>
-    <tr><td><span class="method">GET</span> <code>/transactions/{id}</code></td><td>Owner</td><td>One transaction in detail, with the others of the same person or shop</td></tr>
+    <tr><td><span class="method">GET</span> <code>/transactions/{id}</code></td><td>Owner</td><td>One transaction in detail, with the others of the same person or shop. Its category can be changed</td></tr>
     <tr><td><span class="method">GET</span> <code>/analytics</code></td><td>User</td><td>Money in and out, by week, category and recipient</td></tr>
     <tr><td><span class="method">GET</span> <code>/budgets</code></td><td>User</td><td>Set, change and remove monthly budgets</td></tr>
     <tr><td><span class="method">GET</span> <code>/subscriptions</code></td><td>User</td><td>Compare and buy a tier, and turn its renewal off or on</td></tr>

@@ -2,9 +2,9 @@
 // somebody wanted to spend at most. All of it is in euros.
 
 import {
-  nowIso, persist, rows, spentSince, uuid, CATEGORIES,
-} from './store.js?v=2.19.0';
-import { inEuro } from './rates.js?v=2.19.0';
+  countedFor, nowIso, persist, rows, spentSince, uuid, CATEGORIES,
+} from './store.js?v=2.20.0';
+import { inEuro } from './rates.js?v=2.20.0';
 
 /** From how many percent on it is time to be careful. */
 const CLOSE_FROM = 80;
@@ -51,7 +51,7 @@ function countFor({ category }, spent) {
 /** What a payment has done to the budgets that it counts for: how they stood before it, and how they stand with it. */
 export function budgetChanges(payment) {
   const budgets = rows('budgets').filter(({ ownerId, category, createdOn }) => ownerId === payment.ownerId
-    && (category === null || category === payment.category) && createdOn <= payment.createdOn);
+    && (category === null || category === countedFor(payment)) && createdOn <= payment.createdOn);
   if (budgets.length === 0 || !SPENDING.includes(payment.category)) {
     return [];
   }

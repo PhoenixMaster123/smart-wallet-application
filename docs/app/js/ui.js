@@ -2,15 +2,15 @@
 // and parts.html in JavaScript, with the same markup and the same class names.
 
 import {
-  requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.19.0';
-import { initials, money, tone } from './format.js?v=2.19.0';
-import { lastComingDay } from './dates.js?v=2.19.0';
-import { countUnread, tellNews } from './notifications.js?v=2.19.0';
-import { runDue } from './schedules.js?v=2.19.0';
-import { runRenewals } from './plans.js?v=2.19.0';
+  countedFor, requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
+} from './store.js?v=2.20.0';
+import { initials, money, tone } from './format.js?v=2.20.0';
+import { lastComingDay } from './dates.js?v=2.20.0';
+import { countUnread, tellNews } from './notifications.js?v=2.20.0';
+import { runDue } from './schedules.js?v=2.20.0';
+import { runRenewals } from './plans.js?v=2.20.0';
 
-const ICONS = 'images/icons.svg?v=2.19.0';
+const ICONS = 'images/icons.svg?v=2.20.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -73,15 +73,19 @@ export function iconAvatar(name) {
 /** DtoMapper.toMovement: a transaction as one row of a feed. */
 export function movementOf(transaction) {
   const incoming = transaction.type === 'DEPOSIT';
-  const category = CATEGORIES[transaction.category];
+  const failed = transaction.status === 'FAILED';
+  const kind = CATEGORIES[transaction.category];
+  const category = CATEGORIES[countedFor(transaction)];
   const row = {
     ...transaction,
     // The user's own wallet that the money left or arrived in.
     walletId: incoming ? transaction.receiver : transaction.sender,
     incoming,
-    failed: transaction.status === 'FAILED',
+    failed,
     person: false,
     icon: category.icon,
+    // "Bills", if somebody has put it there and the action does not say so.
+    tag: failed || category === kind ? null : category.label,
     card: transaction.card ? `${transaction.card.name} •• ${transaction.card.lastFour}` : null,
     conversion: transaction.conversion ?? null,
     // The currencies that were given and taken in a conversion.
@@ -89,7 +93,7 @@ export function movementOf(transaction) {
     arrivedIn: incoming ? transaction.currency : transaction.conversion?.currency,
   };
 
-  switch (category) {
+  switch (kind) {
     case CATEGORIES.TRANSFER:
       return {
         ...row,
@@ -102,10 +106,10 @@ export function movementOf(transaction) {
       };
     case CATEGORIES.SUBSCRIPTION: {
       const plan = PLANS.find(({ type }) => transaction.description.endsWith(` ${type}`));
-      return { ...row, title: `${plan.name} plan`, action: category.wording, otherSide: 'Plan price' };
+      return { ...row, title: `${plan.name} plan`, action: kind.wording, otherSide: 'Plan price' };
     }
     case CATEGORIES.TOP_UP:
-      return { ...row, title: category.wording, action: 'Top-up' };
+      return { ...row, title: kind.wording, action: 'Top-up' };
     case CATEGORIES.EXCHANGE:
     case CATEGORIES.OWN_WALLETS:
     case CATEGORIES.POCKET:
@@ -113,12 +117,12 @@ export function movementOf(transaction) {
       return {
         ...row,
         title: `${incoming ? 'From' : 'To'} ${transaction.counterparty}`,
-        action: category.wording,
+        action: kind.wording,
         otherSide: incoming ? 'You exchanged' : 'You got',
       };
     default:
-      if (category.shop) {
-        return { ...row, title: transaction.counterparty, action: category.wording };
+      if (kind.shop) {
+        return { ...row, title: transaction.counterparty, action: category.label, tag: null };
       }
       return { ...row, title: transaction.description, action: incoming ? 'Received' : 'Paid' };
   }
@@ -134,7 +138,7 @@ export function movement(row, when, address = `transaction.html?id=${encodeURICo
   return html`
     <a class="row${row.failed && ' row-failed'}" href="${address}">
       ${row.person ? avatar(row.title) : iconAvatar(row.icon)}
-      <span class="row-text"><strong>${row.title}</strong><span>${row.failed ? row.failureReason : row.action}, ${when}${row.note && ` “${row.note}”`}</span></span>
+      <span class="row-text"><strong>${row.title}</strong><span>${row.failed ? row.failureReason : row.action}${row.tag && `, ${row.tag}`}, ${when}${row.note && ` “${row.note}”`}</span></span>
       <span class="row-end">
         ${amount(row)}
         ${row.failed && html`<span>Failed</span>`}
@@ -179,18 +183,21 @@ export function weeks(summary, explanation) {
     </section>`;
 }
 
-function categoryIcon(label) {
-  return (Object.values(CATEGORIES).find((category) => category.label === label) ?? CATEGORIES.OTHER).icon;
+/** The category that analytics and reports call by this name. */
+function categoryNamed(label) {
+  return Object.keys(CATEGORIES).find((name) => CATEGORIES[name].label === label);
 }
 
-/** Amounts by name, largest first. */
-export function ranked(entries, people) {
+/** Amounts by name, largest first. `linkTo` gives the address of what a category is made of. */
+export function ranked(entries, people, linkTo) {
   return html`
     <ul class="ranked">
       ${entries.map((entry) => html`
         <li>
-          ${people ? avatar(entry.name) : iconAvatar(categoryIcon(entry.name))}
-          <span class="ranked-name">${entry.name}</span>
+          ${people ? avatar(entry.name) : iconAvatar(CATEGORIES[categoryNamed(entry.name)].icon)}
+          ${linkTo
+            ? html`<a class="ranked-name" href="${linkTo(categoryNamed(entry.name))}">${entry.name}</a>`
+            : html`<span class="ranked-name">${entry.name}</span>`}
           <span class="num">${money(entry.amount)}</span>
           <span class="bar" aria-hidden="true"><span style="width: ${entry.share * 100}%"></span></span>
           <span class="ranked-share">${Math.round(entry.share * 100)}%</span>
