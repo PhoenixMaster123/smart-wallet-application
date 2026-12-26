@@ -2,7 +2,11 @@ package app.web.view;
 
 import app.exchange.service.ExchangeRates;
 import app.transaction.model.TransactionCategory;
+import jakarta.servlet.http.Cookie;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.util.WebUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -12,6 +16,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * How pages write money, names and dates. Templates reach it as {@code @format},
@@ -25,6 +30,9 @@ public class ViewFormat {
 
     private static final Currency EURO = Currency.getInstance("EUR");
 
+    /** What exact() writes: the symbol, or a code with a space that does not break, and the number. */
+    private static final Pattern AMOUNT = Pattern.compile("(\\p{Sc}|\\p{L}\u00a0)[\\d,]+\\.\\d\\d");
+
     private static final DateTimeFormatter TIME = pattern("HH:mm");
     private static final DateTimeFormatter DATE = pattern("d MMM yyyy");
     private static final DateTimeFormatter DAY_AND_MONTH = pattern("d MMM");
@@ -36,7 +44,17 @@ public class ViewFormat {
         return DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
     }
 
+    /** Somebody's own money. It is hidden while they want that, see {@link #isHiding()}. */
     public String money(BigDecimal amount, Currency currency) {
+        return masked(exact(amount, currency));
+    }
+
+    public String euro(BigDecimal amount) {
+        return money(amount, EURO);
+    }
+
+    /** What everybody may see, like a price, or what somebody has just typed and is about to confirm. */
+    public String exact(BigDecimal amount, Currency currency) {
         BigDecimal rounded = amount.setScale(2, RoundingMode.HALF_UP);
         String symbol = currency.getSymbol(Locale.ENGLISH);
         // "€12.00", but "CHF 12.00": a code would run into the number.
@@ -46,13 +64,29 @@ public class ViewFormat {
         return (rounded.signum() < 0 ? "-" : "") + symbol + space + number;
     }
 
-    /** "€50" for a round amount on a button. */
-    public String whole(int amount, Currency currency) {
-        return major(BigDecimal.valueOf(amount), currency);
+    public String exact(BigDecimal euros) {
+        return exact(euros, EURO);
     }
 
-    public String euro(BigDecimal amount) {
-        return money(amount, EURO);
+    /** "€50" for a round amount on a button. */
+    public String whole(int amount, Currency currency) {
+        return exact(BigDecimal.valueOf(amount), currency).replace(".00", "");
+    }
+
+    /** A text that was written with exact amounts, like the one of a notification. */
+    public String masked(String text) {
+        return isHiding() ? AMOUNT.matcher(text).replaceAll("$1••••") : text;
+    }
+
+    /** Whether no amounts should be on the screen. js/app.js keeps that in a cookie of the browser. */
+    public boolean isHiding() {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
+            // Nobody is looking: a notification is written, for example
+            return false;
+        }
+        Cookie cookie = WebUtils.getCookie(attributes.getRequest(), "amounts");
+
+        return cookie != null && "hidden".equals(cookie.getValue());
     }
 
     /** Templates may not call java.util.Currency themselves. */
@@ -92,7 +126,7 @@ public class ViewFormat {
     /** The amount up to the decimal point, for a balance set in two sizes. */
     public String major(BigDecimal amount, Currency currency) {
         String full = money(amount, currency);
-        return full.substring(0, full.lastIndexOf('.'));
+        return isHiding() ? full : full.substring(0, full.lastIndexOf('.'));
     }
 
     public String major(BigDecimal euros) {
@@ -106,7 +140,7 @@ public class ViewFormat {
     /** The decimal point and what follows it. */
     public String minor(BigDecimal amount, Currency currency) {
         String full = money(amount, currency);
-        return full.substring(full.lastIndexOf('.'));
+        return isHiding() ? "" : full.substring(full.lastIndexOf('.'));
     }
 
     /** With a space after every fourth sign, for those who have to type it somewhere else. */

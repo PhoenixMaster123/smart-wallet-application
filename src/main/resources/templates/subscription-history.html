@@ -12,7 +12,7 @@
                     <span th:text="${active ? 'Since ' + @format.date(subscription.createdOn) : @format.date(subscription.createdOn) + ' to ' + @format.date(subscription.expiryOn)}">Since 11 Dec 2026</span>
                 </span>
                 <span class="row-end">
-                    <strong class="num" th:text="${subscription.free} ? 'Free' : |${@format.euro(subscription.price)} ${subscription.period.name() == 'YEARLY' ? 'a year' : 'a month'}|">€19.99 a month</strong>
+                    <strong class="num" th:text="${subscription.free} ? 'Free' : |${@format.exact(subscription.price)} ${subscription.period.name() == 'YEARLY' ? 'a year' : 'a month'}|">€19.99 a month</strong>
                     <span th:text="${active ? 'Current plan' : (subscription.status.name() == 'TERMINATED' ? 'Ended, not paid' : 'Ended')}">Current plan</span>
                 </span>
             </li>

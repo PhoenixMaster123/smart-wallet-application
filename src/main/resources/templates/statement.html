@@ -21,7 +21,8 @@
                     </div>
                 </details>
             </div>
-            <button class="button button-small" type="button" data-print><svg th:replace="~{fragments/parts :: icon('printer')}"></svg>Print or save as PDF</button>
+            <button class="button button-small" type="button" data-amounts="shown" th:if="${@format.hiding}"><svg th:replace="~{fragments/parts :: icon('eye')}"></svg>Show amounts</button>
+            <button class="button button-small" type="button" data-print th:unless="${@format.hiding}"><svg th:replace="~{fragments/parts :: icon('printer')}"></svg>Print or save as PDF</button>
         </div>
 
         <section class="panel statement" aria-labelledby="statement-title">

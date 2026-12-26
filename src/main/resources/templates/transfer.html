@@ -12,7 +12,7 @@
                 <!--/* From a link. After a mistake it is still there. */-->
                 <div class="notice notice-plain" th:if="${link.asked != null}">
                     <svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg>
-                    <span th:text="|${link.to} asks for ${@format.money(link.asked, link.currency)}.${converted ? ' Below is what that is in the currency of your wallet.' : ''}|">anna2026 asks for €12.50.</span>
+                    <span th:text="|${link.to} asks for ${@format.exact(link.asked, link.currency)}.${converted ? ' Below is what that is in the currency of your wallet.' : ''}|">anna2026 asks for €12.50.</span>
                     <input type="hidden" name="to" th:value="${link.to}">
                     <input type="hidden" name="asked" th:value="${link.asked}">
                     <input type="hidden" name="currency" th:value="${link.currency}">

@@ -46,10 +46,10 @@
                 <div class="quote" id="shares" aria-live="polite">
                     <p class="muted" th:if="${split == null}">Enter the total and who pays a share to see what that comes to.</p>
                     <dl class="facts" th:if="${split != null}">
-                        <div th:if="${split.own != null}"><dt>You</dt><dd class="num" th:text="${@format.money(split.own, currency)}">€3.34</dd></div>
-                        <div th:each="share : ${split.shares}"><dt th:text="${share.person}">ivan123</dt><dd class="num" th:text="${@format.money(share.amount, currency)}">€3.33</dd></div>
+                        <div th:if="${split.own != null}"><dt>You</dt><dd class="num" th:text="${@format.exact(split.own, currency)}">€3.34</dd></div>
+                        <div th:each="share : ${split.shares}"><dt th:text="${share.person}">ivan123</dt><dd class="num" th:text="${@format.exact(share.amount, currency)}">€3.33</dd></div>
                     </dl>
-                    <button class="button button-wide" type="submit" th:text="${split == null} ? 'Request money' : |Request ${@format.money(split.requested, currency)}|">Request €6.66</button>
+                    <button class="button button-wide" type="submit" th:text="${split == null} ? 'Request money' : |Request ${@format.exact(split.requested, currency)}|">Request €6.66</button>
                 </div>
             </form>
         </section>
