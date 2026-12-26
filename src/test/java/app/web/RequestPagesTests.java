@@ -287,6 +287,20 @@ public class RequestPagesTests extends SignedInPages {
     }
 
     @Test
+    @DisplayName("The money would lie in an account that nobody can open")
+    void whenTheOneWhoAskedIsDeactivated_thenTheRequestWaits() throws Exception {
+        RequestEntry request = annaAsksBoris("5");
+        userService.switchStatus(anna.getId());
+        forget();
+
+        assertThat(sendAndFollow(payment(request, walletOf(boris)), boris))
+                .contains("anna2026 cannot receive money at the moment.");
+
+        assertThat(open(boris).id()).isEqualTo(request.id());
+        assertBalances("20.00", "20.00");
+    }
+
+    @Test
     void whenAWalletIsFrozen_thenTheRequestWaits() throws Exception {
         RequestEntry request = annaAsksBoris("5");
 
