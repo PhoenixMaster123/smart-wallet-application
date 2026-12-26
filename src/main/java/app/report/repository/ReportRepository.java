@@ -8,7 +8,6 @@ import app.transaction.model.Transaction;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -59,10 +58,4 @@ public interface ReportRepository extends Repository<Transaction, UUID> {
             where subscription.status = app.subscription.model.SubscriptionStatus.ACTIVE
             group by subscription.type""")
     List<PlanCount> countPlans();
-
-    @Query("""
-            select coalesce(sum(subscription.price), 0)
-            from Subscription subscription
-            where subscription.createdOn >= :since""")
-    BigDecimal sumPlanPrices(LocalDateTime since);
 }

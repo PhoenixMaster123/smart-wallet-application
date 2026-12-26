@@ -16,6 +16,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -53,7 +54,14 @@ public class Subscription {
     @Column(nullable = false)
     private LocalDateTime createdOn;
 
+    /** When the time is over that was paid for. A free plan just goes on. */
     @Column(nullable = false)
     private LocalDateTime expiryOn;
 
+    /** The last day its owner was told about, null until they were told about one. */
+    private LocalDate announcedFor;
+
+    public boolean isFree() {
+        return price.signum() == 0;
+    }
 }

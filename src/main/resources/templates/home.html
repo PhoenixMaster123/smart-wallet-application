@@ -82,9 +82,9 @@
                     <h2 th:text="|${plan.type.displayName} plan|">Premium plan</h2>
                     <a th:href="@{/subscriptions}">Change</a>
                 </div>
-                <p class="muted" th:if="${plan.price.signum() == 0}">Free</p>
-                <p class="muted" th:unless="${plan.price.signum() == 0}"
-                   th:text="|${@format.euro(plan.price)} ${plan.period.name() == 'YEARLY' ? 'a year' : 'a month'}, paid until ${@format.date(plan.expiryOn)}|">€19.99 a month, paid until 11 Jan 2027</p>
+                <p class="muted" th:if="${plan.free}">Free</p>
+                <p class="muted" th:unless="${plan.free}"
+                   th:text="|${@format.euro(plan.price)} ${plan.period.name() == 'YEARLY' ? 'a year' : 'a month'}, ${plan.renewalAllowed ? 'renews' : 'ends'} on ${@format.date(plan.expiryOn)}|">€19.99 a month, renews on 11 Jan 2027</p>
             </section>
         </div>
     </div>

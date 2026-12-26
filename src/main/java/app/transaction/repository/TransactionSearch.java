@@ -75,16 +75,14 @@ public final class TransactionSearch {
         // Some rows are called something else than what is stored
         for (TransactionCategory category : TransactionCategory.values()) {
             if (contains(category.getWording(), text)) {
-                places.add(builder.equal(transaction.get("category"), category));
-                if (category.getDescriptionStart() != null) {
-                    places.add(builder.like(description, category.getDescriptionStart() + "%"));
-                }
+                places.add(isA(category, transaction, builder));
             }
         }
         for (SubscriptionType plan : SubscriptionType.values()) {
             if (contains(plan.getDisplayName() + " plan", text)) {
-                places.add(builder.like(description,
-                        TransactionCategory.SUBSCRIPTION.getDescriptionStart() + "% " + plan.name()));
+                places.add(builder.and(
+                        isA(TransactionCategory.SUBSCRIPTION, transaction, builder),
+                        builder.like(description, "% " + plan.name())));
             }
         }
 
@@ -98,6 +96,15 @@ public final class TransactionSearch {
                             builder.lessThan(transaction.get("amount"), amount.add(BigDecimal.ONE))));
         }
         return builder.or(places.toArray(Predicate[]::new));
+    }
+
+    /** Older transactions were stored without a category, and their description tells it. */
+    private static Predicate isA(TransactionCategory category, Root<Transaction> transaction,
+                                 CriteriaBuilder builder) {
+        Predicate stored = builder.equal(transaction.get("category"), category);
+
+        return category.getDescriptionStart() == null ? stored : builder.or(stored,
+                builder.like(transaction.get("description"), category.getDescriptionStart() + "%"));
     }
 
     private static boolean contains(String wording, String text) {
