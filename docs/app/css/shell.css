@@ -160,9 +160,12 @@
 }
 
 .menu > summary {
-  border-radius: 50%;
   cursor: pointer;
   list-style: none;
+}
+
+.menu > summary:not(.chip) {
+  border-radius: 50%;
 }
 
 .menu > summary:not(.icon-button, .chip) {
@@ -291,9 +294,42 @@
   max-width: 560px;
 }
 
+/* A form or a receipt as wide as it reads well, and beside it what helps with it. */
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
 @media (max-width: 1060px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* On the home page, the people somebody pays come first on a phone. Here they are at the side. */
+@media (min-width: 1061px) {
+  .columns:has(> .again) {
+    grid-template-rows: auto 1fr;
+  }
+
+  .again {
+    grid-area: 1 / 2;
+  }
+
+  .again + .panel {
+    grid-area: 1 / 1 / span 2;
+  }
+
+  .again ~ .stack {
+    grid-area: 2 / 2;
+  }
+}
+
+@media (max-width: 800px) {
+  .beside {
+    grid-template-columns: minmax(0, 560px);
   }
 }
 
@@ -338,7 +374,8 @@
   }
 
   .stack,
-  .columns {
+  .columns,
+  .beside {
     gap: 16px;
   }
 
