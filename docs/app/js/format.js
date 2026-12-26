@@ -99,6 +99,14 @@ export function time(iso) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** "today at 18:36", in the middle of a sentence. */
+export function moment(iso, now = new Date()) {
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const recent = [now, yesterday].some((one) => one.toDateString() === new Date(iso).toDateString());
+  return `${recent ? day(iso, now).toLowerCase() : date(iso)} at ${time(iso)}`;
+}
+
 export function dateTime(iso) {
   return `${date(iso)}, ${time(iso)}`;
 }
