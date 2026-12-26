@@ -6,20 +6,18 @@
   <title>Two-step login - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.16.0"></script>
+  <script src="js/theme.js?v=2.17.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.16.0">
-  <link rel="stylesheet" href="css/base.css?v=2.16.0">
-  <link rel="stylesheet" href="css/components.css?v=2.16.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.16.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.16.0">
-</head>
-<body>
-<script type="module">
-  import { currentUser } from './js/store.js?v=2.16.0';
-  import { isSettingUp, showCode, turnOn, KEY, LINK } from './js/security.js?v=2.16.0';
-  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.16.0';
+  <link rel="stylesheet" href="css/tokens.css?v=2.17.0">
+  <link rel="stylesheet" href="css/base.css?v=2.17.0">
+  <link rel="stylesheet" href="css/components.css?v=2.17.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.17.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.17.0">
+<script type="module" blocking="render">
+  import { currentUser } from './js/store.js?v=2.17.0';
+  import { isSettingUp, showCode, turnOn, KEY, LINK } from './js/security.js?v=2.17.0';
+  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.17.0';
 
   page('Two-step login', 'security', () => html`
     <section class="panel narrow">
@@ -27,7 +25,7 @@
         <li>
           <h2>Add Smart Wallet to your authenticator app</h2>
           <p class="muted">Scan this code with any authenticator app. Many password managers can do it too.</p>
-          <img class="qr" src="images/two-step-key.svg?v=2.16.0" alt="QR code with your key" width="220" height="220">
+          <img class="qr" src="images/two-step-key.svg?v=2.17.0" alt="QR code with your key" width="220" height="220">
           <p>Is the app on this device? <a href="${LINK}">Open it with your key</a></p>
           <div>
             <p>Or type the key into the app:</p>
@@ -70,6 +68,8 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.16.0" defer></script>
+</head>
+<body>
+<script src="js/app.js?v=2.17.0" defer></script>
 </body>
 </html>

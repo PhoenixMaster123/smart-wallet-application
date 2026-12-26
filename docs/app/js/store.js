@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.16.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.16.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.16.0';
+} from './seed.js?v=2.17.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.17.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.17.0';
 
 export { localIso };
 
@@ -415,6 +415,7 @@ export const CATEGORIES = {
 
 const WEEKS_CHARTED = 8;
 const COUNTERPARTIES_CHARTED = 5;
+const OTHERS_SHOWN = 5;
 
 function categoryOf(transaction) {
   return CATEGORIES[transaction.category].label;
@@ -551,6 +552,26 @@ export function analyticsOf(userId, days) {
     counterparties,
     ...weeklyChart(settled),
     movements: current.length,
+  };
+}
+
+/** AnalyticsService.dealingsAround: the same person or shop in everything else, or null if nobody is on the other side. */
+export function dealingsAround(payment) {
+  const person = payment.category === 'TRANSFER';
+  if (!person && !payment.card) {
+    return null;
+  }
+  // A pocket can have the name of a shop, and a shop the name of a person
+  const isWithThem = (t) => t.counterparty === payment.counterparty && (person ? t.category === 'TRANSFER' : t.card);
+  const settled = settledOf(payment.ownerId).filter(isWithThem);
+  return {
+    name: payment.counterparty,
+    person,
+    paid: totalOf(settled, 'WITHDRAWAL'),
+    received: totalOf(settled, 'DEPOSIT'),
+    payments: settled.length,
+    mixed: settled.some(({ currency }) => currency !== 'EUR'),
+    others: transactionsOf(payment.ownerId).filter((t) => isWithThem(t) && t !== payment).slice(0, OTHERS_SHOWN),
   };
 }
 
