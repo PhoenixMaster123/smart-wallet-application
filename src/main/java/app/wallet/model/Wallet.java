@@ -49,6 +49,9 @@ public class Wallet {
 
     private boolean main;
 
+    /** The pocket that gets the change of card payments. Null if they are not rounded up. */
+    private UUID roundUpsInto;
+
     @Column(nullable = false)
     private LocalDateTime createdOn;
 

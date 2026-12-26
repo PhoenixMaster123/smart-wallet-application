@@ -14,6 +14,7 @@ public enum TransactionCategory {
     EXCHANGE("Exchanges", "repeat", "Exchange", null, true),
     OWN_WALLETS("Own wallets", "arrow-left-right", "Between your wallets", null, true),
     POCKET("Pockets", "piggy-bank", "Pocket", null, true),
+    ROUND_UP("Round-ups", "coins", "Round-up", null, true),
 
     // What was bought with a card
     GROCERIES("Groceries", "shopping-cart", "Groceries", null, false),

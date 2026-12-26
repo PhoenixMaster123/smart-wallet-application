@@ -1,5 +1,7 @@
 package app.web.controller;
 
+import app.card.model.CardStatus;
+import app.card.service.CardService;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
 import app.security.UserData;
@@ -16,10 +18,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -27,6 +31,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/pockets")
@@ -36,14 +41,16 @@ public class PocketController {
 
     private final UserService userService;
     private final PocketService pocketService;
+    private final CardService cardService;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
-    public PocketController(UserService userService, PocketService pocketService, DialogForms dialogForms,
-                            ViewFormat format) {
+    public PocketController(UserService userService, PocketService pocketService, CardService cardService,
+                            DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.pocketService = pocketService;
+        this.cardService = cardService;
         this.dialogForms = dialogForms;
         this.format = format;
     }
@@ -59,6 +66,9 @@ public class PocketController {
         modelAndView.addObject("pockets", pockets);
         modelAndView.addObject("total", pocketService.totalInEuro(pockets));
         modelAndView.addObject("wallets", user.getWallets());
+        modelAndView.addObject("walletsWithCard", cardService.getAll(user.getId()).stream()
+                .filter(card -> card.getStatus() != CardStatus.USED)
+                .map(card -> card.getWallet().getId()).collect(Collectors.toSet()));
         modelAndView.addObject("today", today);
         modelAndView.addObject("tomorrow", today.plusDays(1));
 
@@ -98,6 +108,18 @@ public class PocketController {
 
             return "%s moved back to %s.".formatted(
                     money(topUpRequest.getAmount(), pocket), pocket.getWallet().getNickname());
+        });
+    }
+
+    @PatchMapping("/{id}/round-ups")
+    public String setRoundUps(@PathVariable UUID id, @RequestParam boolean on,
+                              @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
+        return dialogForms.press(redirectAttributes, PAGE, () -> {
+            Pocket pocket = pocketService.setRoundUps(signedIn(userData), id, on);
+            String wallet = pocket.getWallet().getNickname();
+
+            return on ? "Card payments from %s are now rounded up into %s.".formatted(wallet, pocket.getName())
+                    : "Card payments from %s are no longer rounded up.".formatted(wallet);
         });
     }
 

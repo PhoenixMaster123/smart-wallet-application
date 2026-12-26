@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -86,6 +87,11 @@ public class TransactionService {
         return transactionRepository.findById(id)
                 .filter(transaction -> transaction.getOwner().getId().equals(ownerId))
                 .orElseThrow(() -> new NotFoundException("Transaction by id " + id + " not found"));
+    }
+
+    /** The change of a card payment, if some of it was put into a pocket. */
+    public Optional<Transaction> getRoundUpOf(Transaction payment) {
+        return transactionRepository.findByOwnerIdAndRoundUpOf(payment.getOwner().getId(), payment.getId());
     }
 
     public List<Transaction> getAllByUserId(UUID userId) {

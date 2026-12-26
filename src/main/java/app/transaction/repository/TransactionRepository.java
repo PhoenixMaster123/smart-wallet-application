@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -27,6 +28,8 @@ public interface TransactionRepository
             where transaction.owner.id = :ownerId and (transaction.sender = :wallet or transaction.receiver = :wallet)
             order by transaction.createdOn desc""")
     List<Transaction> findLatestByWallet(UUID ownerId, String wallet, Limit limit);
+
+    Optional<Transaction> findByOwnerIdAndRoundUpOf(UUID ownerId, UUID payment);
 
     /** Declined payments do not count. */
     @Query("""

@@ -6,6 +6,8 @@ import app.card.model.Shop;
 import app.card.repository.CardRepository;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
+import app.pocket.model.Pocket;
+import app.pocket.service.PocketService;
 import app.transaction.model.CardUsed;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
@@ -26,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -40,13 +43,15 @@ public class CardService {
     private final CardRepository cardRepository;
     private final WalletService walletService;
     private final TransactionService transactionService;
+    private final PocketService pocketService;
 
     @Autowired
     public CardService(CardRepository cardRepository, WalletService walletService,
-                       TransactionService transactionService) {
+                       TransactionService transactionService, PocketService pocketService) {
         this.cardRepository = cardRepository;
         this.walletService = walletService;
         this.transactionService = transactionService;
+        this.pocketService = pocketService;
     }
 
     /** In the order they were created, with the ones that are used up at the end. */
@@ -128,7 +133,7 @@ public class CardService {
         return card;
     }
 
-    /** Pays from the wallet of the card, or records why the card declined. */
+    /** Pays from the wallet of the card, rounded up if a pocket collects the change, or records why it declined. */
     @Transactional
     public Transaction pay(User user, UUID cardId, Shop shop, BigDecimal amount) {
 
@@ -147,11 +152,17 @@ public class CardService {
             return walletService.decline(user, card.getWallet().getId(), amount, purpose, reason);
         }
 
+        // Before the wallet, like every move between the two
+        Optional<Pocket> pocket = pocketService.lockForRoundUps(card.getWallet());
         Transaction payment = walletService.charge(user, card.getWallet().getId(), amount, purpose);
 
-        if (card.isSingleUse() && payment.getStatus() == TransactionStatus.SUCCEEDED) {
-            card.setStatus(CardStatus.USED);
-            cardRepository.save(card);
+        if (payment.getStatus() == TransactionStatus.SUCCEEDED) {
+            pocket.ifPresent(into -> pocketService.roundUp(payment, into));
+
+            if (card.isSingleUse()) {
+                card.setStatus(CardStatus.USED);
+                cardRepository.save(card);
+            }
         }
 
         return payment;
