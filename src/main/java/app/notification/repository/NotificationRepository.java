@@ -21,6 +21,11 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     Optional<Notification> findByIdAndOwnerId(UUID id, UUID ownerId);
 
+    /** At once, because there may be many. */
+    @Modifying
+    @Query("delete from Notification notification where notification.owner.id = :ownerId")
+    void deleteAllOf(UUID ownerId);
+
     /** Whatever leads to this page. */
     @Modifying
     @Query("update Notification notification set notification.readOn = :now"

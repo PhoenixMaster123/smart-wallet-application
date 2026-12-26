@@ -67,6 +67,9 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime updatedOn;
 
+    /** When its owner has left for good. Null as long as somebody has the account. */
+    private LocalDateTime closedOn;
+
     @Builder.Default
     @OneToMany(fetch = FetchType.EAGER, mappedBy = "owner")
     @OrderBy("createdOn DESC")
@@ -86,6 +89,10 @@ public class User {
     public Wallet getMainWallet() {
         return wallets.stream().filter(Wallet::isMain).findFirst()
                 .orElseThrow(() -> new IllegalStateException("User %s has no main wallet".formatted(id)));
+    }
+
+    public boolean isClosed() {
+        return closedOn != null;
     }
 
     public boolean isMultiCurrency() {

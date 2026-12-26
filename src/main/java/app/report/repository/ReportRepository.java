@@ -22,12 +22,14 @@ public interface ReportRepository extends Repository<Transaction, UUID> {
                 count(case when person.active = true then 1 end),
                 count(case when person.role = app.user.model.UserRole.ADMIN then 1 end),
                 count(case when person.createdOn >= :since then 1 end))
-            from User person""")
+            from User person
+            where person.closedOn is null""")
     People countPeople(LocalDateTime since);
 
     @Query("""
             select new app.report.model.Held(wallet.currency, count(wallet), sum(wallet.balance))
             from Wallet wallet
+            where wallet.owner.closedOn is null
             group by wallet.currency""")
     List<Held> sumWallets();
 

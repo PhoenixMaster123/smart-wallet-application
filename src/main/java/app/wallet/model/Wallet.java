@@ -57,4 +57,8 @@ public class Wallet {
 
     @Column(nullable = false)
     private LocalDateTime updatedOn;
+
+    public boolean hasMoney() {
+        return balance.signum() > 0;
+    }
 }

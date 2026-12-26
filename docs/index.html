@@ -298,7 +298,7 @@
   </div>
   <div class="card">
     <h3>Security</h3>
-    <p>Passwords of 8 to 64 characters, without the most common ones. A second step for the login: after the password, a code from an authenticator app, which works once. Eight recovery codes stand in for a lost phone. After five wrong attempts an account has to wait for 15 minutes. A list shows where an account is logged in, and any other browser can be logged out from there. A login with a new browser leads to a notification. A new password logs its owner out everywhere else.</p>
+    <p>Passwords of 8 to 64 characters, without the most common ones. A second step for the login: after the password, a code from an authenticator app, which works once. Eight recovery codes stand in for a lost phone. After five wrong attempts an account has to wait for 15 minutes. A list shows where an account is logged in, and any other browser can be logged out from there. A login with a new browser leads to a notification. A new password logs its owner out everywhere else. An account without money can be closed: its name, e-mail address and picture are deleted, its payments stay on record.</p>
   </div>
   <div class="card">
     <h3>Reports</h3>
@@ -431,6 +431,8 @@ java -jar target/smart-wallet-application-*.jar \
     <tr><td><span class="method">DELETE</span> <code>/security/devices/{id}</code></td><td>User</td><td>Log out in one of the other browsers</td></tr>
     <tr><td><span class="method">DELETE</span> <code>/security/devices</code></td><td>User</td><td>Log out everywhere but here</td></tr>
     <tr><td><span class="method">GET</span> <code>/security/two-step</code></td><td>User</td><td>The key for the authenticator app, as a QR code and as text</td></tr>
+    <tr><td><span class="method">GET</span> <code>/close-account</code></td><td>User</td><td>What is left to do before leaving, and the form for it</td></tr>
+    <tr><td><span class="method">POST</span> <code>/close-account</code></td><td>User</td><td>Close the own account for good, with the password</td></tr>
     <tr><td><span class="method">GET</span> <code>/users</code></td><td>Admin</td><td>User administration</td></tr>
     <tr><td><span class="method">GET</span> <code>/reports</code></td><td>Admin</td><td>Money held, payments, people and plans of the whole platform</td></tr>
   </tbody>

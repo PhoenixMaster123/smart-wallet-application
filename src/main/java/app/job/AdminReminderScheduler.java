@@ -23,7 +23,7 @@ public class AdminReminderScheduler {
     }
 
     //@Async
-    @Scheduled(fixedDelay = 5000) // Waits 5 seconds before re-running
+    @Scheduled(fixedDelayString = "${admin-reminder.delay:5000}") // Waits 5 seconds before re-running
     public void sendReminder() {
         List<User> admins = userService.getAll().stream()
                 .filter(u -> u.getRole() == UserRole.ADMIN)

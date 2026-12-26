@@ -15,5 +15,7 @@ public interface KnownBrowserRepository extends JpaRepository<KnownBrowser, UUID
 
     boolean existsByOwnerId(UUID ownerId);
 
+    void deleteAllByOwnerId(UUID ownerId);
+
     void deleteAllByOwnerIdAndLastLoginBefore(UUID ownerId, LocalDateTime moment);
 }

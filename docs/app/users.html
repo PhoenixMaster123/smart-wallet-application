@@ -8,17 +8,17 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.25.0"></script>
+  <script src="js/theme.js?v=2.26.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.25.0">
-  <link rel="stylesheet" href="css/base.css?v=2.25.0">
-  <link rel="stylesheet" href="css/components.css?v=2.25.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.25.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.26.0">
+  <link rel="stylesheet" href="css/base.css?v=2.26.0">
+  <link rel="stylesheet" href="css/components.css?v=2.26.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.26.0">
 <script type="module" blocking="render">
-  import { allUsers, switchUserStatus, switchUserRole, refresh } from './js/store.js?v=2.25.0';
-  import { page, html, avatar, onSubmit } from './js/ui.js?v=2.25.0';
-  import { date, label } from './js/format.js?v=2.25.0';
+  import { allUsers, switchUserStatus, switchUserRole, refresh } from './js/store.js?v=2.26.0';
+  import { page, html, avatar, onSubmit } from './js/ui.js?v=2.26.0';
+  import { date, label } from './js/format.js?v=2.26.0';
 
   function actions(user) {
     const role = user.role === 'ADMIN' ? 'Remove admin' : 'Make admin';
@@ -30,6 +30,13 @@
       </span>`;
   }
 
+  function standing({ closedOn, active }) {
+    if (closedOn) {
+      return html`<span class="badge">Closed</span>`;
+    }
+    return active ? html`<span class="badge badge-gain">Active</span>` : html`<span class="badge badge-loss">Deactivated</span>`;
+  }
+
   page('Users', 'users', (me) => html`
     <section class="panel">
       <ul class="rows">
@@ -38,16 +45,16 @@
             ${avatar(user.username, user.profilePicture)}
             <span class="row-text">
               <strong>${user.username}</strong>
-              <span>${user.email || 'No e-mail'}, ${label(user.country)}, since ${date(user.createdOn)}</span>
+              <span>${user.closedOn ? `Closed on ${date(user.closedOn)}` : html`${user.email || 'No e-mail'}, ${label(user.country)}, since ${date(user.createdOn)}`}</span>
             </span>
             <span class="row-badges">
               ${user.role === 'ADMIN' && html`<span class="badge badge-iris">Admin</span>`}
-              ${user.active ? html`<span class="badge badge-gain">Active</span>` : html`<span class="badge badge-loss">Deactivated</span>`}
+              ${standing(user)}
             </span>
             ${user.id === me.id
               // Switching off your own account or role would lock you out of this page.
               ? html`<span class="row-actions muted small">You</span>`
-              : actions(user)}
+              : !user.closedOn && actions(user)}
           </li>`)}
       </ul>
     </section>`, { adminOnly: true });
@@ -65,6 +72,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.25.0" defer></script>
+<script src="js/app.js?v=2.26.0" defer></script>
 </body>
 </html>

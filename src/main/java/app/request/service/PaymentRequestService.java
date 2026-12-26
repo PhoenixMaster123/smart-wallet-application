@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -192,6 +193,14 @@ public class PaymentRequestService {
     public PaymentRequest cancel(User requester, UUID requestId) {
         return answer(requireOpen(requestRepository.lockByIdAndRequesterId(requestId, requester.getId()), requestId),
                 PaymentRequestStatus.CANCELLED);
+    }
+
+    /** For somebody who leaves: they will not pay what they are asked for, and need nothing any more. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void endAllOf(UUID userId) {
+        requestRepository.lockOpen(userId).forEach(request -> answer(request,
+                request.getPayer().getId().equals(userId)
+                        ? PaymentRequestStatus.DECLINED : PaymentRequestStatus.CANCELLED));
     }
 
     private PaymentRequest lockForPayer(User payer, UUID requestId) {

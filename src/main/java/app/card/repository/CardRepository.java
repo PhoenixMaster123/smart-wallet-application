@@ -19,6 +19,11 @@ public interface CardRepository extends JpaRepository<Card, UUID> {
 
     int countByOwnerIdAndStatusNot(UUID ownerId, CardStatus status);
 
+    /** Every card of one person, locked until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select card from Card card where card.owner.id = :ownerId order by card.id")
+    List<Card> lockAllByOwnerId(UUID ownerId);
+
     /** The card, locked until the transaction ends. Empty for one of somebody else, too. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select card from Card card where card.id = :id and card.owner.id = :ownerId")

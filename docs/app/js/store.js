@@ -10,9 +10,9 @@
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
   SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.25.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.25.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.25.0';
+} from './seed.js?v=2.26.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.26.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.26.0';
 
 export { localIso };
 
@@ -226,11 +226,17 @@ function unknownPerson(username) {
   return `Nobody here is called ${signs.length > 30 ? `${signs.slice(0, 30).join('')}…` : username}. Check the spelling.`;
 }
 
+/** RejectedException.closedAccount */
+const closedAccount = ({ username }) => `${username} has closed their account.`;
+
 /** UserService.getByUsername: somebody to have a payment with, or why that is not possible. */
 export function personNamed(username, field) {
   const user = accountNamed(username);
   if (!user) {
     return { field, error: unknownPerson(username) };
+  }
+  if (user.closedOn) {
+    return { field, error: closedAccount(user) };
   }
   // That the account is deactivated is only for its owner to know
   return user.active ? { user } : { field, error: `Payments with ${user.username} are not possible at the moment.` };
@@ -765,7 +771,7 @@ export function transfer(sender, walletId, recipientUsername, amount, note = nul
   const usable = walletsOf(recipient.id).filter(canReceive);
   const recipientWallet = usable.find((w) => w.currency === wallet.currency) ?? usable[0];
   if (!recipientWallet) {
-    return { error: `${recipientUsername} cannot receive money at the moment.` };
+    return { error: recipient.closedOn ? closedAccount(recipient) : `${recipientUsername} cannot receive money at the moment.` };
   }
   if (recipient.id === sender.id) {
     return { error: "This is your own username. Enter somebody else's." };

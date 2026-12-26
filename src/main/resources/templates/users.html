@@ -10,15 +10,17 @@
                 <span th:replace="~{fragments/parts :: avatar(${user.username}, ${user.profilePicture})}"></span>
                 <span class="row-text">
                     <strong><a th:href="@{/users/{id}/profile(id=${user.id})}" th:text="${user.username}">Vik1234</a></strong>
-                    <span th:text="|${#strings.isEmpty(user.email) ? 'No e-mail' : user.email}, ${@format.label(user.country)}, since ${@format.date(user.createdOn)}|">No e-mail, Bulgaria, since 11 Dec 2026</span>
+                    <span th:unless="${user.closed}" th:text="|${#strings.isEmpty(user.email) ? 'No e-mail' : user.email}, ${@format.label(user.country)}, since ${@format.date(user.createdOn)}|">No e-mail, Bulgaria, since 11 Dec 2026</span>
+                    <span th:if="${user.closed}" th:text="|Closed on ${@format.date(user.closedOn)}|">Closed on 26 Dec 2026</span>
                 </span>
                 <span class="row-badges">
                     <span class="badge badge-iris" th:if="${user.role.name() == 'ADMIN'}">Admin</span>
                     <span class="badge badge-gain" th:if="${user.active}">Active</span>
-                    <span class="badge badge-loss" th:unless="${user.active}">Deactivated</span>
+                    <span class="badge badge-loss" th:unless="${user.active or user.closed}">Deactivated</span>
+                    <span class="badge" th:if="${user.closed}">Closed</span>
                 </span>
                 <!--/* Switching off your own account or role would lock you out of this page. */-->
-                <span class="row-actions" th:unless="${self}">
+                <span class="row-actions" th:unless="${self or user.closed}">
                     <form th:action="@{/users/{id}/role(id=${user.id})}" th:method="patch">
                         <button class="button button-soft button-small" type="submit" th:with="action=${user.role.name() == 'ADMIN' ? 'Remove admin' : 'Make admin'}" th:text="${action}" th:aria-label="|${action}: ${user.username}|">Make admin</button>
                     </form>

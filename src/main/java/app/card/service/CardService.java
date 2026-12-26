@@ -19,6 +19,7 @@ import app.wallet.service.WalletService;
 import app.web.dto.CardRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -131,6 +132,12 @@ public class CardService {
         cardRepository.delete(card);
 
         return card;
+    }
+
+    /** For somebody who leaves. Payments keep the name of the card they were made with. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteAllOf(UUID ownerId) {
+        cardRepository.deleteAll(cardRepository.lockAllByOwnerId(ownerId));
     }
 
     /** Pays from the wallet of the card, rounded up if a pocket collects the change, or records why it declined. */

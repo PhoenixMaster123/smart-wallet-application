@@ -41,6 +41,12 @@ public interface ScheduledTransferRepository extends JpaRepository<ScheduledTran
             + " order by transfer.nextDate, transfer.createdOn")
     List<UUID> findDue(LocalDate today);
 
+    /** Those of one person, and those of others that will send them something, locked until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select transfer from ScheduledTransfer transfer where transfer.owner.id = :userId"
+            + " or (transfer.recipient.id = :userId and transfer.nextDate is not null) order by transfer.id")
+    List<ScheduledTransfer> lockAllAround(UUID userId);
+
     /** The transfer, locked until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select transfer from ScheduledTransfer transfer where transfer.id = :id")

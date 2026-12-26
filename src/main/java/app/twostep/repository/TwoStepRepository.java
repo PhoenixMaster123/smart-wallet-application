@@ -17,6 +17,8 @@ public interface TwoStepRepository extends JpaRepository<TwoStep, UUID> {
 
     Optional<TwoStep> findByOwnerId(UUID ownerId);
 
+    void deleteAllByOwnerId(UUID ownerId);
+
     /** Locked until the transaction ends, so nobody can use a code twice at the same time. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select twoStep from TwoStep twoStep where twoStep.owner.id = :ownerId")
