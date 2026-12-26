@@ -151,9 +151,18 @@ After five wrong passwords or codes in a row, an account has to wait for 15 minu
 Nobody can guess their way in like that, but anybody who knows a username can cause the
 pause. Sessions that are already open go on.
 
+Security also lists the browsers in which somebody is logged in, since when and when each
+was last used. Any of them can be logged out from there, or all but the one in use. The
+page knows them by a random number: with the ID of a session, somebody could get into it.
+
 A new password logs its owner out everywhere else. When an administrator changes the
 status or the role of somebody, their sessions end as well. Sessions and wrong attempts
 are kept in memory, so this works for one running instance.
+
+Whoever logs in with a browser that they have not used before gets a notification, so a
+stolen password does not stay unnoticed. For this each browser keeps a random number in a
+cookie for a year, and the database has a hash of it for each account. The number does not
+let anybody in. The first browser of an account is not mentioned.
 
 A deactivated account keeps its money but gets no more: nobody can pay it, ask it for
 money or split a bill with it. Administrators cannot deactivate or demote themselves, so
@@ -335,6 +344,7 @@ Packages are organised by feature rather than by layer.
 | `app.web` | Controllers, DTOs and mappers |
 | `app.security` | Logging in: the password, the code after it, the limit of attempts and open sessions |
 | `app.twostep` | The second step of a login: its key, the codes and the recovery codes |
+| `app.device` | The browsers in which somebody has logged in before |
 | `app.notification` | What people are told in the application, and the client for the e-mail service |
 | `app.init` | A sample call to another service when the application starts |
 | `app.event`, `app.email`, `app.gift` | Application events and their listeners |

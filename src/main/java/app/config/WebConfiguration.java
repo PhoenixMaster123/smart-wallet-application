@@ -3,6 +3,7 @@ package app.config;
 import app.security.CodeLogin;
 import app.security.LoginFailureHandler;
 import app.security.LoginProblem;
+import app.security.LoginSuccessHandler;
 import app.security.PasswordLogin;
 import app.web.OutdatedForms;
 import app.web.PaymentLinks;
@@ -28,7 +29,8 @@ public class WebConfiguration implements WebMvcConfigurer {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity, PasswordLogin passwordLogin,
-                                                   CodeLogin codeLogin, LoginFailureHandler loginFailureHandler,
+                                                   CodeLogin codeLogin, LoginSuccessHandler loginSuccessHandler,
+                                                   LoginFailureHandler loginFailureHandler,
                                                    SessionRegistry sessionRegistry,
                                                    OutdatedForms outdatedForms) throws Exception {
 
@@ -47,7 +49,7 @@ public class WebConfiguration implements WebMvcConfigurer {
         .formLogin(formLogin -> formLogin
                         .loginPage("/login")
                         //.usernameParameter("email") // if we login with email | our id = email in the login form
-                        .defaultSuccessUrl("/home")
+                        .successHandler(loginSuccessHandler)
                         .failureHandler(loginFailureHandler)
                         .permitAll()
 
@@ -57,7 +59,7 @@ public class WebConfiguration implements WebMvcConfigurer {
         .sessionManagement(session -> session
                 .maximumSessions(-1)
                 .sessionRegistry(sessionRegistry)
-                .expiredUrl(LoginProblem.ACCOUNT_CHANGED.getPage())
+                .expiredUrl(LoginProblem.ENDED.getPage())
         )
         .exceptionHandling(refusals -> refusals.accessDeniedHandler(outdatedForms))
         .logout(logout -> logout

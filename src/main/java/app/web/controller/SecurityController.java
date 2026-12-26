@@ -20,12 +20,15 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.UUID;
 
 /** What keeps others out of an account: the password, and the second step of the login. */
 @Controller
@@ -56,13 +59,31 @@ public class SecurityController {
     }
 
     @GetMapping
-    public ModelAndView getSecurityPage(@AuthenticationPrincipal UserData userData) {
+    public ModelAndView getSecurityPage(@AuthenticationPrincipal UserData userData, HttpSession session) {
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("security");
         modelAndView.addObject("twoStep", twoStepService.find(userData.getUserId()).orElse(null));
+        modelAndView.addObject("devices", sessions.getAll(userData.getUserId(), session.getId()));
 
         return modelAndView;
+    }
+
+    @DeleteMapping("/devices/{id}")
+    public String logOut(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
+                         RedirectAttributes redirectAttributes) {
+        return dialogForms.press(redirectAttributes, PAGE, () ->
+                "You are logged out in %s.".formatted(sessions.end(userData.getUserId(), id)));
+    }
+
+    @DeleteMapping("/devices")
+    public String logOutElsewhere(@AuthenticationPrincipal UserData userData, HttpSession session,
+                                  RedirectAttributes redirectAttributes) {
+        return dialogForms.press(redirectAttributes, PAGE, () -> {
+            sessions.endOthers(userData.getUserId(), session.getId());
+
+            return "You are logged out everywhere but here.";
+        });
     }
 
     @PutMapping("/password")

@@ -19,7 +19,8 @@ public enum NotificationKind {
     PLAN_RENEWED("crown"),
     PLAN_ENDED("crown"),
     PLAN_UNPAID("crown"),
-    RATE_REACHED("bell-ring");
+    RATE_REACHED("bell-ring"),
+    NEW_BROWSER("shield-check");
 
     /** A symbol in images/icons.svg. */
     private final String icon;

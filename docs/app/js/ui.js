@@ -3,14 +3,14 @@
 
 import {
   countedFor, requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.21.0';
-import { initials, money, tone } from './format.js?v=2.21.0';
-import { lastComingDay } from './dates.js?v=2.21.0';
-import { countUnread, tellNews } from './notifications.js?v=2.21.0';
-import { runDue } from './schedules.js?v=2.21.0';
-import { runRenewals } from './plans.js?v=2.21.0';
+} from './store.js?v=2.22.0';
+import { initials, money, tone } from './format.js?v=2.22.0';
+import { lastComingDay } from './dates.js?v=2.22.0';
+import { countUnread, tellNews } from './notifications.js?v=2.22.0';
+import { runDue } from './schedules.js?v=2.22.0';
+import { runRenewals } from './plans.js?v=2.22.0';
 
-const ICONS = 'images/icons.svg?v=2.21.0';
+const ICONS = 'images/icons.svg?v=2.22.0';
 
 /* ------------------------------------------------------------------ markup */
 
