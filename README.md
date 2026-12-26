@@ -130,6 +130,13 @@ License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
 
 ## Logging in
 
+A password has 8 to 64 characters of any kind, spaces included. Nothing has to be mixed
+into it. What is easy to guess is refused instead: keys that lie side by side, the same
+few characters again and again, the most common words and the own username. So is
+anything above 72 bytes, because BCrypt ignores the rest. Only long passwords in Cyrillic
+or with emoji get there. `PasswordRules` has all of this in one place. Shorter passwords
+from before keep working, like that of the demo account.
+
 Everybody can add a second step to their login under Security. After the password it
 asks for a code from an authenticator app (TOTP, RFC 6238), which gets its key from a
 QR code. Each code works once. Eight recovery codes stand in for the app when the phone
