@@ -2,8 +2,8 @@
 
 import {
   charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.11.0';
-import { inEuro } from './rates.js?v=2.11.0';
+} from './store.js?v=2.12.0';
+import { inEuro } from './rates.js?v=2.12.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -21,6 +21,9 @@ export function inPockets(user) {
   return pocketsOf(user)
     .reduce((sum, pocket) => sum + cents(inEuro(pocket.balance, walletOf(pocket).currency)), 0) / 100;
 }
+
+/** Whether card payments from its wallet are rounded up into it. */
+export const isCollecting = (pocket) => walletOf(pocket).roundUpsInto === pocket.id;
 
 /** What the pockets that belong to one wallet hold, in its currency. */
 export function besideWallet(wallet) {
@@ -134,6 +137,37 @@ export function takeOut(user, pocketId, amount) {
   return { pocket, wallet };
 }
 
+/** Lets card payments from its wallet be rounded up into this pocket instead of any other, or ends that. */
+export function setRoundUps(user, pocketId, on) {
+  const pocket = ownPocket(user, pocketId);
+  const wallet = walletOf(pocket);
+  if (on) {
+    wallet.roundUpsInto = pocket.id;
+  } else if (isCollecting(pocket)) {
+    wallet.roundUpsInto = null;
+  }
+  persist();
+  return { pocket, wallet };
+}
+
+/** Moves what the price was short of the next whole amount into a pocket, if one collects and that much is left. */
+export function roundUp(user, payment) {
+  const wallet = walletsOf(user.id).find(({ id }) => id === payment.sender);
+  const pocket = pocketsOf(user).find(({ id }) => id === wallet.roundUpsInto);
+  const change = (100 - (cents(payment.amount) % 100)) % 100;
+  if (!pocket || change === 0 || cents(wallet.balance) < change) {
+    return;
+  }
+  pocket.balance = (cents(pocket.balance) + change) / 100;
+  pocket.roundedUp = (cents(pocket.roundedUp ?? 0) + change) / 100;
+  charge(user, wallet.id, change / 100, {
+    description: `Round-up to pocket ${pocket.name}`,
+    category: 'ROUND_UP',
+    counterparty: pocket.name,
+    roundUpOf: payment.id,
+  });
+}
+
 /** Removes the pocket and returns what is in it to its wallet. */
 export function closePocket(user, pocketId) {
   const pocket = ownPocket(user, pocketId);
@@ -145,6 +179,7 @@ export function closePocket(user, pocketId) {
       return { error };
     }
   }
+  setRoundUps(user, pocketId, false);
   rows('pockets').splice(rows('pockets').indexOf(pocket), 1);
   persist();
   return { pocket, wallet, returned };

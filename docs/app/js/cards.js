@@ -2,7 +2,8 @@
 
 import {
   charge, decline, nowIso, persist, planOf, rows, transactionsOf, uuid, walletsOf,
-} from './store.js?v=2.11.0';
+} from './store.js?v=2.12.0';
+import { roundUp } from './pockets.js?v=2.12.0';
 
 const FROZEN_CARD_FAILURE_REASON = 'Card is frozen';
 const USED_CARD_FAILURE_REASON = 'Card was already used';
@@ -126,7 +127,7 @@ function reasonToDecline(card, amount) {
   return card.monthlyLimit !== null && total > Math.round(card.monthlyLimit * 100) ? MONTHLY_LIMIT_FAILURE_REASON : null;
 }
 
-/** Pays from the wallet of the card, or records why the card declined. */
+/** Pays from the wallet of the card, rounded up if a pocket collects the change, or records why it declined. */
 export function payWithCard(user, cardId, shopId, amount) {
   const card = ownCard(user, cardId);
   const shop = SHOPS[shopId];
@@ -143,9 +144,12 @@ export function payWithCard(user, cardId, shopId, amount) {
   }
 
   const payment = charge(user, card.walletId, amount, purpose);
-  if (card.singleUse && payment.status === 'SUCCEEDED') {
-    card.status = 'USED';
-    persist();
+  if (payment.status === 'SUCCEEDED') {
+    roundUp(user, payment);
+    if (card.singleUse) {
+      card.status = 'USED';
+      persist();
+    }
   }
   return payment;
 }

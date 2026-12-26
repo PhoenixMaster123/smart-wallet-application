@@ -6,25 +6,26 @@
   <title>Pockets - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.11.0"></script>
+  <script src="js/theme.js?v=2.12.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.11.0">
-  <link rel="stylesheet" href="css/base.css?v=2.11.0">
-  <link rel="stylesheet" href="css/components.css?v=2.11.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.11.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.12.0">
+  <link rel="stylesheet" href="css/base.css?v=2.12.0">
+  <link rel="stylesheet" href="css/components.css?v=2.12.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.12.0">
 </head>
 <body>
 <script type="module">
-  import { currentUser, refresh, walletsOf } from './js/store.js?v=2.11.0';
+  import { currentUser, refresh, rows, walletsOf } from './js/store.js?v=2.12.0';
   import {
     page, html, icon, dialog, amountField, smallAmountField, dateField, textField, amountProblem, nameProblem, toAmount,
     walletOptions, walletTabs, empty, problemWith, onSubmit,
-  } from './js/ui.js?v=2.11.0';
-  import { money, major, minor, date } from './js/format.js?v=2.11.0';
+  } from './js/ui.js?v=2.12.0';
+  import { money, major, minor, date } from './js/format.js?v=2.12.0';
   import {
-    pocketsOf, inPockets, walletOf, progressOf, createPocket, editPocket, moveIn, takeOut, closePocket,
-  } from './js/pockets.js?v=2.11.0';
+    pocketsOf, inPockets, walletOf, progressOf, isCollecting, createPocket, editPocket, moveIn, takeOut, setRoundUps,
+    closePocket,
+  } from './js/pockets.js?v=2.12.0';
 
   const NAMES = 'Holiday, gifts, rainy days';
 
@@ -36,6 +37,8 @@
     const { balance, targetAmount, targetDate } = pocket;
     const { missing, reached, percent, perMonth, late } = progressOf(pocket);
     const show = (amount) => money(amount, wallet.currency);
+    const collecting = isCollecting(pocket);
+    const hasCard = rows('cards').some((card) => card.walletId === wallet.id && card.status !== 'USED');
 
     return html`
       <section class="panel wallet" aria-labelledby="name-${pocket.id}">
@@ -66,7 +69,12 @@
           <div class="button-row">
             <button class="button button-small" type="button" data-open="in-${pocket.id}">Add money</button>
             ${balance > 0 && html`<button class="button button-soft button-small" type="button" data-open="out-${pocket.id}">Take out</button>`}
-          </div>`}
+          </div>
+          <form class="round-ups" data-do="roundUps">
+            ${own(pocket)}
+            <button class="switch" type="submit" role="switch" aria-checked="${String(collecting)}" aria-describedby="round-ups-${pocket.id}">Round up card payments<span></span></button>
+            <p class="hint" id="round-ups-${pocket.id}">When you pay ${show(4.3)}, another ${show(0.7)} goes in here${collecting && pocket.roundedUp && `: ${show(pocket.roundedUp)} so far`}.${collecting && !hasCard && html` There is no card for ${wallet.nickname} yet. <a href="cards.html">Your cards</a>`}</p>
+          </form>`}
 
         ${dialog(`in-${pocket.id}`, `Add money to ${pocket.name}`, html`
           <form class="form" data-do="in" novalidate>
@@ -171,6 +179,11 @@
     },
     in: (values) => move(moveIn, values, (amount, { pocket }) => `${amount} moved to ${pocket.name}.`),
     out: (values) => move(takeOut, values, (amount, { wallet }) => `${amount} moved back to ${wallet.nickname}.`),
+    roundUps({ pocket: id }) {
+      const on = !isCollecting(pocketsOf(currentUser()).find((pocket) => pocket.id === id));
+      const { pocket, wallet } = setRoundUps(currentUser(), id, on);
+      return refresh(`Card payments from ${wallet.nickname} are ${on ? `now rounded up into ${pocket.name}` : 'no longer rounded up'}.`);
+    },
     close({ pocket }) {
       const { error, pocket: closed, wallet, returned } = closePocket(currentUser(), pocket);
       if (error) {
@@ -180,6 +193,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.11.0" defer></script>
+<script src="js/app.js?v=2.12.0" defer></script>
 </body>
 </html>

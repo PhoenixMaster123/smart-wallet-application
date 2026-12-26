@@ -6,29 +6,30 @@
   <title>Cards - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.11.0"></script>
+  <script src="js/theme.js?v=2.12.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.11.0">
-  <link rel="stylesheet" href="css/base.css?v=2.11.0">
-  <link rel="stylesheet" href="css/components.css?v=2.11.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.11.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.12.0">
+  <link rel="stylesheet" href="css/base.css?v=2.12.0">
+  <link rel="stylesheet" href="css/components.css?v=2.12.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.12.0">
 </head>
 <body>
 <script type="module">
-  import { currentUser, planOf, refresh, walletsOf, CATEGORIES } from './js/store.js?v=2.11.0';
+  import { currentUser, planOf, refresh, walletsOf, CATEGORIES } from './js/store.js?v=2.12.0';
   import {
     page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, walletOptions, onSubmit, open,
-  } from './js/ui.js?v=2.11.0';
-  import { money, date } from './js/format.js?v=2.11.0';
+  } from './js/ui.js?v=2.12.0';
+  import { money, date } from './js/format.js?v=2.12.0';
   import {
     cardsOf, cardsInUse, canCreateCard, cardLimitLabel, spentThisMonth, createCard, setCardFrozen, setCardLimit, deleteCard,
     payWithCard, COLOURS, SHOPS,
-  } from './js/cards.js?v=2.11.0';
+  } from './js/cards.js?v=2.12.0';
+  import { pocketsOf, isCollecting } from './js/pockets.js?v=2.12.0';
 
   const own = (card) => html`<input type="hidden" name="card" value="${card.id}">`;
 
-  function panel(card, wallet) {
+  function panel(card, wallet, collecting) {
     const frozen = card.status === 'FROZEN';
     const used = card.status === 'USED';
     const limit = card.monthlyLimit;
@@ -40,7 +41,7 @@
     return html`
       <section class="panel wallet" aria-labelledby="name-${card.id}">
         <div class="paycard paycard-${card.colour.toLowerCase()}${(frozen || used) && ' paycard-off'}">
-          <svg class="paycard-mark" aria-hidden="true"><use href="images/icons.svg?v=2.11.0#mark"></use></svg>
+          <svg class="paycard-mark" aria-hidden="true"><use href="images/icons.svg?v=2.12.0#mark"></use></svg>
           <h2 id="name-${card.id}">${card.name}</h2>
           ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
           ${used && html`<span class="badge">Used</span>`}
@@ -79,6 +80,7 @@
               </select>
             </div>
             ${(frozen || used) && html`<p class="hint">This card ${used ? 'was already used' : 'is frozen'}, so it will decline the payment.</p>`}
+            ${!frozen && !used && collecting && html`<p class="hint">What is missing to the next whole amount goes into ${collecting.name}.</p>`}
             <button class="button button-wide" type="submit">Pay</button>
           </form>`)}
 
@@ -99,6 +101,7 @@
 
   page('Cards', 'cards', (user) => {
     const cards = cardsOf(user);
+    const collecting = pocketsOf(user).filter(isCollecting);
     const wallets = walletsOf(user.id);
     const plan = planOf(user.id);
     const inUse = cardsInUse(user);
@@ -106,7 +109,8 @@
 
     return html`
       <div class="cards">
-        ${cards.map((card) => panel(card, wallets.find(({ id }) => id === card.walletId)))}
+        ${cards.map((card) => panel(card, wallets.find(({ id }) => id === card.walletId),
+          collecting.find(({ walletId }) => walletId === card.walletId)))}
         <section class="wallet-more">
           ${icon('credit-card')}
           <p>${cards.length === 0 ? 'No cards yet' : inUse === 0 ? 'No cards in use' : inUse === 1 ? '1 card in use' : `${inUse} cards in use`}. Your ${plan.name} plan includes ${cardLimitLabel(plan)}.</p>
@@ -173,6 +177,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.11.0" defer></script>
+<script src="js/app.js?v=2.12.0" defer></script>
 </body>
 </html>
