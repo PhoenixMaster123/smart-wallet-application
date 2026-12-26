@@ -75,6 +75,12 @@ public class Transaction {
     @Column(length = 30)
     private TransactionCategory category;
 
+    /** What its owner has put it into instead, see {@link TransactionCategory#countedFor}. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 30)
+    private TransactionCategory chosenCategory;
+
     /** Who the money went to or came from, if it was not the platform. */
     private String counterparty;
 

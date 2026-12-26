@@ -3,6 +3,9 @@ package app.transaction.model;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.Arrays;
+import java.util.List;
+
 /** What kind of movement a transaction is. */
 @Getter
 @AllArgsConstructor
@@ -47,8 +50,19 @@ public enum TransactionCategory {
         return !internal && this != TOP_UP;
     }
 
+    /** What kind of movement it is. */
     public static TransactionCategory of(Transaction transaction) {
         return of(transaction.getCategory(), transaction.getDescription());
+    }
+
+    /** What it counts for: what its owner has chosen, or else what kind of movement it is. */
+    public static TransactionCategory countedFor(Transaction transaction) {
+        return transaction.getChosenCategory() != null ? transaction.getChosenCategory() : of(transaction);
+    }
+
+    /** Everything that money can be spent on. */
+    public static List<TransactionCategory> spending() {
+        return Arrays.stream(values()).filter(TransactionCategory::isSpending).toList();
     }
 
     /** @param category null in older transactions, which are recognised by their description */

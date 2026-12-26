@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 public final class Statement {
 
     private static final String HEADER =
-            "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID";
+            "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category";
 
     /** What a formula begins with, also in the wide letters of East Asian keyboards. */
     private static final String FORMULA_STARTS = "=+-@\uFF1D\uFF0B\uFF0D\uFF20";
@@ -42,7 +42,8 @@ public final class Statement {
                 text(row.getFailureReason()),
                 number(row.getBalanceLeft()),
                 text(wallet),
-                row.getId()
+                row.getId(),
+                text(row.getCategory().getLabel())
         ).map(Object::toString).collect(Collectors.joining(","));
     }
 

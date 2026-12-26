@@ -47,7 +47,8 @@ public class DtoMapper {
     public static Movement toMovement(Transaction transaction, String username) {
         boolean incoming = transaction.getType() == TransactionType.DEPOSIT;
         boolean failed = transaction.getStatus() == TransactionStatus.FAILED;
-        TransactionCategory category = TransactionCategory.of(transaction);
+        TransactionCategory kind = TransactionCategory.of(transaction);
+        TransactionCategory category = TransactionCategory.countedFor(transaction);
 
         Movement.MovementBuilder row = Movement.builder()
                 .id(transaction.getId())
@@ -60,10 +61,12 @@ public class DtoMapper {
                 .failureReason(transaction.getFailureReason())
                 .note(transaction.getNote())
                 .card(transaction.getCard() == null ? null : transaction.getCard().label())
+                .category(category)
+                .tag(failed || category == kind ? null : category.getLabel())
                 .icon(category.getIcon())
                 .createdOn(transaction.getCreatedOn());
 
-        switch (category) {
+        switch (kind) {
             case TRANSFER -> row
                     .title(AnalyticsService.counterpartyOf(transaction, username))
                     .action(incoming ? "Received" : "Sent")
@@ -73,20 +76,21 @@ public class DtoMapper {
                     .otherSide(transaction.getCounterparty() + (incoming ? " sent" : " got"));
             case SUBSCRIPTION -> row
                     .title(planIn(transaction.getDescription()))
-                    .action(category.getWording())
+                    .action(kind.getWording())
                     .conversion(transaction.getConversion())
                     .otherSide("Plan price");
             case TOP_UP -> row
-                    .title(category.getWording())
+                    .title(kind.getWording())
                     .action("Top-up");
             case EXCHANGE, OWN_WALLETS, POCKET, ROUND_UP -> row
                     .title((incoming ? "From " : "To ") + transaction.getCounterparty())
-                    .action(category.getWording())
+                    .action(kind.getWording())
                     .conversion(transaction.getConversion())
                     .otherSide(incoming ? "You exchanged" : "You got");
             case GROCERIES, RESTAURANTS, TRANSPORT, SHOPPING, ENTERTAINMENT, HEALTH, TRAVEL, BILLS -> row
                     .title(transaction.getCounterparty())
-                    .action(category.getWording());
+                    .action(category.getLabel())
+                    .tag(null);
             default -> row
                     .title(transaction.getDescription())
                     .action(incoming ? "Received" : "Paid");

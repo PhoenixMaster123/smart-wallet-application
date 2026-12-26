@@ -1,18 +1,25 @@
 package app.web.controller;
 
+import app.analytics.model.Dealings;
 import app.analytics.service.AnalyticsService;
+import app.analytics.service.CategoryService;
 import app.security.UserData;
 import app.transaction.model.Transaction;
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionPeriod;
 import app.transaction.model.TransactionStatus;
 import app.transaction.service.TransactionService;
+import app.user.model.User;
 import app.user.service.UserService;
 import app.wallet.model.Wallet;
+import app.web.DialogForms;
+import app.web.dto.CategoryRequest;
 import app.web.dto.TransactionFilter;
 import app.web.mapper.DtoMapper;
 import app.web.view.FilterMenu;
 import app.web.view.Movement;
 import app.web.view.Statement;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ContentDisposition;
@@ -25,9 +32,11 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -49,14 +58,19 @@ public class TransactionController {
 
     private final TransactionService transactionService;
     private final AnalyticsService analyticsService;
+    private final CategoryService categoryService;
     private final UserService userService;
+    private final DialogForms dialogForms;
 
     @Autowired
     public TransactionController(TransactionService transactionService, AnalyticsService analyticsService,
-                                 UserService userService) {
+                                 CategoryService categoryService, UserService userService,
+                                 DialogForms dialogForms) {
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
+        this.categoryService = categoryService;
         this.userService = userService;
+        this.dialogForms = dialogForms;
     }
 
     /** @param unreadable catches parts of the address that make no sense, which then do not limit anything */
@@ -101,12 +115,17 @@ public class TransactionController {
         for (TransactionStatus status : TransactionStatus.values()) {
             statuses.put(status, status.getLabel());
         }
+        Map<Object, String> categories = new LinkedHashMap<>();
+        for (TransactionCategory category : TransactionCategory.values()) {
+            categories.put(category, category.getLabel());
+        }
 
         List<FilterMenu> menus = new ArrayList<>();
         if (walletNames.size() > 1) {
             menus.add(new FilterMenu("wallet", "All wallets", filter.getWallet(), new LinkedHashMap<>(walletNames)));
         }
         menus.add(new FilterMenu("period", "Any time", filter.getPeriod(), periods));
+        menus.add(new FilterMenu("category", "Any category", filter.getCategory(), categories));
         menus.add(new FilterMenu("status", "Any status", filter.getStatus(), statuses));
         return menus;
     }
@@ -148,12 +167,15 @@ public class TransactionController {
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("transaction-result");
         modelAndView.addObject("movement", movement);
+        modelAndView.addObject("categories",
+                CategoryService.canChange(transaction) ? TransactionCategory.spending() : List.of());
         modelAndView.addObject("wallet", getWalletNames(userData).entrySet().stream()
                 .filter(wallet -> wallet.getKey().toString().equals(movement.getWalletId()))
                 .map(Map.Entry::getValue).findFirst().orElse(null));
 
         analyticsService.dealingsAround(transaction, userData.getUsername()).ifPresent(dealings -> modelAndView
                 .addObject("dealings", dealings)
+                .addObject("categoryForAll", categoryService.getForAll(userData.getUserId(), dealings).orElse(null))
                 .addObject("others", dealings.others().stream()
                         .map(other -> DtoMapper.toMovement(other, userData.getUsername())).toList()));
 
@@ -168,5 +190,25 @@ public class TransactionController {
         }
 
         return modelAndView;
+    }
+
+    @PutMapping("/{id}/category")
+    public String changeCategory(@PathVariable UUID id, @Valid CategoryRequest categoryRequest,
+                                 BindingResult bindingResult, @AuthenticationPrincipal UserData userData,
+                                 RedirectAttributes redirectAttributes) {
+        return dialogForms.submit("change-category", bindingResult, redirectAttributes, "/transactions/" + id, () -> {
+            User user = userService.getById(userData.getUserId());
+            TransactionCategory category = categoryRequest.getCategory();
+
+            if (categoryRequest.isAll()) {
+                Dealings changed = categoryService.changeAll(user, id, category);
+
+                return "All payments %s %s are in %s now. New ones will be, too."
+                        .formatted(changed.person() ? "to" : "at", changed.name(), category.getLabel());
+            }
+            categoryService.change(user, id, category);
+
+            return "This payment is in %s now.".formatted(category.getLabel());
+        });
     }
 }

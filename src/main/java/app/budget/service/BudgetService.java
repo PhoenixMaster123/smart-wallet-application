@@ -70,7 +70,7 @@ public class BudgetService {
     /** What a payment has done to the budgets that it counts for. */
     public List<BudgetChange> getChanges(Transaction payment) {
 
-        TransactionCategory category = TransactionCategory.of(payment);
+        TransactionCategory category = TransactionCategory.countedFor(payment);
         List<Budget> budgets = budgetRepository.findAllByOwnerId(payment.getOwner().getId()).stream()
                 .filter(budget -> budget.getCategory() == null || budget.getCategory() == category)
                 .toList();

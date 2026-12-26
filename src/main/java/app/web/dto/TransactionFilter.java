@@ -1,5 +1,6 @@
 package app.web.dto;
 
+import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionPeriod;
 import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
@@ -33,6 +34,8 @@ public class TransactionFilter {
 
     private TransactionPeriod period;
 
+    private TransactionCategory category;
+
     public boolean isActive() {
         return !toQuery().isEmpty();
     }
@@ -44,6 +47,7 @@ public class TransactionFilter {
         choices.put("type", type);
         choices.put("status", status);
         choices.put("period", period);
+        choices.put("category", category);
         choices.values().removeIf(value -> value == null);
         return choices;
     }
@@ -61,6 +65,7 @@ public class TransactionFilter {
         parts.put("type", type);
         parts.put("status", status);
         parts.put("period", period);
+        parts.put("category", category);
         parts.put(part, value);
 
         String query = parts.entrySet().stream()
