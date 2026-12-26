@@ -1786,7 +1786,7 @@ html:not(.can-share) [data-share] {
   filter: grayscale(.9);
 }
 
-.cards .button-row {
+.paycard ~ .button-row {
   margin-top: auto;
 }
 
@@ -1949,9 +1949,23 @@ html:not(.can-share) [data-share] {
 }
 
 /* Something the pocket does by itself, apart from the buttons for moving money */
+.saving,
 .round-ups {
   padding-top: 10px;
   border-top: 1px solid var(--line);
+}
+
+.saving-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* The buttons stay with the amount, and the rest is at the lower end of the card */
+.button-row + .saving,
+.button-row + .round-ups {
+  margin-top: auto;
 }
 
 /* ------------------------------------------------------------------ plans */

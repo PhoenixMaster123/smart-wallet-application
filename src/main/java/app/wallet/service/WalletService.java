@@ -132,6 +132,13 @@ public class WalletService {
         return transactionService.upsert(transaction);
     }
 
+    /** The same if nobody waits for it. Nothing leaves an account that was deactivated. */
+    @Transactional
+    public Transaction chargeUnattended(User user, UUID walletId, BigDecimal amount, Purpose purpose) {
+        return user.isActive() ? charge(user, walletId, amount, purpose)
+                : decline(user, walletId, amount, purpose, DEACTIVATED_ACCOUNT_FAILURE_REASON);
+    }
+
     /** Records a payment that was turned down before it came to the wallet. */
     @Transactional
     public Transaction decline(User user, UUID walletId, BigDecimal amount, Purpose purpose, String reason) {

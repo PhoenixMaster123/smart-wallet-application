@@ -3,12 +3,16 @@ package app.web.controller;
 import app.card.model.CardStatus;
 import app.card.service.CardService;
 import app.pocket.model.Pocket;
+import app.pocket.model.SavingPlan;
 import app.pocket.service.PocketService;
+import app.pocket.service.SavingService;
+import app.schedule.model.Frequency;
 import app.security.UserData;
 import app.user.model.User;
 import app.user.service.UserService;
 import app.web.DialogForms;
 import app.web.dto.PocketRequest;
+import app.web.dto.SavingRequest;
 import app.web.dto.TopUpRequest;
 import app.web.view.ViewFormat;
 import jakarta.validation.Valid;
@@ -30,6 +34,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -41,15 +46,17 @@ public class PocketController {
 
     private final UserService userService;
     private final PocketService pocketService;
+    private final SavingService savingService;
     private final CardService cardService;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
-    public PocketController(UserService userService, PocketService pocketService, CardService cardService,
-                            DialogForms dialogForms, ViewFormat format) {
+    public PocketController(UserService userService, PocketService pocketService, SavingService savingService,
+                            CardService cardService, DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.pocketService = pocketService;
+        this.savingService = savingService;
         this.cardService = cardService;
         this.dialogForms = dialogForms;
         this.format = format;
@@ -69,6 +76,7 @@ public class PocketController {
         modelAndView.addObject("walletsWithCard", cardService.getAll(user.getId()).stream()
                 .filter(card -> card.getStatus() != CardStatus.USED)
                 .map(card -> card.getWallet().getId()).collect(Collectors.toSet()));
+        modelAndView.addObject("frequencies", List.of(Frequency.WEEKLY, Frequency.MONTHLY));
         modelAndView.addObject("today", today);
         modelAndView.addObject("tomorrow", today.plusDays(1));
 
@@ -121,6 +129,37 @@ public class PocketController {
             return on ? "Card payments from %s are now rounded up into %s.".formatted(wallet, pocket.getName())
                     : "Card payments from %s are no longer rounded up.".formatted(wallet);
         });
+    }
+
+    @PutMapping("/{id}/saving")
+    public String saveRegularly(@PathVariable UUID id, @Valid SavingRequest savingRequest, BindingResult bindingResult,
+                                @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
+        return dialogForms.submit("save-" + id, bindingResult, redirectAttributes, PAGE, () ->
+                describeSaving(savingService.setUp(signedIn(userData), id, savingRequest)));
+    }
+
+    @PatchMapping("/{id}/saving")
+    public String setSavingPaused(@PathVariable UUID id, @RequestParam boolean paused,
+                                  @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
+        return dialogForms.press(redirectAttributes, PAGE, () -> {
+            Pocket pocket = savingService.setPaused(signedIn(userData), id, paused);
+
+            return paused ? "Regular saving into %s is paused.".formatted(pocket.getName()) : describeSaving(pocket);
+        });
+    }
+
+    @DeleteMapping("/{id}/saving")
+    public String stopSaving(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
+                             RedirectAttributes redirectAttributes) {
+        return dialogForms.press(redirectAttributes, PAGE, () -> "Nothing more goes into %s by itself.".formatted(
+                savingService.stop(signedIn(userData), id).getName()));
+    }
+
+    private String describeSaving(Pocket pocket) {
+        SavingPlan plan = pocket.getSaving();
+
+        return "%s goes into %s %s, from %s on.".formatted(money(plan.amount(), pocket), pocket.getName(),
+                plan.frequency().getLabel().toLowerCase(Locale.ENGLISH), format.date(plan.nextDate()));
     }
 
     @DeleteMapping("/{id}")

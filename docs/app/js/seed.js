@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.24.0';
-import { convert, quote, rateOf } from './rates.js?v=2.24.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.25.0';
+import { convert, quote, rateOf } from './rates.js?v=2.25.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -213,6 +213,7 @@ const BASE_POCKETS = [
     balance: 0.00,
     targetAmount: 600.00,
     targetDate: daysAhead(165).slice(0, 10),
+    saving: { amount: 20.00, frequency: 'WEEKLY', firstDay: daysAhead(5).slice(0, 10), nextDate: daysAhead(5).slice(0, 10) },
     createdOn: localIso(at(40, 12, 0)),
   },
   {

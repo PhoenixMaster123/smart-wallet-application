@@ -3,6 +3,7 @@ package app.pocket.model;
 import app.user.model.User;
 import app.wallet.model.Wallet;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -57,6 +58,10 @@ public class Pocket {
     /** When it should be there, or null. */
     private LocalDate targetDate;
 
+    /** What goes in by itself, or null. It ends when the target is reached. */
+    @Embedded
+    private SavingPlan saving;
+
     @Column(nullable = false)
     private LocalDateTime createdOn;
 
@@ -84,6 +89,16 @@ public class Pocket {
     public int getPercent() {
         return targetAmount == null ? 0 : balance.min(targetAmount).multiply(HUNDRED)
                 .divide(targetAmount, 0, RoundingMode.DOWN).intValue();
+    }
+
+    /** How much goes in on the next date: never more than what is missing to the target. */
+    public BigDecimal getNextSaving() {
+        return targetAmount == null ? saving.amount() : saving.amount().min(getMissing());
+    }
+
+    /** When there is enough at this pace. Null if nothing goes in by itself, or if it is later than the latest day. */
+    public LocalDate getReachedOn(LocalDate latest) {
+        return targetAmount == null || saving == null || saving.isPaused() ? null : saving.dateOf(getMissing(), latest);
     }
 
     /** What to put aside in each month that is left. Null within the last month and if nothing is missing. */

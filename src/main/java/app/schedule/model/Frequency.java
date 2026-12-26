@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 
-/** How often a scheduled transfer is made. */
+/** How often something happens by itself, like a scheduled transfer. */
 @Getter
 @AllArgsConstructor
 public enum Frequency {

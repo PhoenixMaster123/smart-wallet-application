@@ -3,14 +3,15 @@
 
 import {
   countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.24.0';
-import { initials, money, tone } from './format.js?v=2.24.0';
-import { lastComingDay } from './dates.js?v=2.24.0';
-import { countUnread, tellNews } from './notifications.js?v=2.24.0';
-import { runDue } from './schedules.js?v=2.24.0';
-import { runRenewals } from './plans.js?v=2.24.0';
+} from './store.js?v=2.25.0';
+import { initials, money, tone } from './format.js?v=2.25.0';
+import { lastComingDay } from './dates.js?v=2.25.0';
+import { countUnread, tellNews } from './notifications.js?v=2.25.0';
+import { FREQUENCIES, runDue } from './schedules.js?v=2.25.0';
+import { runRenewals } from './plans.js?v=2.25.0';
+import { runSavings } from './savings.js?v=2.25.0';
 
-const ICONS = 'images/icons.svg?v=2.24.0';
+const ICONS = 'images/icons.svg?v=2.25.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -371,6 +372,7 @@ export function page(title, active, content, { adminOnly = false } = {}) {
   }
   runDue();
   runRenewals();
+  runSavings();
   tellNews();
   document.title = `${title} - Smart Wallet`;
   document.body.className = 'app';
@@ -435,6 +437,14 @@ export function dateField(id, name, label, initial) {
     <div class="field">
       <label for="${id}-${name}">${label}</label>
       <input class="input" type="date" min="${localIso(tomorrow).slice(0, 10)}" max="${lastComingDay()}" id="${id}-${name}" name="${name}" value="${initial}">
+    </div>`;
+}
+
+export function frequencyField(id, frequencies, initial) {
+  return html`
+    <div class="field">
+      <label for="${id}-frequency">How often</label>
+      <select class="input" id="${id}-frequency" name="frequency">${frequencies.map((value) => html`<option value="${value}"${value === initial && ' selected'}>${FREQUENCIES[value]}</option>`)}</select>
     </div>`;
 }
 
