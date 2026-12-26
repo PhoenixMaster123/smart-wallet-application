@@ -2,8 +2,9 @@
 
 import {
   charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.15.0';
-import { inEuro } from './rates.js?v=2.15.0';
+} from './store.js?v=2.16.0';
+import { inEuro } from './rates.js?v=2.16.0';
+import { reachProblem } from './dates.js?v=2.16.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -54,7 +55,11 @@ export function progressOf({ balance, targetAmount, targetDate }, now = new Date
 }
 
 function dateProblem(date) {
-  return date && date <= today(new Date()) ? { field: 'targetDate', error: 'Choose a day in the future' } : null;
+  if (!date) {
+    return null;
+  }
+  const error = date <= today(new Date()) ? 'Choose a day in the future' : reachProblem(date);
+  return error && { field: 'targetDate', error };
 }
 
 const frozen = (wallet) => (wallet.status === 'ACTIVE' ? null : `${wallet.nickname} is frozen. Unfreeze it first.`);

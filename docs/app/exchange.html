@@ -6,21 +6,21 @@
   <title>Exchange - Smart Wallet</title>
   <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/theme.js?v=2.15.0"></script>
+  <script src="js/theme.js?v=2.16.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.15.0">
-  <link rel="stylesheet" href="css/base.css?v=2.15.0">
-  <link rel="stylesheet" href="css/components.css?v=2.15.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.15.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.16.0">
+  <link rel="stylesheet" href="css/base.css?v=2.16.0">
+  <link rel="stylesheet" href="css/components.css?v=2.16.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.16.0">
 </head>
 <body>
 <script type="module">
-  import { walletsOf, planOf, walletLimitLabel, canOpenWallet, exchangeFeeLabel, currentUser } from './js/store.js?v=2.15.0';
-  import { page, html, icon, empty, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.15.0';
-  import { money, date, rateText } from './js/format.js?v=2.15.0';
-  import { RATES_DATE } from './js/rates.js?v=2.15.0';
-  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.15.0';
+  import { walletsOf, planOf, walletLimitLabel, canOpenWallet, exchangeFeeLabel, currentUser } from './js/store.js?v=2.16.0';
+  import { page, html, icon, empty, walletOptions, amountProblem, toAmount, onSubmit, open } from './js/ui.js?v=2.16.0';
+  import { money, date, rateText } from './js/format.js?v=2.16.0';
+  import { RATES_DATE } from './js/rates.js?v=2.16.0';
+  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.16.0';
 
   /** The rate, the fee and what arrives, for what is typed so far. */
   function quotePart(user, from, to, amount) {
@@ -108,6 +108,6 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.15.0" defer></script>
+<script src="js/app.js?v=2.16.0" defer></script>
 </body>
 </html>

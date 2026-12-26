@@ -4,11 +4,11 @@
 // looks every hour. There is nobody to do that here, so every page does it when
 // it opens.
 
-import { activeSubscriptionOf, chargePrice, mainWalletOf, openPlan, persist, PLANS, rows } from './store.js?v=2.15.0';
-import { tell } from './notifications.js?v=2.15.0';
-import { dayOf, daysAfter, periodAfter } from './dates.js?v=2.15.0';
-import { date, money } from './format.js?v=2.15.0';
-import { priceIn } from './rates.js?v=2.15.0';
+import { activeSubscriptionOf, chargePrice, mainWalletOf, openPlan, persist, PLANS, rows } from './store.js?v=2.16.0';
+import { tell } from './notifications.js?v=2.16.0';
+import { dayOf, daysAfter, periodAfter } from './dates.js?v=2.16.0';
+import { date, money } from './format.js?v=2.16.0';
+import { priceIn } from './rates.js?v=2.16.0';
 
 /** At least so many days before, so there is time to do something about it. */
 const NOTICE_DAYS = 3;

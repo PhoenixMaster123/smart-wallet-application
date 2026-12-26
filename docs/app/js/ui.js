@@ -3,13 +3,14 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.15.0';
-import { initials, money, tone } from './format.js?v=2.15.0';
-import { countUnread, tellNews } from './notifications.js?v=2.15.0';
-import { runDue } from './schedules.js?v=2.15.0';
-import { runRenewals } from './plans.js?v=2.15.0';
+} from './store.js?v=2.16.0';
+import { initials, money, tone } from './format.js?v=2.16.0';
+import { lastComingDay } from './dates.js?v=2.16.0';
+import { countUnread, tellNews } from './notifications.js?v=2.16.0';
+import { runDue } from './schedules.js?v=2.16.0';
+import { runRenewals } from './plans.js?v=2.16.0';
 
-const ICONS = 'images/icons.svg?v=2.15.0';
+const ICONS = 'images/icons.svg?v=2.16.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -381,14 +382,14 @@ export function smallAmountField(id, name, label, initial) {
     </div>`;
 }
 
-/** A day from tomorrow on. */
+/** A day from tomorrow on, but none that is only a typing mistake. */
 export function dateField(id, name, label, initial) {
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   return html`
     <div class="field">
       <label for="${id}-${name}">${label}</label>
-      <input class="input" type="date" min="${localIso(tomorrow).slice(0, 10)}" id="${id}-${name}" name="${name}" value="${initial}">
+      <input class="input" type="date" min="${localIso(tomorrow).slice(0, 10)}" max="${lastComingDay()}" id="${id}-${name}" name="${name}" value="${initial}">
     </div>`;
 }
 
