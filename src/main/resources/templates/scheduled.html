@@ -80,13 +80,7 @@
             <div th:replace="~{fragments/forms :: person('new-schedule', 'username', 'To', ${suggestions})}"></div>
             <div th:replace="~{fragments/forms :: wallet('new-schedule', 'wallet', 'From', ${wallets})}"></div>
             <div class="field-pair">
-                <div class="field" th:with="chosen=${rejected.value('new-schedule', 'frequency', '')}">
-                    <label for="new-schedule-frequency">How often</label>
-                    <select class="input" id="new-schedule-frequency" name="frequency" aria-describedby="new-schedule-frequency-error" th:aria-invalid="${rejected.has('new-schedule', 'frequency')} ? 'true'">
-                        <option th:each="frequency : ${frequencies}" th:value="${frequency.name()}" th:selected="${frequency.name() == chosen}" th:text="${frequency.label}">Every month</option>
-                    </select>
-                    <p class="error" id="new-schedule-frequency-error" th:if="${rejected.has('new-schedule', 'frequency')}" th:text="${rejected.error('new-schedule', 'frequency')}">Choose how often</p>
-                </div>
+                <div th:replace="~{fragments/forms :: frequency('new-schedule', ${frequencies}, '')}"></div>
                 <div th:replace="~{fragments/forms :: date('new-schedule', 'firstDay', 'Date', ${tomorrow}, ${tomorrow})}"></div>
             </div>
             <div th:replace="~{fragments/forms :: text('new-schedule', 'note', 'Note (optional)', '', 'What it is for', 140)}"></div>

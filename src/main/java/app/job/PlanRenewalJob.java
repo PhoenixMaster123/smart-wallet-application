@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,7 @@ public class PlanRenewalJob {
 
     /** Soon after midnight, and again every hour and at the start in case the application was down then. */
     @EventListener(ApplicationReadyEvent.class)
+    @Order(2)
     @Scheduled(cron = "0 10 * * * *")
     public void runToday() {
         run(LocalDate.now());

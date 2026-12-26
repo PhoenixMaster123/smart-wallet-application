@@ -244,6 +244,14 @@ pocket is closed. Wallets and pockets together always hold the same amount befor
 and after such a move. In the activity it is a movement of its own, and analytics
 leave it out because nothing was spent.
 
+An amount can also go into a pocket by itself, every week or every month. A job does that
+soon after midnight, after the scheduled transfers and the plans, because what has to be
+paid comes first. Like a scheduled transfer, every date counts once, also if the
+application was down that day, and one that fails is in the activity with the reason and
+is not tried again. The page says when the target is reached at that pace. Once it is, by
+whatever way, nothing more goes in by itself, and its owner gets a notification. The last
+amount is only what is missing. Dates that come during a pause are skipped.
+
 One pocket of each wallet can collect the change of card payments. A payment of €4.30
 then takes another €0.70 out of the wallet and puts it into the pocket, as a movement
 of its own that is linked to the payment. A whole amount has no change. If too little
@@ -354,7 +362,7 @@ Packages are organised by feature rather than by layer.
 | --- | --- |
 | `app.user`, `app.wallet`, `app.transaction`, `app.subscription` | Model, repository and service per feature |
 | `app.card` | Virtual cards that pay from a wallet |
-| `app.pocket` | Money put aside from a wallet, with an optional target |
+| `app.pocket` | Money put aside from a wallet, by hand or regularly, with an optional target |
 | `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.schedule` | Transfers that are made later, once or again and again |
 | `app.exchange` | Exchange rates, how they have moved, alerts, and moving money between a user's own wallets |

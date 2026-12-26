@@ -13,12 +13,15 @@ import app.event.PlanRenewed;
 import app.event.RateReached;
 import app.event.RequestAnswered;
 import app.event.RequestSent;
+import app.event.SavingFailed;
 import app.event.ScheduledTransferMade;
+import app.event.TargetReached;
 import app.event.TransactionRecorded;
 import app.exchange.model.RateAlert;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
+import app.pocket.repository.PocketRepository;
 import app.request.model.PaymentRequest;
 import app.request.model.PaymentRequestStatus;
 import app.request.repository.PaymentRequestRepository;
@@ -57,6 +60,7 @@ public class Notifier {
     private static final String REQUEST_LINK = "/requests#%s";
     private static final String BUDGETS_LINK = "/budgets";
     private static final String PLANS_LINK = "/subscriptions";
+    private static final String POCKETS_LINK = "/pockets";
     private static final String RATES_LINK = "/exchange";
     private static final String SECURITY_LINK = "/security";
 
@@ -64,6 +68,7 @@ public class Notifier {
     private final TransactionService transactionService;
     private final PaymentRequestRepository requestRepository;
     private final BudgetService budgetService;
+    private final PocketRepository pocketRepository;
     private final PlanRenewalService renewalService;
     private final KnownBrowserRepository browserRepository;
     private final ViewFormat format;
@@ -71,12 +76,14 @@ public class Notifier {
     @Autowired
     public Notifier(NotificationRepository notificationRepository, TransactionService transactionService,
                     PaymentRequestRepository requestRepository, BudgetService budgetService,
+                    PocketRepository pocketRepository,
                     PlanRenewalService renewalService, KnownBrowserRepository browserRepository,
                     ViewFormat format) {
         this.notificationRepository = notificationRepository;
         this.transactionService = transactionService;
         this.requestRepository = requestRepository;
         this.budgetService = budgetService;
+        this.pocketRepository = pocketRepository;
         this.renewalService = renewalService;
         this.browserRepository = browserRepository;
         this.format = format;
@@ -122,6 +129,33 @@ public class Notifier {
                     "%s to %s could not be sent as scheduled".formatted(amountOf(payment), payment.getCounterparty()),
                     payment.getFailureReason());
         }
+    }
+
+    /** Money that only moves to one's own pocket is no news, unless it did not. */
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(SavingFailed event) {
+
+        Transaction movement = transactionService.getById(event.transactionId());
+
+        tell(movement, NotificationKind.SAVING_FAILED,
+                "%s could not be put into %s".formatted(amountOf(movement), movement.getCounterparty()),
+                movement.getFailureReason());
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(TargetReached event) {
+
+        // It may have been closed right after that
+        pocketRepository.findById(event.pocketId()).ifPresent(pocket ->
+                tell(pocket.getOwner(), NotificationKind.TARGET_REACHED,
+                        "%s has reached its target".formatted(pocket.getName()),
+                        "You have the %s you wanted. Nothing more goes in by itself.".formatted(
+                                format.exact(pocket.getTargetAmount(), pocket.getWallet().getCurrency())),
+                        POCKETS_LINK, LocalDateTime.now()));
     }
 
     @Async

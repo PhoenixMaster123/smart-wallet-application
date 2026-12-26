@@ -1,5 +1,6 @@
 package app.pocket.service;
 
+import app.event.TargetReached;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
@@ -14,6 +15,7 @@ import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.PocketRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,13 +39,15 @@ public class PocketService {
     private final PocketRepository pocketRepository;
     private final WalletService walletService;
     private final ExchangeRates exchangeRates;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
     public PocketService(PocketRepository pocketRepository, WalletService walletService,
-                         ExchangeRates exchangeRates) {
+                         ExchangeRates exchangeRates, ApplicationEventPublisher eventPublisher) {
         this.pocketRepository = pocketRepository;
         this.walletService = walletService;
         this.exchangeRates = exchangeRates;
+        this.eventPublisher = eventPublisher;
     }
 
     /** In the order they were created. */
@@ -95,7 +99,7 @@ public class PocketService {
         pocket.setTargetAmount(request.getTargetAmount());
         pocket.setTargetDate(request.getTargetDate());
 
-        return pocketRepository.save(pocket);
+        return save(pocket);
     }
 
     @Transactional
@@ -109,8 +113,24 @@ public class PocketService {
         }
 
         walletService.charge(user, wallet.getId(), amount, purpose(pocket, "To pocket %s"));
+
+        return putIn(pocket, amount);
+    }
+
+    /** Adds what has just left the wallet. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Pocket putIn(Pocket pocket, BigDecimal amount) {
         pocket.setBalance(pocket.getBalance().add(amount));
 
+        return save(pocket);
+    }
+
+    /** However a pocket has come to its target, nothing more goes in by itself then. */
+    private Pocket save(Pocket pocket) {
+        if (pocket.getSaving() != null && pocket.isReached()) {
+            pocket.setSaving(null);
+            eventPublisher.publishEvent(new TargetReached(pocket.getId()));
+        }
         return pocketRepository.save(pocket);
     }
 
@@ -172,7 +192,7 @@ public class PocketService {
                 .roundUpOf(payment.getId())
                 .build());
         pocket.collect(change);
-        pocketRepository.save(pocket);
+        save(pocket);
     }
 
     /** Removes the pocket and returns what is in it to its wallet. The result tells how much that was. */
@@ -201,7 +221,9 @@ public class PocketService {
         walletService.credit(wallet.getId(), amount, purpose(pocket, "From pocket %s"));
     }
 
-    private Pocket lockOwn(User user, UUID pocketId) {
+    /** The pocket, locked until the transaction ends. One of somebody else is not found. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Pocket lockOwn(User user, UUID pocketId) {
         return pocketRepository.lockByIdAndOwnerId(pocketId, user.getId())
                 .orElseThrow(() -> new NotFoundException("Pocket by id " + pocketId + " not found"));
     }
@@ -213,7 +235,7 @@ public class PocketService {
         return wallet;
     }
 
-    private static Purpose purpose(Pocket pocket, String description) {
+    static Purpose purpose(Pocket pocket, String description) {
         return Purpose.builder()
                 .description(description.formatted(pocket.getName()))
                 .category(TransactionCategory.POCKET)
