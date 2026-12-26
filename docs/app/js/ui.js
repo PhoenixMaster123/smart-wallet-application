@@ -3,12 +3,13 @@
 
 import {
   requireUser, planOf, refresh, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.13.0';
-import { initials, money, tone } from './format.js?v=2.13.0';
-import { countUnread, tellNews } from './notifications.js?v=2.13.0';
-import { runDue } from './schedules.js?v=2.13.0';
+} from './store.js?v=2.14.0';
+import { initials, money, tone } from './format.js?v=2.14.0';
+import { countUnread, tellNews } from './notifications.js?v=2.14.0';
+import { runDue } from './schedules.js?v=2.14.0';
+import { runRenewals } from './plans.js?v=2.14.0';
 
-const ICONS = 'images/icons.svg?v=2.13.0';
+const ICONS = 'images/icons.svg?v=2.14.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -334,6 +335,7 @@ export function page(title, active, content, { adminOnly = false } = {}) {
     return;
   }
   runDue();
+  runRenewals();
   tellNews();
   document.title = `${title} - Smart Wallet`;
   document.body.className = 'app';

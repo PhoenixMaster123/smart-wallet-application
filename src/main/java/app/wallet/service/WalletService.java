@@ -65,19 +65,23 @@ public class WalletService {
         this.exchangeRates = exchangeRates;
     }
 
-    /** Charges a wallet for something that has a price in euros. */
     @Transactional
     public Transaction withdrawal(User user, UUID walletId, BigDecimal price, String description) {
+        return chargePrice(user, walletId, price, Purpose.of(description));
+    }
+
+    /** Charges a wallet for something that has a price in euros. */
+    @Transactional
+    public Transaction chargePrice(User user, UUID walletId, BigDecimal price, Purpose purpose) {
 
         Wallet wallet = getById(walletId);
         Currency currency = wallet.getCurrency();
 
         if (currency.equals(ExchangeRates.EURO) || price.signum() == 0 || !isWalletOwnedByUser(user, wallet)) {
-            return charge(user, walletId, price, Purpose.of(description));
+            return charge(user, walletId, price, purpose);
         }
 
-        return charge(user, walletId, exchangeRates.price(price, currency), Purpose.builder()
-                .description(description)
+        return charge(user, walletId, exchangeRates.price(price, currency), purpose.toBuilder()
                 .conversion(new Conversion(price, ExchangeRates.EURO,
                         exchangeRates.rate(currency, ExchangeRates.EURO), null))
                 .build());

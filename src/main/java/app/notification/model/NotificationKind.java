@@ -14,13 +14,17 @@ public enum NotificationKind {
     BUDGET_CLOSE("gauge"),
     BUDGET_REACHED("gauge"),
     SCHEDULE_PAID("calendar-clock"),
-    SCHEDULE_FAILED("calendar-clock");
+    SCHEDULE_FAILED("calendar-clock"),
+    PLAN_DUE("crown"),
+    PLAN_RENEWED("crown"),
+    PLAN_ENDED("crown"),
+    PLAN_UNPAID("crown");
 
     /** A symbol in images/icons.svg. */
     private final String icon;
 
     /** Something did not work, or money is running out. */
     public boolean isWarning() {
-        return this == CARD_DECLINED || this == BUDGET_REACHED || this == SCHEDULE_FAILED;
+        return this == CARD_DECLINED || this == BUDGET_REACHED || this == SCHEDULE_FAILED || this == PLAN_UNPAID;
     }
 }

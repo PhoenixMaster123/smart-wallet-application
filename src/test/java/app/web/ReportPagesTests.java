@@ -9,7 +9,9 @@ import app.pocket.service.PocketService;
 import app.report.model.CountShare;
 import app.report.model.PlatformReport;
 import app.report.service.ReportService;
+import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
+import app.subscription.service.PlanRenewalService;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionStatus;
 import app.transaction.repository.TransactionRepository;
@@ -48,6 +50,9 @@ public class ReportPagesTests extends SignedInPages {
 
     @Autowired
     private PocketService pocketService;
+
+    @Autowired
+    private PlanRenewalService renewalService;
 
     @Autowired
     private UserRepository userRepository;
@@ -170,6 +175,20 @@ public class ReportPagesTests extends SignedInPages {
         assertThat(countOf("Premium", after) - countOf("Premium", before)).isEqualTo(1);
         assertThat(countOf("Standard", after) - countOf("Standard", before)).isEqualTo(1);
         assertThat(after.paidForPlans().subtract(before.paidForPlans())).isEqualByComparingTo("19.99");
+    }
+
+    @Test
+    void whenAPlanIsRenewed_thenItIsStillOne_andBothPaymentsCount() {
+        Subscription plan = switchTo(SubscriptionType.PREMIUM, anna).getSubscriptions().get(0);
+        walletService.topUp(anna, walletOf(anna).getId(), new BigDecimal("50"));
+        LocalDate day = plan.getExpiryOn().toLocalDate();
+
+        renewalService.bringUpToDate(plan.getId(), day.minusDays(3));
+        renewalService.bringUpToDate(plan.getId(), day);
+
+        PlatformReport after = report();
+        assertThat(countOf("Premium", after) - countOf("Premium", before)).isEqualTo(1);
+        assertThat(after.paidForPlans().subtract(before.paidForPlans())).isEqualByComparingTo("39.98");
     }
 
     @Test

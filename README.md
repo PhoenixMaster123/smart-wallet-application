@@ -218,6 +218,20 @@ last day of a shorter month and the 31st again after it.
 A payment that is not possible stays in the activity with the reason. It is not tried
 again, and the next date follows as planned. Dates that come during a pause are skipped.
 
+## Plans
+
+A plan is paid for a month or a year. When that time is over it renews, and the price
+is taken from the main wallet. Three days before, its owner gets a notification with the
+day and the price, and the plans page warns if that wallet is frozen or has too little in
+it. If the payment fails, the plan ends and the free one begins: there is no debt and no
+second try. The renewal can be turned off at any time, and the plan then stays until its
+last day. Yearly plans only renew if their owner turns that on.
+
+`PlanRenewalJob` looks every hour and when the application starts. Nobody is charged
+without the notification. Where a plan was already over, because the application was down
+or because older versions never renewed anything, the owner is told first and has the
+three days as well. The time in between is not charged.
+
 ## Budgets
 
 A budget is the most somebody wants to spend in a calendar month, on everything or

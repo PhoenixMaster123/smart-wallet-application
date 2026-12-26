@@ -9,11 +9,11 @@
                 <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg></span>
                 <span class="row-text">
                     <strong th:text="${subscription.type.displayName}">Premium</strong>
-                    <span th:text="|${@format.date(subscription.createdOn)} to ${@format.date(subscription.expiryOn)}|">11 Dec 2026 to 11 Jan 2027</span>
+                    <span th:text="${active ? 'Since ' + @format.date(subscription.createdOn) : @format.date(subscription.createdOn) + ' to ' + @format.date(subscription.expiryOn)}">Since 11 Dec 2026</span>
                 </span>
                 <span class="row-end">
-                    <strong class="num" th:text="${subscription.price.signum() == 0} ? 'Free' : |${@format.euro(subscription.price)} ${subscription.period.name() == 'YEARLY' ? 'a year' : 'a month'}|">€19.99 a month</strong>
-                    <span th:text="${active} ? 'Current plan' : 'Ended'">Current plan</span>
+                    <strong class="num" th:text="${subscription.free} ? 'Free' : |${@format.euro(subscription.price)} ${subscription.period.name() == 'YEARLY' ? 'a year' : 'a month'}|">€19.99 a month</strong>
+                    <span th:text="${active ? 'Current plan' : (subscription.status.name() == 'TERMINATED' ? 'Ended, not paid' : 'Ended')}">Current plan</span>
                 </span>
             </li>
         </ul>

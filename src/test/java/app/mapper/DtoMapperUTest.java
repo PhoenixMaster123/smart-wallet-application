@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -91,11 +92,14 @@ public class DtoMapperUTest {
         assertThat(row.isIncoming()).isTrue();
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {"Upgrade request for YEARLY ULTIMATE", "Renewal of MONTHLY ULTIMATE"})
     @DisplayName("A plan charge names the plan the way the plans page does")
-    void whenToMovement_andItIsAPlanCharge_thenThePlanIsTheTitle() {
-        Movement row = DtoMapper.toMovement(transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED,
-                "Upgrade request for YEARLY ULTIMATE"), "Vik1234");
+    void whenToMovement_andItIsAPlanCharge_thenThePlanIsTheTitle(String description) {
+        Transaction charge = transaction(TransactionType.WITHDRAWAL, TransactionStatus.SUCCEEDED, description);
+        charge.setCategory(description.startsWith("Renewal") ? TransactionCategory.SUBSCRIPTION : null);
+
+        Movement row = DtoMapper.toMovement(charge, "Vik1234");
 
         assertThat(row.getTitle()).isEqualTo("Ultimate plan");
         assertThat(row.getAction()).isEqualTo("Plan payment");

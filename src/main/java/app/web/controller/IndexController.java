@@ -14,7 +14,6 @@ import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.user.service.UserService;
-import app.wallet.model.Wallet;
 import app.web.dto.LoginRequest;
 import app.web.dto.RegisterRequest;
 import app.web.mapper.DtoMapper;
@@ -155,12 +154,7 @@ public class IndexController {
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("home");
         modelAndView.addObject("user", user);
-        Wallet primaryWallet = user.getWallets().stream()
-                .filter(Wallet::isMain)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("User %s has no main wallet".formatted(user.getId())));
-
-        modelAndView.addObject("primaryWallet", primaryWallet);
+        modelAndView.addObject("primaryWallet", user.getMainWallet());
         modelAndView.addObject("balance", user.getWallets().stream()
                 .map(wallet -> exchangeRates.inEuro(wallet.getBalance(), wallet.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
