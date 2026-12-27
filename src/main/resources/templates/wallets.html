@@ -32,8 +32,8 @@
                 </details>
             </div>
 
-            <div th:with="aside=${inPockets.get(wallet.id)}">
-                <p class="wallet-balance num"><span th:text="${@format.major(wallet.balance, wallet.currency)}">€36</span><span class="minor" th:text="${@format.minor(wallet.balance, wallet.currency)}">.03</span></p>
+            <div class="wallet-amount" th:with="aside=${inPockets.get(wallet.id)}">
+                <p class="wallet-balance num" style="--length: 6" th:style="|--length: ${#strings.length(@format.money(wallet.balance, wallet.currency))}|"><span th:text="${@format.major(wallet.balance, wallet.currency)}">€36</span><span class="minor" th:text="${@format.minor(wallet.balance, wallet.currency)}">.03</span></p>
                 <p th:if="${aside != null and aside.signum() > 0}"><a th:href="@{/pockets}" th:text="|${@format.money(aside, wallet.currency)} more in pockets|">€140.00 more in pockets</a></p>
             </div>
 
