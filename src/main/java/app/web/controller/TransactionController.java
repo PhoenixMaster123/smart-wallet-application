@@ -3,6 +3,9 @@ package app.web.controller;
 import app.analytics.model.Dealings;
 import app.analytics.service.AnalyticsService;
 import app.analytics.service.CategoryService;
+import app.card.model.Shop;
+import app.card.service.BlockedShopService;
+import app.card.service.RecurringPaymentService;
 import app.security.UserData;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -59,16 +62,21 @@ public class TransactionController {
     private final TransactionService transactionService;
     private final AnalyticsService analyticsService;
     private final CategoryService categoryService;
+    private final RecurringPaymentService recurringService;
+    private final BlockedShopService blockedShopService;
     private final UserService userService;
     private final DialogForms dialogForms;
 
     @Autowired
     public TransactionController(TransactionService transactionService, AnalyticsService analyticsService,
-                                 CategoryService categoryService, UserService userService,
+                                 CategoryService categoryService, RecurringPaymentService recurringService,
+                                 BlockedShopService blockedShopService, UserService userService,
                                  DialogForms dialogForms) {
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
         this.categoryService = categoryService;
+        this.recurringService = recurringService;
+        this.blockedShopService = blockedShopService;
         this.userService = userService;
         this.dialogForms = dialogForms;
     }
@@ -178,6 +186,11 @@ public class TransactionController {
                 .addObject("categoryForAll", categoryService.getForAll(userData.getUserId(), dealings).orElse(null))
                 .addObject("others", dealings.others().stream()
                         .map(other -> DtoMapper.toMovement(other, userData.getUsername())).toList()));
+
+        Shop.of(transaction).ifPresent(shop -> modelAndView
+                .addObject("shop", shop)
+                .addObject("blocked", blockedShopService.getAll(userData.getUserId()))
+                .addObject("recurring", recurringService.getAllAt(userData.getUserId(), shop)));
 
         // A card payment and its change are two entries that belong together
         if (transaction.getRoundUpOf() != null) {

@@ -498,6 +498,8 @@ a.row:hover {
 }
 
 .row-ask .row-actions {
+  /* Also in a row without an amount */
+  grid-column: -2 / -1;
   justify-content: flex-end;
   min-width: 170px;
 }

@@ -5,7 +5,9 @@ import app.budget.service.BudgetService;
 import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
+import app.card.service.BlockedShopService;
 import app.card.service.CardService;
+import app.card.service.RecurringPaymentService;
 import app.device.model.Browser;
 import app.device.service.KnownBrowsers;
 import app.exchange.model.ExchangeOrder;
@@ -15,6 +17,7 @@ import app.exchange.repository.RateAlertRepository;
 import app.exchange.service.ExchangeOrderService;
 import app.exchange.service.RateAlertService;
 import app.job.PlanRenewalJob;
+import app.job.RecurringPaymentJob;
 import app.job.SavingJob;
 import app.job.ScheduledTransferJob;
 import app.notification.model.Notification;
@@ -99,6 +102,15 @@ public class NotifierTests extends CommittedChanges {
 
     @Autowired
     private ScheduledTransferJob job;
+
+    @Autowired
+    private RecurringPaymentService recurringService;
+
+    @Autowired
+    private RecurringPaymentJob recurringJob;
+
+    @Autowired
+    private BlockedShopService blockedShopService;
 
     @Autowired
     private PocketService pocketService;
@@ -404,6 +416,30 @@ public class NotifierTests extends CommittedChanges {
         send(emil, dora, "9", null);
 
         assertThat(toldTo(dora)).extracting(Notification::getKind).containsExactly(NotificationKind.MONEY_RECEIVED);
+    }
+
+    @Test
+    @DisplayName("What a shop takes by itself is news, unlike a payment that somebody makes. If it fails, so is that")
+    void whenAShopChargesACardByItself_thenItsOwnerIsTold() {
+        Card card = cardOf(dora);
+        recurringService.pay(dora, card.getId(), Shop.MAGPIE_MUSIC, new BigDecimal("9.99"), Frequency.MONTHLY);
+        assertThat(toldTo(dora)).isEmpty();
+
+        recurringJob.run(LocalDate.now().plusMonths(1));
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.SHOP_CHARGED);
+            assertThat(notification.getTitle()).isEqualTo("Magpie Music has charged €9.99");
+            assertThat(notification.getDetail()).isEqualTo("Your card Online has paid it, like every month.");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
+        });
+
+        blockedShopService.setBlocked(dora, Shop.MAGPIE_MUSIC, true);
+        recurringJob.run(LocalDate.now().plusMonths(2));
+        assertThat(toldTo(dora)).hasSize(2).first().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.CARD_DECLINED);
+            assertThat(notification.getTitle()).isEqualTo("Your card Online was declined");
+            assertThat(notification.getDetail()).isEqualTo("€9.99 at Magpie Music. Shop is blocked.");
+        });
     }
 
     @Test

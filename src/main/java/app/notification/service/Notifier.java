@@ -17,6 +17,7 @@ import app.event.RequestSent;
 import app.event.SavingFailed;
 import app.event.ScheduleEnded;
 import app.event.ScheduledTransferMade;
+import app.event.ShopCharged;
 import app.event.TargetReached;
 import app.event.TransactionRecorded;
 import app.exchange.model.RateAlert;
@@ -134,6 +135,20 @@ public class Notifier {
                     "%s to %s could not be sent as scheduled".formatted(amountOf(payment), payment.getCounterparty()),
                     payment.getFailureReason());
         }
+    }
+
+    /** Whoever pays with a card knows it. That a shop has charged it by itself is news. */
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(ShopCharged event) {
+
+        Transaction payment = transactionService.getById(event.transactionId());
+
+        tell(payment, NotificationKind.SHOP_CHARGED,
+                "%s has charged %s".formatted(payment.getCounterparty(), amountOf(payment)),
+                "Your card %s has paid it, like %s.".formatted(
+                        payment.getCard().name(), event.frequency().getLabel().toLowerCase(Locale.ENGLISH)));
     }
 
     /** Money that only moves to one's own pocket is no news, unless it did not. */

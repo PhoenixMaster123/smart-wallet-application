@@ -1,6 +1,7 @@
 package app.web.dto;
 
 import app.card.model.Shop;
+import app.schedule.model.Frequency;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,4 +21,8 @@ public class CardPaymentRequest {
 
     @Amount
     private BigDecimal amount;
+
+    @NotNull(message = "Choose how often")
+    @Builder.Default
+    private Frequency frequency = Frequency.ONCE;
 }
