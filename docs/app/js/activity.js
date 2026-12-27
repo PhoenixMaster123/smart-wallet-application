@@ -1,9 +1,9 @@
 // What the activity page works with: TransactionFilter, TransactionPeriod,
 // TransactionSearch and Statement of the application, in JavaScript.
 
-import { accountNamed, countedFor, transactionsOf, walletsOf, CATEGORIES } from './store.js?v=2.31.1';
-import { movementOf } from './ui.js?v=2.31.1';
-import { time } from './format.js?v=2.31.1';
+import { accountNamed, countedFor, transactionsOf, walletsOf, CATEGORIES } from './store.js?v=2.32.0';
+import { movementOf } from './ui.js?v=2.32.0';
+import { time } from './format.js?v=2.32.0';
 
 export const TYPES = { DEPOSIT: 'Money in', WITHDRAWAL: 'Money out' };
 export const STATUSES = { SUCCEEDED: 'Completed', FAILED: 'Failed' };
@@ -41,10 +41,10 @@ export function linkWith(filter, part, value) {
   return `transactions.html${query.size > 0 ? `?${query}` : ''}`;
 }
 
-/** Looks for the text where a row in the feed shows it: in names, notes and amounts. */
+/** Looks for the text where a row in the feed shows it: in names, notes and amounts, and in who has made it. */
 function mentions(row, text) {
   const wanted = text.toLowerCase();
-  const places = [row.title, row.note, CATEGORY_LABELS[row.chosenCategory], ...(row.person ? [] : [row.action, row.description])];
+  const places = [row.title, row.note, row.madeBy, CATEGORY_LABELS[row.chosenCategory], ...(row.person ? [] : [row.action, row.description])];
   if (places.some((place) => (place ?? '').toLowerCase().includes(wanted))) {
     return true;
   }
@@ -85,8 +85,9 @@ export function byDay(rows) {
 const PEOPLE_SUGGESTED = 5;
 const PAYMENTS_SHOWN = 5;
 
+/** With whom somebody else had to do in a shared wallet does not matter. */
 function rowsOf(user) {
-  return transactionsOf(user.id).map((transaction) => movementOf(transaction));
+  return transactionsOf(user.id).filter(({ madeBy }) => !madeBy).map((transaction) => movementOf(transaction));
 }
 
 /** RecentPeople: who the user exchanged money with, the latest first. */
@@ -136,8 +137,8 @@ export function statement(user, rows) {
     row.createdOn.slice(0, 10), time(row.createdOn), text(row.title), text(row.action), text(row.note),
     (row.incoming ? row.amount : -row.amount).toFixed(2), row.currency, STATUSES[row.status], text(row.failureReason),
     row.balanceLeft.toFixed(2), text(names[row.walletId]), row.id,
-    text(CATEGORY_LABELS[countedFor(row)]),
+    text(CATEGORY_LABELS[countedFor(row)]), text(row.madeBy),
   ].join(','));
-  return `\uFEFF${['Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category',
+  return `\uFEFF${['Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category,By',
     ...lines].join('\r\n')}\r\n`;
 }
