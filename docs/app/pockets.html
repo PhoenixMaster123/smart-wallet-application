@@ -8,27 +8,35 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.29.0"></script>
+  <script src="js/theme.js?v=2.30.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.29.0">
-  <link rel="stylesheet" href="css/base.css?v=2.29.0">
-  <link rel="stylesheet" href="css/components.css?v=2.29.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.29.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.30.0">
+  <link rel="stylesheet" href="css/base.css?v=2.30.0">
+  <link rel="stylesheet" href="css/components.css?v=2.30.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.30.0">
 <script type="module" blocking="render">
-  import { currentUser, refresh, rows, walletsOf } from './js/store.js?v=2.29.0';
+  import { currentUser, otherUsers, refresh, rows, walletsOf } from './js/store.js?v=2.30.0';
   import {
-    page, html, icon, dialog, amountField, smallAmountField, dateField, frequencyField, textField, amountProblem, nameProblem, toAmount,
-    walletOptions, walletTabs, empty, problemWith, onSubmit,
-  } from './js/ui.js?v=2.29.0';
-  import { money, exact, major, minor, date } from './js/format.js?v=2.29.0';
+    page, html, icon, avatar, iconAvatar, dialog, amountField, smallAmountField, dateField, frequencyField, textField, personField,
+    amountProblem, nameProblem, toAmount, walletOptions, walletTabs, accountsHint, empty, problemWith, onSubmit,
+  } from './js/ui.js?v=2.30.0';
+  import { money, exact, major, minor, date, rateText } from './js/format.js?v=2.30.0';
+  import { rateOf } from './js/rates.js?v=2.30.0';
+  import { peopleAround } from './js/activity.js?v=2.30.0';
   import {
     pocketsOf, inPockets, walletOf, progressOf, isCollecting, createPocket, editPocket, moveIn, takeOut, setRoundUps,
-    ROUND_UP_TIMES, roundUpTimesOf, roundUpOf, setRoundUpTimes, closePocket,
-  } from './js/pockets.js?v=2.29.0';
-  import { firstDateAfter, reachedOn, saveRegularly, setSavingPaused, stopSaving } from './js/savings.js?v=2.29.0';
-  import { FREQUENCIES, tomorrow } from './js/schedules.js?v=2.29.0';
-  import { dayOf } from './js/dates.js?v=2.29.0';
+    ROUND_UP_TIMES, roundUpTimesOf, roundUpOf, setRoundUpTimes, partsOf, closePocket,
+  } from './js/pockets.js?v=2.30.0';
+  import {
+    addedByOwner, hasMoney, isGone, isInvited, isJoined, isUsed, membersOf, ofOthers, ownerOf, personOf,
+  } from './js/pocket-members.js?v=2.30.0';
+  import {
+    contribute, declineInvitation, invitationsOf, invite, isOpen, join, joinedBy, leave, removeMember,
+  } from './js/shared-pockets.js?v=2.30.0';
+  import { firstDateAfter, reachedOn, saveRegularly, setSavingPaused, stopSaving } from './js/savings.js?v=2.30.0';
+  import { FREQUENCIES, tomorrow } from './js/schedules.js?v=2.30.0';
+  import { dayOf } from './js/dates.js?v=2.30.0';
 
   const NAMES = 'Holiday, gifts, rainy days';
 
@@ -46,11 +54,172 @@
       : `${next} At this pace you reach your target on ${date(reachedOn(pocket))}.`;
   }
 
-  function panel(pocket, several) {
+  /* fragments/pockets.html: what a pocket looks like, for its owner and for everybody who saves in it */
+
+  /** How full it is. Without a target there is nothing to fill up to. */
+  const level = ({ targetAmount }, { reached, percent }) => (targetAmount === null
+    ? html`<span class="level level-open" aria-hidden="true">${icon('piggy-bank')}</span>`
+    : html`<span class="level${reached && ' level-full'}" aria-hidden="true">${percent > 0 && html`<span style="height: ${percent}%"></span>`}</span>`);
+
+  /** What is in it, and how much of the target that is */
+  const amounts = ({ balance, targetAmount, targetDate }, { percent }, currency) => html`
+            <p class="wallet-balance num" style="--length: ${money(balance, currency).length}"><span>${major(balance, currency)}</span><span class="minor">${minor(balance, currency)}</span></p>
+            ${targetAmount !== null && html`<p class="muted">${percent}% of ${money(targetAmount, currency)}</p>`}
+            ${targetAmount === null && targetDate && html`<p class="muted">Until ${date(targetDate)}</p>`}`;
+
+  const toGo = ({ targetDate }, { missing, reached, perMonth, late }, currency) => html`
+        ${reached && html`<p class="hint">You have reached your target.</p>`}
+        ${missing > 0 && html`<p class="hint">${money(missing, currency)} to go${targetDate && `${late ? '. You wanted it by ' : ' by '}${date(targetDate)}`}${perMonth !== null && `, or ${money(perMonth, currency)} a month`}.</p>`}`;
+
+  function removeLabel(member, name) {
+    if (isInvited(member)) {
+      return `Withdraw the invitation to ${name}`;
+    }
+    return isGone(member) ? `Give ${name} their money back` : `Remove ${name}`;
+  }
+
+  function saver(member, reader, own, show) {
+    const { username } = personOf(member);
+    const left = `${show(member.remaining)} still in it`;
+    const partly = isUsed(member) && hasMoney(member);
+    return html`
+          <li>
+            ${avatar(username)}
+            <span class="row-text">
+              <strong>${member.personId === reader.id ? 'You' : username}</strong>
+              ${isInvited(member) && html`<span>Invited</span>`}
+              ${isGone(member) && html`<span>Has left${partly && `, ${left}`}</span>`}
+              ${isJoined(member) && isUsed(member) && html`<span>${partly ? left : 'All of it was used'}</span>`}
+            </span>
+            ${!(isInvited(member) && member.added === 0) && html`<strong class="num">${show(member.added)}</strong>`}
+            ${own && (!isGone(member) || hasMoney(member)) && html`<button class="icon-button" type="button" data-open="remove-${member.id}" aria-label="${removeLabel(member, username)}">${icon('x')}</button>`}
+          </li>`;
+  }
+
+  /** Who has added how much. Its owner has a button for each of the others. */
+  function savers(pocket, reader) {
+    const owner = ownerOf(pocket);
+    const own = owner.id === reader.id;
+    const show = (amount) => money(amount, walletOf(pocket).currency);
+    return html`
+        <ul class="savers">
+          <li>
+            ${avatar(owner.username)}
+            <span class="row-text"><strong>${own ? 'You' : owner.username}</strong></span>
+            <strong class="num">${show(addedByOwner(pocket))}</strong>
+          </li>
+          ${membersOf(pocket).map((member) => saver(member, reader, own, show))}
+          ${pocket.takenOut > 0 && html`
+          <li>
+            ${iconAvatar('arrow-up-right')}
+            <span class="row-text"><strong>Taken out by ${own ? 'you' : owner.username}</strong></span>
+            <strong class="num">-${show(pocket.takenOut)}</strong>
+          </li>`}
+        </ul>`;
+  }
+
+  /** ViewFormat.goesBack and wentBack: "€30.00 goes back to Vault Zero, €5.00 to Vik1234 and €10.00 to ivan123." */
+  function moneyBack(parts, currency, verb) {
+    const before = (index) => (index === 0 ? '' : index === parts.length - 1 ? ' and ' : ', ');
+    return parts.map(({ to, amount }, index) =>
+      `${before(index)}${money(amount, currency)}${index === 0 ? ` ${verb} back` : ''} to ${to}`).join('') + (parts.length > 0 ? '.' : '');
+  }
+
+  function removeDialog(pocket, member) {
+    const { username } = personOf(member);
+    const form = (action, danger = true) => html`<form data-do="remove">${own(pocket)}<input type="hidden" name="member" value="${member.id}"><button class="button${danger && ' button-danger'} button-wide" type="submit">${action}</button></form>`;
+    if (isInvited(member)) {
+      return dialog(`remove-${member.id}`, `Withdraw the invitation to ${username}?`, html`
+          <p class="muted">They can no longer join then, until you invite them again.</p>
+          ${form('Withdraw invitation')}`);
+    }
+    const returned = html`<p class="muted">${hasMoney(member) ? `${money(member.remaining, walletOf(pocket).currency)} goes back to ${username}.` : 'There is nothing of theirs in it.'}</p>`;
+    return isGone(member)
+      ? dialog(`remove-${member.id}`, `Give ${username} their money back?`, html`${returned}${form('Give it back', false)}`)
+      : dialog(`remove-${member.id}`, `Save for ${pocket.name} without ${username}?`, html`${returned}${form(`Remove ${username}`)}`);
+  }
+
+  function invitation({ member, pocket }) {
+    const owner = ownerOf(pocket).username;
+    const { targetAmount, targetDate } = pocket;
+    const target = targetAmount !== null && ` Target: ${money(targetAmount, walletOf(pocket).currency)}${targetDate ? ` by ${date(targetDate)}` : ''}.`;
+    return html`
+          <div class="row row-ask" id="${member.id}">
+            ${avatar(owner)}
+            <span class="row-text"><strong>${pocket.name}</strong><span>${owner} invites you to save together.${target}</span></span>
+            <div class="row-actions">
+              <form data-do="join">${own(pocket)}<button class="button button-small" type="submit" aria-label="Join ${pocket.name}">Join</button></form>
+              <form data-do="decline">${own(pocket)}<button class="button button-soft button-small" type="submit" aria-label="Decline the invitation to ${pocket.name}">Decline</button></form>
+            </div>
+          </div>`;
+  }
+
+  /** A pocket of somebody else that the reader saves in. */
+  function joinedPanel({ member, pocket }, user, wallets) {
+    const { currency } = walletOf(pocket);
+    const owner = ownerOf(pocket).username;
+    const progress = progressOf(pocket);
+    const rates = [...new Set(wallets.map((wallet) => wallet.currency))].filter((paid) => paid !== currency)
+      .map((paid) => rateText(rateOf(currency, paid), currency, paid));
+
+    return html`
+      <section class="panel wallet" aria-labelledby="name-${pocket.id}">
+        <div class="pocket">
+          ${level(pocket, progress)}
+          <div class="pocket-text">
+            <h3 id="name-${pocket.id}">${pocket.name}</h3>
+            <p class="muted small">Of ${owner}</p>
+            ${amounts(pocket, progress, currency)}
+          </div>
+          <details class="menu">
+            <summary class="icon-button" aria-label="More for ${pocket.name}">${icon('ellipsis')}</summary>
+            <div class="menu-panel">
+              <button type="button" data-open="leave-${pocket.id}">${icon('log-out')}Leave</button>
+            </div>
+          </details>
+        </div>
+
+        ${toGo(pocket, progress, currency)}
+
+        ${isOpen(pocket)
+          ? html`<div class="button-row"><button class="button button-small" type="button" data-open="add-${pocket.id}" aria-label="Add money to ${pocket.name}">Add money</button></div>`
+          : html`<p class="hint">Nothing can be added at the moment.</p>`}
+
+        <div class="saving">
+          <h4>Who has added how much</h4>
+          ${savers(pocket, user)}
+          <p class="hint">Only ${owner} can take money out and close it.</p>
+        </div>
+
+        ${isOpen(pocket) && dialog(`add-${pocket.id}`, `Add money to ${pocket.name}`, html`
+          <form class="form" data-do="add" novalidate>
+            ${own(pocket)}
+            ${amountField(`add-${pocket.id}`, 'amount', `Amount in ${currency}`)}
+            <div class="field">
+              <label for="add-${pocket.id}-wallet">From</label>
+              <select class="input" id="add-${pocket.id}-wallet" name="wallet">${walletOptions(wallets)}</select>
+            </div>
+            ${rates.length > 0 && html`<p class="hint">From a wallet in another currency you pay at ${rates.join(', ')}.</p>`}
+            <p class="hint">Only ${owner} can take it out again. If the pocket is closed, you get back what is left of yours.</p>
+            <button class="button button-wide" type="submit">Add money</button>
+          </form>`)}
+
+        ${dialog(`leave-${pocket.id}`, `Leave ${pocket.name}?`, html`
+          <p class="muted">${hasMoney(member)
+            ? `Your ${money(member.remaining, currency)} stays in it. You get back what is left of it when ${owner} closes the pocket or removes you.`
+            : 'There is nothing of yours in it.'}</p>
+          <form data-do="leave">${own(pocket)}<button class="button button-danger button-wide" type="submit">Leave pocket</button></form>`)}
+      </section>`;
+  }
+
+  function panel(pocket, several, user) {
     const wallet = walletOf(pocket);
     const frozen = wallet.status !== 'ACTIVE';
     const { balance, targetAmount, targetDate, saving } = pocket;
-    const { missing, reached, percent, perMonth, late } = progressOf(pocket);
+    const progress = progressOf(pocket);
+    const { reached, perMonth } = progress;
+    const members = membersOf(pocket);
+    const theirs = ofOthers(pocket);
     const show = (amount) => money(amount, wallet.currency);
     const collecting = isCollecting(pocket);
     const times = roundUpTimesOf(pocket);
@@ -59,15 +228,11 @@
     return html`
       <section class="panel wallet" aria-labelledby="name-${pocket.id}">
         <div class="pocket">
-          ${targetAmount === null
-            ? html`<span class="level level-open" aria-hidden="true">${icon('piggy-bank')}</span>`
-            : html`<span class="level${reached && ' level-full'}" aria-hidden="true">${percent > 0 && html`<span style="height: ${percent}%"></span>`}</span>`}
+          ${level(pocket, progress)}
           <div class="pocket-text">
             <h2 id="name-${pocket.id}">${pocket.name}</h2>
             ${several && html`<p class="muted small">From ${wallet.nickname}</p>`}
-            <p class="wallet-balance num" style="--length: ${money(balance, wallet.currency).length}"><span>${major(balance, wallet.currency)}</span><span class="minor">${minor(balance, wallet.currency)}</span></p>
-            ${targetAmount !== null && html`<p class="muted">${percent}% of ${show(targetAmount)}</p>`}
-            ${targetAmount === null && targetDate && html`<p class="muted">Until ${date(targetDate)}</p>`}
+            ${amounts(pocket, progress, wallet.currency)}
           </div>
           <details class="menu">
             <summary class="icon-button" aria-label="More for ${pocket.name}">${icon('ellipsis')}</summary>
@@ -78,8 +243,7 @@
           </details>
         </div>
 
-        ${reached && html`<p class="hint">You have reached your target.</p>`}
-        ${missing > 0 && html`<p class="hint">${show(missing)} to go${targetDate && `${late ? '. You wanted it by ' : ' by '}${date(targetDate)}`}${perMonth !== null && `, or ${show(perMonth)} a month`}.</p>`}
+        ${toGo(pocket, progress, wallet.currency)}
 
         ${frozen ? html`<p class="hint">${wallet.nickname} is frozen, so the money stays where it is.</p>` : html`
           <div class="button-row">
@@ -110,6 +274,14 @@
             </div>
           </form>`}
 
+        <div class="saving">
+          <div class="saving-head">
+            <h3>${members.length > 0 ? 'Saving together' : 'Save together'}</h3>
+            <button class="button button-soft button-small" type="button" data-open="invite-${pocket.id}" aria-label="Invite somebody to ${pocket.name}">Invite</button>
+          </div>
+          ${members.length > 0 ? savers(pocket, user) : html`<p class="hint">Invite others to put money in here as well.</p>`}
+        </div>
+
         ${dialog(`in-${pocket.id}`, `Add money to ${pocket.name}`, html`
           <form class="form" data-do="in" novalidate>
             ${own(pocket)}
@@ -123,7 +295,7 @@
             ${own(pocket)}
             ${amountField(`out-${pocket.id}`, 'amount', 'Amount')}
             ${balance > 0 && html`<div class="chips"><button class="chip num" type="button" data-fill="out-${pocket.id}-amount" value="${balance.toFixed(2)}">All of it, ${show(balance)}</button></div>`}
-            <p class="hint">It goes back to ${wallet.nickname}.</p>
+            <p class="hint">It goes back to ${wallet.nickname}.${theirs > 0 && ` ${show(theirs)} of it is from others. What you have added is used first.`}</p>
             <button class="button button-wide" type="submit">Take out</button>
           </form>`)}
 
@@ -154,29 +326,55 @@
           </form>`)}
 
         ${dialog(`close-${pocket.id}`, `Close ${pocket.name}?`, html`
-          <p class="muted">${balance === 0 ? 'There is nothing in it.' : `${show(balance)} goes back to ${wallet.nickname}.`}</p>
+          <p class="muted">${balance === 0 ? 'There is nothing in it.' : moneyBack(partsOf(pocket), wallet.currency, 'goes')}</p>
           <form data-do="close">${own(pocket)}<button class="button button-danger button-wide" type="submit">Close pocket</button></form>`)}
+
+        ${dialog(`invite-${pocket.id}`, `Invite somebody to ${pocket.name}`, html`
+          <form class="form" data-do="invite" novalidate>
+            ${own(pocket)}
+            ${personField(`invite-${pocket.id}`, 'username', 'Who saves with you?', peopleAround(user), accountsHint(otherUsers(user.id)))}
+            <p class="hint">They see what is in it and who has added how much. Only you can take money out. When you close it, everybody gets back what is left of theirs.</p>
+            <button class="button button-wide" type="submit">Invite</button>
+          </form>`)}
+
+        ${members.filter((member) => !isGone(member) || hasMoney(member)).map((member) => removeDialog(pocket, member))}
       </section>`;
   }
 
   page('Pockets', 'wallets', (user) => {
     const pockets = pocketsOf(user);
     const wallets = walletsOf(user.id);
+    const invitations = invitationsOf(user);
+    const joined = joinedBy(user);
 
     return html`
       ${walletTabs('pockets')}
+      ${invitations.length > 0 && html`
+        <section class="panel" aria-labelledby="invitations">
+          <div class="panel-head"><h2 id="invitations">Invitations</h2></div>
+          <div class="rows">${invitations.map(invitation)}</div>
+          <p class="hint">Everybody in it sees who has added how much. Only the person who has made it can take money out and close it.</p>
+        </section>`}
       ${pockets.length === 0 && html`<section class="panel">${empty('piggy-bank', 'Nothing put aside yet',
         'A pocket keeps money apart from what you spend: for a holiday, a gift or a rainy day. You can take it back at any time.',
         html`<button class="button" type="button" data-open="new-pocket">Create a pocket</button>`)}</section>`}
       ${pockets.length > 0 && html`
         <div class="cards">
-          ${pockets.map((pocket) => panel(pocket, wallets.length > 1))}
+          ${pockets.map((pocket) => panel(pocket, wallets.length > 1, user))}
           <section class="wallet-more">
             ${icon('piggy-bank')}
             <p>${money(inPockets(user))} put aside in ${pockets.length === 1 ? '1 pocket' : `${pockets.length} pockets`}. You can take it back at any time.</p>
             <button class="button button-soft" type="button" data-open="new-pocket">Create another pocket</button>
           </section>
         </div>`}
+      ${joined.length > 0 && html`
+        <section class="others" aria-labelledby="others">
+          <div>
+            <h2 id="others">Pockets of others</h2>
+            <p class="hint">What is in them counts as theirs, not as yours.</p>
+          </div>
+          <div class="cards">${joined.map((membership) => joinedPanel(membership, user, wallets))}</div>
+        </section>`}
       ${dialog('new-pocket', 'Create a pocket', html`
         <form class="form" data-do="create" novalidate>
           ${textField('new-pocket', 'name', 'Name', '', NAMES, 30)}
@@ -265,15 +463,55 @@
     },
     close({ pocket }) {
       const { error, pocket: closed, wallet, returned } = closePocket(currentUser(), pocket);
+      return error ? problemWith(error)
+        : refresh(`${closed.name} is closed. ${moneyBack(returned, wallet.currency, 'went')}`.trim());
+    },
+    invite({ pocket: id, username }) {
+      if (username === '') {
+        return { username: 'Enter the username of the person you want to invite' };
+      }
+      const { error, person, pocket } = invite(currentUser(), id, username);
+      return error ? { username: error } : refresh(`${person.username} is invited to ${pocket.name}.`);
+    },
+    remove({ pocket: id, member: memberId }) {
+      const { error, member, person, pocket } = removeMember(currentUser(), id, memberId);
       if (error) {
         return problemWith(error);
       }
-      return refresh(`${closed.name} is closed.${returned > 0 ? ` ${money(returned, wallet.currency)} went back to ${wallet.nickname}.` : ''}`);
+      const returned = money(member.remaining, walletOf(pocket).currency);
+      if (isInvited(member)) {
+        return refresh(`The invitation to ${person.username} is withdrawn.`);
+      }
+      return refresh(isGone(member) ? `${returned} went back to ${person.username}.`
+        : `${person.username} no longer saves with you.${hasMoney(member) ? ` ${returned} went back to them.` : ''}`);
+    },
+    join({ pocket: id }) {
+      const { error, pocket, owner } = join(currentUser(), id);
+      return error ? problemWith(error) : refresh(`You save for ${pocket.name} with ${owner.username} now.`);
+    },
+    decline({ pocket: id }) {
+      const { error, pocket } = declineInvitation(currentUser(), id);
+      return error ? problemWith(error) : refresh(`You declined the invitation to ${pocket.name}.`);
+    },
+    leave({ pocket: id }) {
+      const { error, pocket } = leave(currentUser(), id);
+      return error ? problemWith(error) : refresh(`You have left ${pocket.name}.`);
+    },
+    add({ pocket: id, amount, wallet }) {
+      const problem = amountProblem(amount);
+      if (problem) {
+        return { amount: problem };
+      }
+      const { error, field, pocket } = contribute(currentUser(), id, { amount: toAmount(amount), wallet });
+      if (error) {
+        return field ? { [field]: error } : problemWith(error);
+      }
+      return refresh(`${money(toAmount(amount), walletOf(pocket).currency)} added to ${pocket.name}.`);
     },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.29.0" defer></script>
+<script src="js/app.js?v=2.30.0" defer></script>
 </body>
 </html>

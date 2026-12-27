@@ -53,6 +53,9 @@ public class Pocket {
     @Column(nullable = false)
     private BigDecimal balance;
 
+    /** What its owner has taken out since others save in it as well. Null if it was nothing yet. */
+    private BigDecimal takenOut;
+
     /** What the change of card payments has brought so far. Null if it was nothing yet. */
     private BigDecimal roundedUp;
 
@@ -71,6 +74,10 @@ public class Pocket {
 
     @Column(nullable = false)
     private LocalDateTime createdOn;
+
+    public BigDecimal getTakenOut() {
+        return takenOut == null ? BigDecimal.ZERO : takenOut;
+    }
 
     public int getRoundUpTimes() {
         return roundUpTimes == null ? 1 : roundUpTimes;

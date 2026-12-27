@@ -11,12 +11,16 @@ import app.event.OrderedExchangeMade;
 import app.event.PlanDue;
 import app.event.PlanEnded;
 import app.event.PlanRenewed;
+import app.event.PocketInvitationEnded;
+import app.event.PocketInvitationSent;
+import app.event.PocketMemberLeft;
 import app.event.RateReached;
 import app.event.RequestAnswered;
 import app.event.RequestSent;
 import app.event.SavingFailed;
 import app.event.ScheduleEnded;
 import app.event.ScheduledTransferMade;
+import app.event.SharedMoneyUsed;
 import app.event.ShopCharged;
 import app.event.TargetReached;
 import app.event.TransactionRecorded;
@@ -24,6 +28,8 @@ import app.exchange.model.RateAlert;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
+import app.pocket.model.PocketMember;
+import app.pocket.repository.PocketMemberRepository;
 import app.pocket.repository.PocketRepository;
 import app.request.model.PaymentRequest;
 import app.request.model.PaymentRequestStatus;
@@ -67,6 +73,7 @@ public class Notifier {
     private static final String SCHEDULES_LINK = "/scheduled";
     private static final String PLANS_LINK = "/subscriptions";
     private static final String POCKETS_LINK = "/pockets";
+    private static final String INVITATION_LINK = "/pockets#%s";
     private static final String RATES_LINK = "/exchange";
     private static final String SECURITY_LINK = "/security";
 
@@ -75,6 +82,7 @@ public class Notifier {
     private final PaymentRequestRepository requestRepository;
     private final BudgetService budgetService;
     private final PocketRepository pocketRepository;
+    private final PocketMemberRepository memberRepository;
     private final PlanRenewalService renewalService;
     private final KnownBrowserRepository browserRepository;
     private final ViewFormat format;
@@ -82,7 +90,7 @@ public class Notifier {
     @Autowired
     public Notifier(NotificationRepository notificationRepository, TransactionService transactionService,
                     PaymentRequestRepository requestRepository, BudgetService budgetService,
-                    PocketRepository pocketRepository,
+                    PocketRepository pocketRepository, PocketMemberRepository memberRepository,
                     PlanRenewalService renewalService, KnownBrowserRepository browserRepository,
                     ViewFormat format) {
         this.notificationRepository = notificationRepository;
@@ -90,6 +98,7 @@ public class Notifier {
         this.requestRepository = requestRepository;
         this.budgetService = budgetService;
         this.pocketRepository = pocketRepository;
+        this.memberRepository = memberRepository;
         this.renewalService = renewalService;
         this.browserRepository = browserRepository;
         this.format = format;
@@ -197,6 +206,85 @@ public class Notifier {
                         "You have the %s you wanted. Nothing more goes in by itself.".formatted(
                                 format.exact(pocket.getTargetAmount(), pocket.getWallet().getCurrency())),
                         POCKETS_LINK, LocalDateTime.now()));
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PocketInvitationSent event) {
+
+        // It may have been withdrawn right after that
+        memberRepository.findById(event.memberId()).filter(PocketMember::isInvited).ifPresent(member ->
+                tell(member.getPerson(), NotificationKind.POCKET_INVITATION,
+                        "%s invites you to save for %s".formatted(ownerOf(member), nameOf(member)),
+                        "Join, or decline the invitation.", linkTo(member), LocalDateTime.now()));
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PocketInvitationEnded event) {
+
+        PocketMember member = event.member();
+        User owner = member.getPocket().getOwner();
+        String person = member.getPerson().getUsername();
+
+        // There is nothing left to do about it, so it should not count as unread
+        notificationRepository.markAsRead(member.getPerson().getId(), linkTo(member), LocalDateTime.now());
+
+        switch (event.outcome()) {
+            case JOINED -> tell(owner, NotificationKind.POCKET_JOINED,
+                    "%s saves for %s with you now".formatted(person, nameOf(member)), null,
+                    POCKETS_LINK, LocalDateTime.now());
+            case DECLINED -> tell(owner, NotificationKind.POCKET_DECLINED,
+                    "%s declined your invitation to %s".formatted(person, nameOf(member)), null,
+                    POCKETS_LINK, LocalDateTime.now());
+            default -> { }  // Whoever has withdrawn it knows that
+        }
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(PocketMemberLeft event) {
+
+        PocketMember member = event.member();
+
+        tell(member.getPocket().getOwner(), NotificationKind.POCKET_LEFT,
+                "%s no longer saves for %s".formatted(member.getPerson().getUsername(), nameOf(member)),
+                member.hasMoney() ? "%s of theirs is still in it. They get it back when you close it."
+                        .formatted(remainingOf(member)) : null,
+                POCKETS_LINK, LocalDateTime.now());
+    }
+
+    /** What others add to a pocket is news like any money that arrives. That theirs is used is news for them. */
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(SharedMoneyUsed event) {
+
+        PocketMember member = event.member();
+
+        tell(member.getPerson(), NotificationKind.POCKET_USED,
+                "%s has taken %s out of %s".formatted(ownerOf(member),
+                        format.exact(event.amount(), member.getPocket().getWallet().getCurrency()), nameOf(member)),
+                "%s of yours is still in it.".formatted(remainingOf(member)), POCKETS_LINK, LocalDateTime.now());
+    }
+
+    private static String ownerOf(PocketMember member) {
+        return member.getPocket().getOwner().getUsername();
+    }
+
+    private static String nameOf(PocketMember member) {
+        return member.getPocket().getName();
+    }
+
+    private String remainingOf(PocketMember member) {
+        return format.exact(member.getRemaining(), member.getPocket().getWallet().getCurrency());
+    }
+
+    private static String linkTo(PocketMember member) {
+        return INVITATION_LINK.formatted(member.getId());
     }
 
     @Async

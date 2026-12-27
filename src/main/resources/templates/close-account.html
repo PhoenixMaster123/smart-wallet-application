@@ -42,6 +42,7 @@
             <li>Nobody can log in as <strong th:text="${user.username}">anna2026</strong> or send you money any more.</li>
             <li>Your name, e-mail address, picture and password are deleted, and so are your cards, pockets, budgets and scheduled transfers. Open requests end.</li>
             <li th:unless="${user.plan.name() == 'DEFAULT'}" th:text="|Your ${user.plan.displayName} plan ends today. The rest of the time that you have paid for is lost.|">Your Premium plan ends today. The rest of the time that you have paid for is lost.</li>
+            <li th:each="member : ${left.staying}" th:with="pocket=${member.pocket}" th:text="|The ${@format.money(member.remaining, pocket.wallet.currency)} of yours in ${pocket.name} stays there. If you want it back, ask ${pocket.owner.username} to remove you from the pocket first.|">The €5.00 of yours in Holiday stays there. If you want it back, ask maria_k to remove you from the pocket first.</li>
             <li>Payments stay on record, because they belong to the activity of others, too. Nobody else can have your username.</li>
         </ul>
         <form class="form after" th:action="@{/close-account}" method="post" novalidate>
