@@ -9,8 +9,9 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.30.0';
-import { convert, quote, rateOf } from './rates.js?v=2.30.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.31.0';
+import { convert, quote, rateOf } from './rates.js?v=2.31.0';
+import { divide } from './split.js?v=2.31.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -511,6 +512,76 @@ export const SEED_REQUESTS = SEED_ASKED.map(({ from, to, asked, answered, ...req
     answeredOn: answered ? localIso(answered) : null,
   };
 });
+
+// Groups that share their bills: in the first one the example owes something, in
+// the second one it gets something back, and it is invited to the third one. What
+// was paid at a shop is in the ledger, too.
+const SEED_SHARING = [
+  {
+    name: 'Flat', people: ['ivan123', 'example'], invited: [], made: at(43, 18, 30),
+    bills: [
+      { paidBy: 'ivan123', description: 'Electricity', amount: 61.80, on: at(24, 19, 5) },
+      { paidBy: 'example', shop: 'Corner Market', amount: 31.85, on: at(21, 17, 22) },
+    ],
+  },
+  {
+    name: 'Vienna', people: ['example', 'Vik1234', 'ivan123'], invited: [], made: at(12, 20, 10),
+    bills: [
+      { paidBy: 'example', description: 'Train tickets', amount: 96.00, on: at(11, 9, 20) },
+      { paidBy: 'Vik1234', inCashTo: 'example', amount: 32.00, on: at(10, 21, 15) },
+      { paidBy: 'ivan123', description: 'Museum', amount: 42.00, on: at(7, 15, 30) },
+      { paidBy: 'example', shop: 'Noodle House', amount: 27.50, on: at(6, 19, 40) },
+      { paidBy: 'Vik1234', description: 'Taxi', amount: 18.00, on: at(6, 22, 5), without: 'example' },
+    ],
+  },
+  {
+    name: 'Birthday present', people: ['Vik1234', 'ivan123'], invited: ['example'], made: at(1, 17, 25),
+    bills: [{ paidBy: 'Vik1234', description: 'Espresso machine', amount: 189.00, on: at(1, 17, 40) }],
+  },
+];
+
+function buildGroups() {
+  const groups = [];
+  const groupMembers = [];
+  const bills = [];
+  const idOf = (kind, rows) => `5eed000${kind}-0000-4000-8000-${String(rows.length + 1).padStart(12, '0')}`;
+  const person = (name) => SEED_USERS.find(({ username }) => username === name).id;
+
+  for (const { name, people, invited, made, bills: paid } of SEED_SHARING) {
+    const group = { id: idOf(1, groups), name, currency: 'EUR', createdOn: localIso(made) };
+    groups.push(group);
+
+    [...people, ...invited].forEach((username, i) => groupMembers.push({
+      id: idOf(2, groupMembers), groupId: group.id, personId: person(username), inviterId: person(people[0]),
+      createdOn: localIso(made),
+      // One after the other
+      joinedOn: people.includes(username) ? localIso(new Date(made.getTime() + i * 60_000)) : null,
+    }));
+
+    for (const { paidBy, description, shop, inCashTo, without, amount, on } of paid) {
+      // Whoever has paid bears the first cent that is left over
+      const others = people.filter((username) => ![paidBy, without].includes(username));
+      const moment = localIso(on);
+      bills.push({
+        id: idOf(3, bills), groupId: group.id, kind: inCashTo ? 'CASH' : 'BILL',
+        payerId: person(paidBy), adderId: person(inCashTo ?? paidBy), description: description ?? shop ?? null, amount,
+        paidOn: moment, createdOn: moment,
+        transactionId: shop ? SEED_TRANSACTIONS.find((t) => t.counterparty === shop && t.createdOn === moment).id : null,
+        shares: divide(amount, inCashTo ? [inCashTo] : [paidBy, ...others], false).shares
+          .map((share) => ({ personId: person(share.person), amount: share.amount })),
+      });
+    }
+  }
+  return { groups, groupMembers, bills };
+}
+
+const sharing = buildGroups();
+
+export const SEED_GROUPS = sharing.groups;
+
+export const SEED_GROUP_MEMBERS = sharing.groupMembers;
+
+export const SEED_BILLS = sharing.bills;
 
 // What people were told about until then has been read already.
 export const SEEN_UNTIL = localIso(at(2, 0, 0));

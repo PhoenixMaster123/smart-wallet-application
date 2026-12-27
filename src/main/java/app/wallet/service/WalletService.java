@@ -30,6 +30,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -575,19 +576,27 @@ public class WalletService {
         return withdrawal;
     }
 
-    /** One in the same currency if there is any, and of those the main wallet or the oldest one. */
     private Wallet getReceivingWallet(String recipientUsername, Currency currency) {
 
         List<Wallet> wallets = walletRepository.findByOwnerUsername(recipientUsername);
 
+        return chooseReceiving(wallets, currency).orElseThrow(() -> wallets.isEmpty()
+                ? RejectedException.unknownPerson("recipientUsername", recipientUsername)
+                : cannotReceive("recipientUsername", wallets.get(0).getOwner()));
+    }
+
+    /** Where money in this currency would arrive. Empty if nobody can send that person any at the moment. */
+    public Optional<Wallet> findReceivingWallet(String username, Currency currency) {
+        return chooseReceiving(walletRepository.findByOwnerUsername(username), currency);
+    }
+
+    /** One in the same currency if there is any, and of those the main wallet or the oldest one. */
+    private Optional<Wallet> chooseReceiving(List<Wallet> wallets, Currency currency) {
         return wallets.stream()
                 .filter(this::canReceive)
                 .min(Comparator.comparing((Wallet wallet) -> !wallet.getCurrency().equals(currency))
                         .thenComparing(wallet -> !wallet.isMain())
-                        .thenComparing(Wallet::getCreatedOn))
-                .orElseThrow(() -> wallets.isEmpty()
-                        ? RejectedException.unknownPerson("recipientUsername", recipientUsername)
-                        : cannotReceive("recipientUsername", wallets.get(0).getOwner()));
+                        .thenComparing(Wallet::getCreatedOn));
     }
 
     /** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */

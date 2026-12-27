@@ -186,4 +186,14 @@ public class ViewFormatUTest {
         assertThat(format.dateTime(moment)).isEqualTo("5 Jan 2026, 07:04");
         assertThat(format.dayAndMonth(moment.toLocalDate())).isEqualTo("5 Jan");
     }
+
+    @Test
+    @DisplayName("A short date names the year only if it is not this one")
+    void whenItIsAnotherYear_thenAShortDateNamesIt() {
+        LocalDate today = LocalDate.of(2026, 12, 24);
+
+        assertThat(format.shortDate(LocalDate.of(2026, 1, 5), today)).isEqualTo("5 Jan");
+        assertThat(format.shortDate(LocalDate.of(2025, 12, 31), today)).isEqualTo("31 Dec 2025");
+        assertThat(format.shortDate(LocalDate.of(2027, 1, 1), today)).isEqualTo("1 Jan 2027");
+    }
 }

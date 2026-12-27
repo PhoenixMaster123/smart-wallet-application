@@ -4,6 +4,7 @@ import app.card.service.CardService;
 import app.event.AccountClosed;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeOrderService;
+import app.group.service.GroupService;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
 import app.pocket.service.SharedPocketService;
@@ -36,6 +37,7 @@ public class AccountClosingService {
     private final CardService cardService;
     private final PocketService pocketService;
     private final SharedPocketService sharedPocketService;
+    private final GroupService groupService;
     private final PaymentRequestService requestService;
     private final ScheduledTransferService scheduleService;
     private final ExchangeOrderService orderService;
@@ -47,15 +49,16 @@ public class AccountClosingService {
     @Autowired
     public AccountClosingService(UserService userService, UserRepository userRepository, CardService cardService,
                                  PocketService pocketService, SharedPocketService sharedPocketService,
-                                 PaymentRequestService requestService, ScheduledTransferService scheduleService,
-                                 ExchangeOrderService orderService, SubscriptionService subscriptionService,
-                                 WalletService walletService, PasswordEncoder passwordEncoder,
-                                 ApplicationEventPublisher eventPublisher) {
+                                 GroupService groupService, PaymentRequestService requestService,
+                                 ScheduledTransferService scheduleService, ExchangeOrderService orderService,
+                                 SubscriptionService subscriptionService, WalletService walletService,
+                                 PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.cardService = cardService;
         this.pocketService = pocketService;
         this.sharedPocketService = sharedPocketService;
+        this.groupService = groupService;
         this.requestService = requestService;
         this.scheduleService = scheduleService;
         this.orderService = orderService;
@@ -70,7 +73,8 @@ public class AccountClosingService {
                 user.getWallets().stream().filter(Wallet::hasMoney).toList(),
                 pocketService.getAll(user.getId()).stream().filter(Pocket::hasMoney).toList(),
                 isAdmin(user) && userRepository.countByRoleAndActiveTrueAndIdNot(UserRole.ADMIN, user.getId()) == 0,
-                sharedPocketService.getWithMoneyOf(user.getId()));
+                sharedPocketService.getWithMoneyOf(user.getId()),
+                groupService.getAll(user.getId()).stream().filter(group -> !group.isEven()).toList());
     }
 
     /**
@@ -87,6 +91,7 @@ public class AccountClosingService {
         cardService.deleteAllOf(id);
         sharedPocketService.leaveAllOf(id);
         List<Pocket> pockets = pocketService.closeAllOf(id);
+        groupService.leaveAllOf(id);
         requestService.endAllOf(id);
         scheduleService.endAllOf(id);
         orderService.cancelAllOf(id);
@@ -96,7 +101,7 @@ public class AccountClosingService {
         boolean onlyAdmin = isAdmin(leaving) && userRepository.lockActiveAdmins().stream()
                 .allMatch(admin -> admin.getId().equals(id));
 
-        if (!new BeforeClosing(wallets, pockets, onlyAdmin, List.of()).isNothing()) {
+        if (!new BeforeClosing(wallets, pockets, onlyAdmin, List.of(), List.of()).isNothing()) {
             throw new RejectedException("Your account is still open. There is something left to do first.");
         }
 

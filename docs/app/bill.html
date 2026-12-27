@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Add a payment - Smart Wallet</title>
+  <meta name="theme-color" content="#f2f1f8" data-dark="#100e24">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="images/app-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script src="js/theme.js?v=2.31.0"></script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
+  <link rel="stylesheet" href="css/tokens.css?v=2.31.0">
+  <link rel="stylesheet" href="css/base.css?v=2.31.0">
+  <link rel="stylesheet" href="css/components.css?v=2.31.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.31.0">
+<script type="module" blocking="render">
+  import { currentUser, leaveNotice, transactionById } from './js/store.js?v=2.31.0';
+  import {
+    page, html, icon, movement, movementOf, amountProblem, nameProblem, toAmount, paymentTabs, empty, problemWith, onSubmit, open,
+  } from './js/ui.js?v=2.31.0';
+  import { date, exact, money } from './js/format.js?v=2.31.0';
+  import { convert } from './js/rates.js?v=2.31.0';
+  import { countToPay } from './js/requests.js?v=2.31.0';
+  import { inIt, ownState } from './js/group-book.js?v=2.31.0';
+  import { addBill, paymentsToShare, shareAmong, shareOf } from './js/group-bills.js?v=2.31.0';
+
+  const wanted = new URLSearchParams(window.location.search);
+  const groupId = wanted.get('id');
+  const groupPage = `group.html?id=${encodeURIComponent(groupId)}`;
+
+  /** A card payment to begin with, if there is one in the address. */
+  function start(user, { currency }) {
+    const payment = transactionById(wanted.get('payment'));
+    return payment?.ownerId !== user.id ? { amount: '', description: '' } : {
+      payment, amount: convert(payment.amount, payment.currency, currency).toFixed(2), description: movementOf(payment).title,
+    };
+  }
+
+  /** What it comes to for everybody, for what is typed so far. */
+  function sharesPart(user, { group, people }, { amount, paidBy, taking }) {
+    const payer = paidBy ? people.find(({ member }) => member === paidBy) : people.find(({ id }) => id === user.id);
+    const those = people.filter(({ member }) => taking.includes(member));
+    if (amountProblem(amount) || those.length === 0) {
+      return html`
+        <p class="muted">Enter the amount and who takes part to see what that comes to for everybody.</p>
+        <button class="button button-wide" type="submit">Add payment</button>`;
+    }
+    return html`
+      <dl class="facts">
+        ${shareAmong(toAmount(amount), payer, those).map((share) => html`<div><dt>${share.person.id === user.id ? 'You' : share.person.username}</dt><dd class="num">${exact(share.amount, group.currency)}</dd></div>`)}
+      </dl>
+      <button class="button button-wide" type="submit">Add ${exact(toAmount(amount), group.currency)}</button>`;
+  }
+
+  page('Add a payment', 'transfers', (user) => {
+    const state = ownState(user, groupId);
+    if (!state) {
+      return html`<section class="panel">${empty('users', 'There is nothing here', 'The address may be mistyped, or what it pointed to is gone.',
+        html`<a class="button" href="groups.html">See your groups</a>`)}</section>`;
+    }
+
+    const { group, people } = state;
+    const own = inIt(state, user);
+    const everybody = [own, ...people.filter((person) => person !== own)];
+    const { payment, amount, description } = start(user, group);
+    const payments = paymentsToShare(user, groupId);
+
+    return html`
+      ${paymentTabs('groups', countToPay(user))}
+      <div class="beside">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>For ${group.name}</h2>
+            <a href="${groupPage}">Back to the group</a>
+          </div>
+          <form class="form" data-do="add" novalidate>
+            ${payment && html`<input type="hidden" name="payment" value="${payment.id}">`}
+            <div class="field">
+              <label for="amount">Amount in ${group.currency}</label>
+              <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
+            </div>
+            <div class="field">
+              <label for="description">What for</label>
+              <input class="input" type="text" autocomplete="off" maxlength="60" placeholder="Dinner, tickets, rent" id="description" name="description" value="${description}">
+            </div>
+            ${!payment && html`
+              <div class="field">
+                <label for="paidBy">Paid by</label>
+                <select class="input" id="paidBy" name="paidBy">
+                  ${everybody.map((person) => html`<option value="${person.member}">${person === own ? 'You' : person.username}</option>`)}
+                </select>
+              </div>`}
+            <fieldset class="field choices">
+              <legend>Who takes part</legend>
+              <div class="chips">
+                ${everybody.map((person) => html`
+                  <label class="chip choice">
+                    <input type="checkbox" id="people-${person.member}" name="people" value="${person.member}" checked>
+                    ${icon('plus')}${icon('check')}
+                    ${person === own ? 'You' : person.username}
+                  </label>`)}
+              </div>
+            </fieldset>
+            <div class="quote" id="shares" aria-live="polite">${sharesPart(user, state, { amount, taking: people.map(({ member }) => member) })}</div>
+          </form>
+        </section>
+        ${payments.length > 0 && html`
+          <section class="panel">
+            <div class="panel-head"><h2>Add a card payment</h2></div>
+            <div class="rows">${payments.map((row) => movement(row, date(row.createdOn),
+              `bill.html?id=${encodeURIComponent(groupId)}&payment=${encodeURIComponent(row.id)}`))}</div>
+          </section>`}
+      </div>`;
+  });
+
+  document.querySelector('[data-do="add"]')?.addEventListener('input', (event) => {
+    const form = event.currentTarget;
+    const user = currentUser();
+    document.getElementById('shares').innerHTML = sharesPart(user, ownState(user, groupId), {
+      amount: form.elements.amount.value.trim(), paidBy: form.elements.paidBy?.value, taking: new FormData(form).getAll('people'),
+    });
+  });
+
+  onSubmit({
+    // The checks of BillRequest, then GroupBillService.add.
+    add({ amount, description, paidBy, payment }, form) {
+      const errors = {};
+      if (amountProblem(amount)) {
+        errors.amount = amountProblem(amount);
+      }
+      if (nameProblem(description, 'Say what it was for', 60)) {
+        errors.description = nameProblem(description, 'Say what it was for', 60);
+      }
+      if (Object.keys(errors).length > 0) {
+        return errors;
+      }
+      const user = currentUser();
+      const { bill, group, field, error } = addBill(user, groupId, {
+        amount: toAmount(amount), description, paidBy, payment, people: new FormData(form).getAll('people'),
+      });
+      if (error) {
+        return field ? { [field]: error } : problemWith(error);
+      }
+      const own = shareOf(bill, user);
+      leaveNotice(`${bill.description} is added.${own === null ? '' : ` Your share is ${money(own, group.currency)}.`}`);
+      return open(groupPage);
+    },
+  });
+</script>
+</head>
+<body>
+<script src="js/app.js?v=2.31.0" defer></script>
+</body>
+</html>

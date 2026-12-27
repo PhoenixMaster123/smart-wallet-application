@@ -75,11 +75,21 @@ public class DialogForms {
 
     /** For a button on its own, which has no field that could be wrong. */
     public String press(RedirectAttributes redirect, String page, Supplier<String> action) {
-        try {
+        return pressAndLeave(redirect, page, () -> {
             redirect.addFlashAttribute(NOTICE, action.get());
+
+            return page;
+        });
+    }
+
+    /** For a button that leads on to another page. If nothing comes of it, the old one says why. */
+    public String pressAndLeave(RedirectAttributes redirect, String page, Supplier<String> action) {
+        try {
+            return "redirect:" + action.get();
         } catch (RejectedException e) {
             redirect.addFlashAttribute(PROBLEM, e.getMessage());
+
+            return "redirect:" + page;
         }
-        return "redirect:" + page;
     }
 }

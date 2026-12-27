@@ -203,6 +203,20 @@ public class PaymentRequestService {
                         ? PaymentRequestStatus.DECLINED : PaymentRequestStatus.CANCELLED));
     }
 
+    /** Until the transaction ends, nobody can answer the request. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(UUID requestId) {
+        requestRepository.lockById(requestId);
+    }
+
+    /** Ends a request that nobody needs to answer any more, unless somebody has just done that. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void end(UUID requestId, PaymentRequestStatus status) {
+        requestRepository.lockById(requestId)
+                .filter(request -> request.getStatus() == PaymentRequestStatus.OPEN)
+                .ifPresent(request -> answer(request, status));
+    }
+
     private PaymentRequest lockForPayer(User payer, UUID requestId) {
         return requireOpen(requestRepository.lockByIdAndPayerId(requestId, payer.getId()), requestId);
     }

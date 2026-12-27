@@ -6,6 +6,9 @@ import app.analytics.service.CategoryService;
 import app.card.model.Shop;
 import app.card.service.BlockedShopService;
 import app.card.service.RecurringPaymentService;
+import app.group.model.BillGroup;
+import app.group.service.GroupBillService;
+import app.group.service.GroupService;
 import app.security.UserData;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -64,19 +67,21 @@ public class TransactionController {
     private final CategoryService categoryService;
     private final RecurringPaymentService recurringService;
     private final BlockedShopService blockedShopService;
+    private final GroupService groupService;
     private final UserService userService;
     private final DialogForms dialogForms;
 
     @Autowired
     public TransactionController(TransactionService transactionService, AnalyticsService analyticsService,
                                  CategoryService categoryService, RecurringPaymentService recurringService,
-                                 BlockedShopService blockedShopService, UserService userService,
-                                 DialogForms dialogForms) {
+                                 BlockedShopService blockedShopService, GroupService groupService,
+                                 UserService userService, DialogForms dialogForms) {
         this.transactionService = transactionService;
         this.analyticsService = analyticsService;
         this.categoryService = categoryService;
         this.recurringService = recurringService;
         this.blockedShopService = blockedShopService;
+        this.groupService = groupService;
         this.userService = userService;
         this.dialogForms = dialogForms;
     }
@@ -191,6 +196,13 @@ public class TransactionController {
                 .addObject("shop", shop)
                 .addObject("blocked", blockedShopService.getAll(userData.getUserId()))
                 .addObject("recurring", recurringService.getAllAt(userData.getUserId(), shop)));
+
+        List<BillGroup> sharedIn = groupService.getAllWith(userData.getUserId(), id);
+        List<UUID> known = sharedIn.stream().map(BillGroup::getId).toList();
+        modelAndView.addObject("sharedIn", sharedIn);
+        modelAndView.addObject("groups", !GroupBillService.isBill(transaction) ? List.of()
+                : groupService.getAll(userData.getUserId()).stream()
+                        .filter(group -> !known.contains(group.id())).toList());
 
         // A card payment and its change are two entries that belong together
         if (transaction.getRoundUpOf() != null) {
