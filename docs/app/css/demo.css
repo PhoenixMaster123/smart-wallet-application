@@ -8,6 +8,14 @@
   background: var(--surface);
 }
 
+.demo-accounts .button-soft:not(:hover) {
+  background: var(--iris-soft);
+}
+
 .panel .demo-accounts {
   background: var(--inset);
+}
+
+.panel .demo-accounts .button-soft:not(:hover) {
+  background: var(--iris-lift);
 }

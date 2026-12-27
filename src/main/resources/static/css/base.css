@@ -177,8 +177,14 @@ form[data-sent] [type="submit"] {
   color: var(--iris);
 }
 
+.button-soft:not(:is(.panel, .dialog) *) {
+  background: var(--iris-lift);
+}
+
+/* The words move away from the ground as it moves towards them, or they would be hard to read. */
 .button-soft:hover {
   background: color-mix(in srgb, var(--iris-soft), var(--iris) 14%);
+  color: color-mix(in srgb, var(--iris), var(--ink) 25%);
 }
 
 .button-danger {
@@ -188,6 +194,7 @@ form[data-sent] [type="submit"] {
 
 .button-danger:hover {
   background: color-mix(in srgb, var(--loss-soft), var(--loss) 14%);
+  color: color-mix(in srgb, var(--loss), var(--ink) 25%);
 }
 
 .button-small {
