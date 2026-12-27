@@ -4,10 +4,11 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.28.0';
-import { SEEN_UNTIL } from './seed.js?v=2.28.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.28.0';
-import { date, exact, rateText } from './format.js?v=2.28.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.29.0';
+import { SEEN_UNTIL } from './seed.js?v=2.29.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.29.0';
+import { date, exact, rateText } from './format.js?v=2.29.0';
+import { FREQUENCIES } from './schedules.js?v=2.29.0';
 
 const SHOWN = 50;
 
@@ -17,6 +18,7 @@ const KINDS = {
   REQUEST_RECEIVED: { icon: 'hand-coins' },
   REQUEST_DECLINED: { icon: 'hand-coins' },
   CARD_DECLINED: { icon: 'credit-card', warning: true },
+  SHOP_CHARGED: { icon: 'calendar-sync' },
   BUDGET_CLOSE: { icon: 'gauge' },
   BUDGET_REACHED: { icon: 'gauge', warning: true },
   SCHEDULE_PAID: { icon: 'calendar-clock' },
@@ -86,6 +88,10 @@ function tellAboutPayment(payment) {
     } else {
       about('SCHEDULE_FAILED', `${amount} to ${counterparty} could not be sent as scheduled`, payment.failureReason);
     }
+  }
+  if (payment.recurring && succeeded) {
+    about('SHOP_CHARGED', `${counterparty} has charged ${amount}`,
+      `Your card ${payment.card.name} has paid it, like ${FREQUENCIES[payment.recurring].toLowerCase()}.`);
   }
   if (payment.unsaved) {
     about('SAVING_FAILED', `${amount} could not be put into ${counterparty}`, payment.failureReason);

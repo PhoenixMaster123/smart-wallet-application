@@ -9,14 +9,14 @@
 
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
-  SEED_BUDGETS, SEED_SCHEDULES, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.28.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.28.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.28.0';
+  SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
+} from './seed.js?v=2.29.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.29.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.29.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v16';
+const KEY = 'smart-wallet-demo-v17';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -39,6 +39,9 @@ function freshState() {
     subscriptions: structuredClone(SEED_SUBSCRIPTIONS),
     transactions: structuredClone(SEED_TRANSACTIONS),
     cards: structuredClone(SEED_CARDS),
+    // Shops that charge a card again and again, and shops that may not
+    recurring: structuredClone(SEED_RECURRING),
+    blockedShops: [],
     pockets: structuredClone(SEED_POCKETS),
     requests: structuredClone(SEED_REQUESTS),
     budgets: structuredClone(SEED_BUDGETS),

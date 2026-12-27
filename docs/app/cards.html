@@ -8,28 +8,32 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.28.0"></script>
+  <script src="js/theme.js?v=2.29.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.28.0">
-  <link rel="stylesheet" href="css/base.css?v=2.28.0">
-  <link rel="stylesheet" href="css/components.css?v=2.28.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.28.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.29.0">
+  <link rel="stylesheet" href="css/base.css?v=2.29.0">
+  <link rel="stylesheet" href="css/components.css?v=2.29.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.29.0">
 <script type="module" blocking="render">
-  import { currentUser, planOf, refresh, walletsOf, CATEGORIES } from './js/store.js?v=2.28.0';
+  import { currentUser, planOf, refresh, walletsOf, CATEGORIES } from './js/store.js?v=2.29.0';
   import {
-    page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, walletOptions, onSubmit, open,
-  } from './js/ui.js?v=2.28.0';
-  import { money, date } from './js/format.js?v=2.28.0';
+    page, html, icon, iconAvatar, dialog, amountField, textField, frequencyField, amountProblem, nameProblem, toAmount, walletOptions,
+    onSubmit, open,
+  } from './js/ui.js?v=2.29.0';
+  import { money, date } from './js/format.js?v=2.29.0';
   import {
     cardsOf, cardsInUse, canCreateCard, cardLimitLabel, spentThisMonth, createCard, setCardFrozen, setCardLimit, deleteCard,
-    payWithCard, COLOURS, SHOPS,
-  } from './js/cards.js?v=2.28.0';
-  import { pocketsOf, isCollecting, roundUpTimesOf } from './js/pockets.js?v=2.28.0';
+    blockedShopsOf, setShopBlocked, COLOURS, SHOPS,
+  } from './js/cards.js?v=2.29.0';
+  import { pocketsOf, isCollecting, roundUpTimesOf } from './js/pockets.js?v=2.29.0';
+  import { recurringOf, payRegularly, endContract } from './js/recurring.js?v=2.29.0';
+  import { FREQUENCIES } from './js/schedules.js?v=2.29.0';
 
   const own = (card) => html`<input type="hidden" name="card" value="${card.id}">`;
 
-  function panel(card, wallet, collecting) {
+  function panel(card, wallet, collecting, blocked, recurring) {
+    const charging = [...new Set(recurring.filter(({ cardId }) => cardId === card.id).map(({ name }) => name))].sort();
     const frozen = card.status === 'FROZEN';
     const used = card.status === 'USED';
     const limit = card.monthlyLimit;
@@ -41,7 +45,7 @@
     return html`
       <section class="panel wallet" aria-labelledby="name-${card.id}">
         <div class="paycard paycard-${card.colour.toLowerCase()}${(frozen || used) && ' paycard-off'}">
-          <svg class="paycard-mark" aria-hidden="true"><use href="images/icons.svg?v=2.28.0#mark"></use></svg>
+          <svg class="paycard-mark" aria-hidden="true"><use href="images/icons.svg?v=2.29.0#mark"></use></svg>
           <h2 id="name-${card.id}">${card.name}</h2>
           ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
           ${used && html`<span class="badge">Used</span>`}
@@ -76,9 +80,11 @@
             <div class="field">
               <label for="pay-${card.id}-shop">Shop</label>
               <select class="input" name="shop" id="pay-${card.id}-shop">
-                ${Object.entries(SHOPS).map(([id, shop]) => html`<option value="${id}">${shop.name} (${CATEGORIES[shop.category].label.toLowerCase()})</option>`)}
+                ${Object.entries(SHOPS).map(([id, shop]) => html`<option value="${id}">${shop.name} (${CATEGORIES[shop.category].label.toLowerCase()}${blocked.includes(id) && ', blocked'})</option>`)}
               </select>
             </div>
+            ${frequencyField(`pay-${card.id}`, Object.keys(FREQUENCIES), 'ONCE')}
+            <p class="hint">If it repeats, the shop charges the card by itself from then on, like for a subscription.</p>
             ${(frozen || used) && html`<p class="hint">This card ${used ? 'was already used' : 'is frozen'}, so it will decline the payment.</p>`}
             ${!frozen && !used && collecting && html`<p class="hint">${roundUpTimesOf(collecting) === 1 ? 'What' : `${roundUpTimesOf(collecting)} times what`} is missing to the next whole amount goes into ${collecting.name}.</p>`}
             <button class="button button-wide" type="submit">Pay</button>
@@ -95,9 +101,63 @@
 
         ${dialog(`delete-${card.id}`, `Delete ${card.name}?`, html`
           <p class="muted">The card stops working at once and cannot be brought back. What it has paid stays in your activity.</p>
+          ${charging.length > 0 && html`<p class="muted after">Shops that charge it regularly get nothing more: ${charging.join(', ')}.</p>`}
           <form data-do="delete">${own(card)}<button class="button button-danger button-wide" type="submit">Delete card</button></form>`)}
       </section>`;
   }
+
+  function blockButton(shop, name, blocked) {
+    return html`<form data-do="${blocked ? 'unblock' : 'block'}"><input type="hidden" name="shop" value="${shop}"><button class="button button-soft button-small" type="submit" aria-label="${blocked ? 'Unblock' : 'Block'} ${name}">${blocked ? 'Unblock' : 'Block'}</button></form>`;
+  }
+
+  /** The shops that charge a card by themselves. */
+  function regular(recurring) {
+    return html`
+      <section class="panel" id="recurring" aria-labelledby="recurring-title">
+        <div class="panel-head"><h2 id="recurring-title">Recurring payments</h2></div>
+        <p class="muted">These shops charge your cards by themselves. Blocking a shop stops its payments, not your contract with it.</p>
+        <div class="rows after">
+          ${recurring.map((contract) => html`
+            <div class="row row-ask">
+              ${iconAvatar(CATEGORIES[contract.category].icon)}
+              <span class="row-text">
+                <strong>${contract.name}</strong>
+                <span>${contract.label}, ${contract.obstacle ? 'will be declined' : 'next'} on ${date(contract.nextDate)} with ${contract.card.name} •• ${contract.card.lastFour}</span>
+                <a href="transaction.html?id=${encodeURIComponent(contract.paymentId)}"${contract.failed && html` class="loss"`}>Last one ${contract.failed ? 'declined' : 'paid'} on ${date(contract.paidOn)}${contract.failed && `: ${contract.failureReason}`}</a>
+              </span>
+              <span class="row-end">
+                <strong class="num">${money(contract.amount, contract.currency)}</strong>
+                ${contract.obstacle && html`<span>${contract.obstacle}</span>`}
+              </span>
+              <div class="row-actions">
+                ${blockButton(contract.shop, contract.name, contract.blocked)}
+                <button class="button button-soft button-small" type="button" data-open="end-${contract.id}" aria-label="End contract with ${contract.name}">End contract</button>
+              </div>
+            </div>`)}
+        </div>
+      </section>`;
+  }
+
+  /** Those that would not be found anywhere else. */
+  function blockedPanel(others, title) {
+    return html`
+      <section class="panel" aria-labelledby="blocked-title">
+        <div class="panel-head"><h2 id="blocked-title">${title}</h2></div>
+        <div class="rows">
+          ${others.map((shop) => html`
+            <div class="row row-ask">
+              ${iconAvatar('ban')}
+              <span class="row-text"><strong>${SHOPS[shop].name}</strong><span>Your cards decline what it charges</span></span>
+              <div class="row-actions">${blockButton(shop, SHOPS[shop].name, true)}</div>
+            </div>`)}
+        </div>
+      </section>`;
+  }
+
+  const endDialog = ({ id, name, card }) => dialog(`end-${id}`, `End the contract with ${name}?`, html`
+    <p class="muted">It will not charge ${card.name} anymore. What it has charged stays in your activity.</p>
+    <p class="muted after">That is possible here because the shops are made up. A real contract only ends at the shop.</p>
+    <form data-do="end"><input type="hidden" name="contract" value="${id}"><button class="button button-danger button-wide" type="submit">End contract</button></form>`);
 
   page('Cards', 'cards', (user) => {
     const cards = cardsOf(user);
@@ -106,11 +166,14 @@
     const plan = planOf(user.id);
     const inUse = cardsInUse(user);
     const canCreate = canCreateCard(user);
+    const recurring = recurringOf(user);
+    const blocked = blockedShopsOf(user);
+    const otherBlocked = blocked.filter((shop) => !recurring.some((contract) => contract.shop === shop));
 
     return html`
       <div class="cards">
         ${cards.map((card) => panel(card, wallets.find(({ id }) => id === card.walletId),
-          collecting.find(({ walletId }) => walletId === card.walletId)))}
+          collecting.find(({ walletId }) => walletId === card.walletId), blocked, recurring))}
         <section class="wallet-more">
           ${icon('credit-card')}
           <p>${cards.length === 0 ? 'No cards yet' : inUse === 0 ? 'No cards in use' : inUse === 1 ? '1 card in use' : `${inUse} cards in use`}. Your ${plan.name} plan includes ${cardLimitLabel(plan)}.</p>
@@ -139,7 +202,10 @@
               <button class="button button-wide" type="submit">Create card</button>
             </form>`)}
         </section>
-      </div>`;
+      </div>
+      ${recurring.length > 0 && regular(recurring)}
+      ${otherBlocked.length > 0 && blockedPanel(otherBlocked, otherBlocked.length < blocked.length ? 'Other blocked shops' : 'Blocked shops')}
+      ${recurring.map(endDialog)}`;
   });
 
   onSubmit({
@@ -148,11 +214,11 @@
       const result = problem ? { field: 'name', error: problem } : createCard(currentUser(), values);
       return result.error ? { [result.field]: result.error } : refresh(`${result.card.name} is ready to use.`);
     },
-    pay({ card, shop, amount }) {
+    pay({ card, shop, amount, frequency }) {
       const problem = amountProblem(amount);
       return problem
         ? { amount: problem }
-        : open(`transaction.html?id=${encodeURIComponent(payWithCard(currentUser(), card, shop, toAmount(amount)).id)}`);
+        : open(`transaction.html?id=${encodeURIComponent(payRegularly(currentUser(), card, shop, toAmount(amount), frequency).id)}`);
     },
     limit({ card, limit }) {
       const problem = amountProblem(limit);
@@ -175,10 +241,20 @@
     delete({ card }) {
       refresh(`${deleteCard(currentUser(), card).name} is deleted.`);
     },
+    block({ shop }) {
+      refresh(setShopBlocked(currentUser(), shop, true));
+    },
+    unblock({ shop }) {
+      refresh(setShopBlocked(currentUser(), shop, false));
+    },
+    end({ contract }) {
+      const { name, card } = endContract(currentUser(), contract);
+      refresh(`${name} no longer charges ${card.name}.`);
+    },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.28.0" defer></script>
+<script src="js/app.js?v=2.29.0" defer></script>
 </body>
 </html>
