@@ -87,10 +87,8 @@ public class CardService {
     public Card create(User user, CardRequest request) {
 
         // Counted after the lock, so two requests at the same moment cannot both take the last free place
-        Wallet wallet = walletService.lockAllOf(user).stream()
-                .filter(own -> own.getId().equals(request.getWallet()))
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("Wallet by id " + request.getWallet() + " not found"));
+        walletService.lockAllOf(user);
+        Wallet wallet = walletService.getOwn(user, request.getWallet());
 
         walletService.requireActive(wallet, "wallet");
         if (!canCreate(user)) {
@@ -138,10 +136,21 @@ public class CardService {
     public Card delete(User user, UUID cardId) {
 
         Card card = lockOwn(user, cardId);
-        recurringRepository.deleteAll(recurringRepository.lockAllByCardId(cardId));
-        cardRepository.delete(card);
+        delete(card);
 
         return card;
+    }
+
+    private void delete(Card card) {
+        recurringRepository.deleteAll(recurringRepository.lockAllByCardId(card.getId()));
+        cardRepository.delete(card);
+    }
+
+    /** For somebody who leaves a wallet that they have shared. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteAllFor(UUID ownerId, UUID walletId) {
+        cardRepository.findIdsFor(walletId, ownerId)
+                .forEach(id -> cardRepository.lockById(id).ifPresent(this::delete));
     }
 
     /** For somebody who leaves. Payments keep the name of the card they were made with. */

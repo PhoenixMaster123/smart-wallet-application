@@ -13,7 +13,6 @@ import app.group.model.GroupMember;
 import app.group.repository.BillShareRepository;
 import app.group.repository.GroupBillRepository;
 import app.group.repository.GroupMemberRepository;
-import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
 import app.user.model.User;
@@ -43,6 +42,7 @@ public class GroupNotifier {
     private static final String GROUP_LINK = "/groups/%s";
     private static final String INVITATION_LINK = "/groups#%s";
 
+    private final NotificationCentre notificationCentre;
     private final NotificationRepository notificationRepository;
     private final GroupMemberRepository memberRepository;
     private final GroupBillRepository billRepository;
@@ -50,9 +50,10 @@ public class GroupNotifier {
     private final ViewFormat format;
 
     @Autowired
-    public GroupNotifier(NotificationRepository notificationRepository, GroupMemberRepository memberRepository,
-                         GroupBillRepository billRepository, BillShareRepository shareRepository,
-                         ViewFormat format) {
+    public GroupNotifier(NotificationCentre notificationCentre, NotificationRepository notificationRepository,
+                         GroupMemberRepository memberRepository, GroupBillRepository billRepository,
+                         BillShareRepository shareRepository, ViewFormat format) {
+        this.notificationCentre = notificationCentre;
         this.notificationRepository = notificationRepository;
         this.memberRepository = memberRepository;
         this.billRepository = billRepository;
@@ -201,17 +202,7 @@ public class GroupNotifier {
     }
 
     private void tell(User person, NotificationKind kind, String title, String detail, String link) {
-        // They may have closed their account at the same moment
-        if (!person.isClosed()) {
-            notificationRepository.save(Notification.builder()
-                    .owner(person)
-                    .kind(kind)
-                    .title(title)
-                    .detail(detail)
-                    .link(link)
-                    .createdOn(LocalDateTime.now())
-                    .build());
-        }
+        notificationCentre.tell(person, kind, title, detail, link, LocalDateTime.now());
     }
 
     private String amountOf(GroupBill bill) {

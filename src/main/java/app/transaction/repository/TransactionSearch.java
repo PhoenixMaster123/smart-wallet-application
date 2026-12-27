@@ -70,6 +70,7 @@ public final class TransactionSearch {
         List<Predicate> places = new ArrayList<>();
         places.add(builder.like(builder.lower(transaction.get("counterparty")), pattern, ESCAPE));
         places.add(builder.like(builder.lower(transaction.get("note")), pattern, ESCAPE));
+        places.add(builder.like(builder.lower(transaction.get("madeBy")), pattern, ESCAPE));
         // The description of a transfer also has the searcher's own name in it,
         // so it only counts where it is the only place the other name could be.
         places.add(builder.and(

@@ -16,6 +16,7 @@ import app.user.model.User;
 import app.user.model.UserRole;
 import app.user.repository.UserRepository;
 import app.wallet.model.Wallet;
+import app.wallet.service.SharedWalletService;
 import app.wallet.service.WalletService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** Closes accounts for good. What others still need of them stays: the payments, and the username in them. */
 @Service
@@ -42,6 +44,7 @@ public class AccountClosingService {
     private final ScheduledTransferService scheduleService;
     private final ExchangeOrderService orderService;
     private final SubscriptionService subscriptionService;
+    private final SharedWalletService sharedWalletService;
     private final WalletService walletService;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
@@ -51,8 +54,9 @@ public class AccountClosingService {
                                  PocketService pocketService, SharedPocketService sharedPocketService,
                                  GroupService groupService, PaymentRequestService requestService,
                                  ScheduledTransferService scheduleService, ExchangeOrderService orderService,
-                                 SubscriptionService subscriptionService, WalletService walletService,
-                                 PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher) {
+                                 SubscriptionService subscriptionService, SharedWalletService sharedWalletService,
+                                 WalletService walletService, PasswordEncoder passwordEncoder,
+                                 ApplicationEventPublisher eventPublisher) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.cardService = cardService;
@@ -63,18 +67,23 @@ public class AccountClosingService {
         this.scheduleService = scheduleService;
         this.orderService = orderService;
         this.subscriptionService = subscriptionService;
+        this.sharedWalletService = sharedWalletService;
         this.walletService = walletService;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisher = eventPublisher;
     }
 
     public BeforeClosing getLeftToDo(User user) {
+        // The other one can go on using what they share
+        Predicate<Wallet> shared = wallet -> wallet.getOther(user.getId()).isPresent();
+
         return new BeforeClosing(
-                user.getWallets().stream().filter(Wallet::hasMoney).toList(),
+                user.getWallets().stream().filter(Wallet::hasMoney).filter(shared.negate()).toList(),
                 pocketService.getAll(user.getId()).stream().filter(Pocket::hasMoney).toList(),
                 isAdmin(user) && userRepository.countByRoleAndActiveTrueAndIdNot(UserRole.ADMIN, user.getId()) == 0,
                 sharedPocketService.getWithMoneyOf(user.getId()),
-                groupService.getAll(user.getId()).stream().filter(group -> !group.isEven()).toList());
+                groupService.getAll(user.getId()).stream().filter(group -> !group.isEven()).toList(),
+                user.getWallets().stream().filter(shared).toList());
     }
 
     /**
@@ -96,12 +105,13 @@ public class AccountClosingService {
         scheduleService.endAllOf(id);
         orderService.cancelAllOf(id);
         subscriptionService.endFor(leaving);
+        sharedWalletService.leaveAllOf(leaving);
         List<Wallet> wallets = walletService.closeAllOf(leaving);
         // Two who leave at the same moment would otherwise both count on the other one
         boolean onlyAdmin = isAdmin(leaving) && userRepository.lockActiveAdmins().stream()
                 .allMatch(admin -> admin.getId().equals(id));
 
-        if (!new BeforeClosing(wallets, pockets, onlyAdmin, List.of(), List.of()).isNothing()) {
+        if (!new BeforeClosing(wallets, pockets, onlyAdmin, List.of(), List.of(), List.of()).isNothing()) {
             throw new RejectedException("Your account is still open. There is something left to do first.");
         }
 

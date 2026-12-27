@@ -25,7 +25,6 @@ import app.event.ShopCharged;
 import app.event.TargetReached;
 import app.event.TransactionRecorded;
 import app.exchange.model.RateAlert;
-import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
 import app.pocket.model.PocketMember;
@@ -77,6 +76,7 @@ public class Notifier {
     private static final String RATES_LINK = "/exchange";
     private static final String SECURITY_LINK = "/security";
 
+    private final NotificationCentre notificationCentre;
     private final NotificationRepository notificationRepository;
     private final TransactionService transactionService;
     private final PaymentRequestRepository requestRepository;
@@ -88,11 +88,12 @@ public class Notifier {
     private final ViewFormat format;
 
     @Autowired
-    public Notifier(NotificationRepository notificationRepository, TransactionService transactionService,
-                    PaymentRequestRepository requestRepository, BudgetService budgetService,
-                    PocketRepository pocketRepository, PocketMemberRepository memberRepository,
-                    PlanRenewalService renewalService, KnownBrowserRepository browserRepository,
-                    ViewFormat format) {
+    public Notifier(NotificationCentre notificationCentre, NotificationRepository notificationRepository,
+                    TransactionService transactionService, PaymentRequestRepository requestRepository,
+                    BudgetService budgetService, PocketRepository pocketRepository,
+                    PocketMemberRepository memberRepository, PlanRenewalService renewalService,
+                    KnownBrowserRepository browserRepository, ViewFormat format) {
+        this.notificationCentre = notificationCentre;
         this.notificationRepository = notificationRepository;
         this.transactionService = transactionService;
         this.requestRepository = requestRepository;
@@ -104,6 +105,7 @@ public class Notifier {
         this.format = format;
     }
 
+    /** What the other one does with a wallet for two is told by the {@link WalletNotifier}. */
     @Async
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -113,7 +115,8 @@ public class Notifier {
         boolean succeeded = transaction.getStatus() == TransactionStatus.SUCCEEDED;
 
         if (transaction.getType() == TransactionType.DEPOSIT) {
-            if (succeeded && transaction.getCategory() == TransactionCategory.TRANSFER) {
+            if (succeeded && transaction.getCategory() == TransactionCategory.TRANSFER
+                    && transaction.getMadeBy() == null) {
                 tell(transaction, NotificationKind.MONEY_RECEIVED,
                         "%s sent you %s".formatted(transaction.getCounterparty(), amountOf(transaction)),
                         quote(transaction.getNote()));
@@ -470,14 +473,7 @@ public class Notifier {
 
     private void tell(User owner, NotificationKind kind, String title, String detail, String link,
                       LocalDateTime createdOn) {
-        notificationRepository.save(Notification.builder()
-                .owner(owner)
-                .kind(kind)
-                .title(title)
-                .detail(detail)
-                .link(link)
-                .createdOn(createdOn)
-                .build());
+        notificationCentre.tell(owner, kind, title, detail, link, createdOn);
     }
 
     private String amountOf(Transaction transaction) {

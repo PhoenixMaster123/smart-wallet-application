@@ -45,8 +45,8 @@ public abstract class CommittedChanges {
     private static final List<List<String>> TABLES = List.of(
             List.of("payment_request.requester_id", "scheduled_transfer.owner_id", "notification.owner_id",
                     "exchange_order.owner_id", "recurring_payment.owner_id", "blocked_shop.owner_id",
-                    "pocket_member.person_id"),
-            List.of("transaction.owner_id", "budget.owner_id", "card.owner_id", "pocket.owner_id",
+                    "pocket_member.person_id", "card.owner_id"),
+            List.of("transaction.owner_id", "budget.owner_id", "pocket.owner_id",
                     "subscription.owner_id", "wallet.owner_id", "rate_alert.owner_id", "known_browser.owner_id"));
 
     /** Nobody owns a group, and no other test uses one at the same time. */
@@ -87,6 +87,7 @@ public abstract class CommittedChanges {
                 tables.forEach(column -> deleteRowsOf(user, column));
             }
         }
+        jdbcTemplate.update("delete from wallet where owner_id is null");
         users.forEach(user -> jdbcTemplate.update("delete from users where username = ?", user.getUsername()));
         users.clear();
     }

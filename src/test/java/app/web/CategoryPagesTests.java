@@ -489,7 +489,7 @@ public class CategoryPagesTests extends SignedInPages {
         send(only(pay(anna, boris, "300.00"), "BILLS"), anna);
         send(only(buy(Shop.CORNER_MARKET, "30.00"), "RESTAURANTS"), anna);
 
-        assertThat(page("/transactions/statement", anna).lines().map(line -> line.replaceAll(".*,", "")))
+        assertThat(page("/transactions/statement", anna).lines().map(line -> line.replaceAll(".*,(.*),.*", "$1")))
                 .containsExactly("Category", "\"Restaurants\"", "\"Bills\"", "\"Top-ups\"");
     }
 }

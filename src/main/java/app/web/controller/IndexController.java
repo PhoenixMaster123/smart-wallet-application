@@ -14,6 +14,7 @@ import app.security.UserData;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.user.service.UserService;
+import app.wallet.model.Wallet;
 import app.web.dto.LoginRequest;
 import app.web.dto.RegisterRequest;
 import app.web.mapper.DtoMapper;
@@ -185,6 +186,9 @@ public class IndexController {
         modelAndView.addObject("balance", user.getWallets().stream()
                 .map(wallet -> exchangeRates.inEuro(wallet.getBalance(), wallet.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
+        user.getWallets().stream().filter(Wallet::hasMoney).forEach(wallet -> wallet.getOther(user.getId())
+                .ifPresent(other -> modelAndView.addObject("sharedWith", other.getUsername()).addObject(
+                        "sharedBalance", exchangeRates.inEuro(wallet.getBalance(), wallet.getCurrency()))));
         modelAndView.addObject("inPockets", pocketService.totalInEuro(pocketService.getAll(user.getId())));
         modelAndView.addObject("recipients", recentPeople.paidBy(user));
         modelAndView.addObject("toPay", requestService.getOpen(user.getId()).stream()

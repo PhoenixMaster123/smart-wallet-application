@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.UUID;
 
-@Builder
+@Builder(toBuilder = true)
 @Getter
 @Setter
 @AllArgsConstructor
@@ -98,6 +98,37 @@ public class Transaction {
     /** The card payment that this is the change of. Null for everything else. */
     private UUID roundUpOf;
 
+    /**
+     * The username of the one who has done it, if that was not its owner: what moves in a wallet of two people is
+     * written down for both. Null for everything that its owner has done.
+     */
+    private String madeBy;
+
     @Column(nullable = false)
     private LocalDateTime createdOn;
+
+    /** Which wallet of its owner the money came into or left. */
+    public String getWalletId() {
+        return type == TransactionType.DEPOSIT ? receiver : sender;
+    }
+
+    /**
+     * The same movement for the other one of two people who share the wallet. If the rest of the money is in a wallet
+     * that only its owner can use, they see that it was this person, and nothing about that wallet.
+     */
+    public Transaction copyFor(User other) {
+
+        boolean internal = category != null && category.isInternal();
+        String person = owner.getUsername();
+
+        return toBuilder()
+                .id(null)
+                .owner(other)
+                .madeBy(person)
+                .category(internal ? TransactionCategory.TRANSFER : category)
+                .chosenCategory(null)
+                .counterparty(internal ? person : counterparty)
+                .conversion(conversion == null ? null : conversion.withoutFee())
+                .build();
+    }
 }

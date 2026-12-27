@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -56,6 +57,18 @@ public class WalletUtilsUTest {
         assertThat(WalletUtils.isEligibleToUnlockNewWallet(userOn(SubscriptionType.ULTIMATE, 1))).isTrue();
         assertThat(WalletUtils.isEligibleToUnlockNewWallet(userOn(SubscriptionType.ULTIMATE, 4))).isTrue();
         assertThat(WalletUtils.isEligibleToUnlockNewWallet(userOn(SubscriptionType.ULTIMATE, 5))).isFalse();
+    }
+
+    @Test
+    @DisplayName("A wallet for two people does not count")
+    void isEligibleToUnlockNewWallet_whenOneIsShared_thenItDoesNotCount() {
+
+        User user = userOn(SubscriptionType.PREMIUM, 2);
+        assertThat(WalletUtils.isEligibleToUnlockNewWallet(user)).isFalse();
+
+        user.getWallets().get(1).setSharedOn(LocalDateTime.now());
+
+        assertThat(WalletUtils.isEligibleToUnlockNewWallet(user)).isTrue();
     }
 
     @Test

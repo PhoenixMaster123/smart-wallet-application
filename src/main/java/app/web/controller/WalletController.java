@@ -9,12 +9,14 @@ import app.user.model.User;
 import app.user.service.UserService;
 import app.utils.WalletUtils;
 import app.wallet.model.Wallet;
+import app.wallet.service.SharedWalletService;
 import app.wallet.service.WalletService;
 import app.web.DialogForms;
 import app.web.dto.TopUpRequest;
 import app.web.dto.WalletRequest;
 import app.web.mapper.DtoMapper;
 import app.web.view.Movement;
+import app.web.view.RecentPeople;
 import app.web.view.ViewFormat;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,21 +50,26 @@ public class WalletController {
 
     private final UserService userService;
     private final WalletService walletService;
+    private final SharedWalletService sharedWalletService;
     private final PocketService pocketService;
     private final TransactionService transactionService;
     private final ExchangeRates exchangeRates;
+    private final RecentPeople recentPeople;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
-    public WalletController(UserService userService, WalletService walletService, PocketService pocketService,
+    public WalletController(UserService userService, WalletService walletService,
+                            SharedWalletService sharedWalletService, PocketService pocketService,
                             TransactionService transactionService, ExchangeRates exchangeRates,
-                            DialogForms dialogForms, ViewFormat format) {
+                            RecentPeople recentPeople, DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.walletService = walletService;
+        this.sharedWalletService = sharedWalletService;
         this.pocketService = pocketService;
         this.transactionService = transactionService;
         this.exchangeRates = exchangeRates;
+        this.recentPeople = recentPeople;
         this.dialogForms = dialogForms;
         this.format = format;
     }
@@ -82,6 +89,7 @@ public class WalletController {
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("wallets");
         modelAndView.addObject("wallets", user.getWallets());
+        modelAndView.addObject("ownWallets", user.getOwnWallets().size());
         modelAndView.addObject("latest", latest);
         modelAndView.addObject("inPockets", pocketService.getAll(user.getId()).stream()
                 .collect(Collectors.toMap(pocket -> pocket.getWallet().getId(), Pocket::getBalance,
@@ -91,6 +99,11 @@ public class WalletController {
         modelAndView.addObject("canExchange",
                 user.getWallets().stream().filter(walletService::isActiveWallet).count() > 1);
         modelAndView.addObject("canOpen", WalletUtils.isEligibleToUnlockNewWallet(user));
+        modelAndView.addObject("invitations", sharedWalletService.getInvitations(user.getId()));
+        modelAndView.addObject("suggestions", recentPeople.around(user));
+        user.getWallets().stream().filter(Wallet::isShared).findFirst().ifPresent(shared -> modelAndView
+                .addObject("shared", shared)
+                .addObject("invited", sharedWalletService.getInvited(shared.getId()).orElse(null)));
 
         return modelAndView;
     }

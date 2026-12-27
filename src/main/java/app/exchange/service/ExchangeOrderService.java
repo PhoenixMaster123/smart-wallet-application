@@ -115,6 +115,13 @@ public class ExchangeOrderService {
         orderRepository.deleteAll(orderRepository.lockAllByOwnerId(userId));
     }
 
+    /** For somebody who leaves a wallet that they have shared. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelAllWith(UUID userId, UUID walletId) {
+        orderRepository.findIdsWith(walletId, userId)
+                .forEach(id -> orderRepository.findWithLockById(id).ifPresent(orderRepository::delete));
+    }
+
     /** Those whose rate is good enough now. Who has waited longest gets the money that is there. */
     public List<UUID> getReached() {
         return orderRepository.findAllByOrderByCreatedOn().stream()

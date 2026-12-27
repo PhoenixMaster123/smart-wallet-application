@@ -23,7 +23,7 @@ public interface PaymentRequestRepository extends JpaRepository<PaymentRequest, 
                 case when payer.id = :userId then true else false end,
                 case when payer.id = :userId then requester.username else payer.username end,
                 request.amount, wallet.currency, request.note, request.status,
-                request.createdOn, request.answeredOn)
+                request.createdOn, request.answeredOn, wallet.id)
             from PaymentRequest request
             join request.requester requester join request.payer payer join request.wallet wallet
             where (requester.id = :userId or payer.id = :userId)
@@ -39,6 +39,12 @@ public interface PaymentRequestRepository extends JpaRepository<PaymentRequest, 
     List<RequestEntry> findAnswered(UUID userId, Limit limit);
 
     int countByPayerIdAndStatus(UUID payerId, PaymentRequestStatus status);
+
+    /** What this person asks others to pay into that wallet, as long as nobody has answered. */
+    @Query("select request.id from PaymentRequest request"
+            + " where request.wallet.id = :walletId and request.requester.id = :requesterId"
+            + " and request.status = app.request.model.PaymentRequestStatus.OPEN order by request.id")
+    List<UUID> findOpenInto(UUID walletId, UUID requesterId);
 
     /** Those from or for one person that wait for an answer, locked until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

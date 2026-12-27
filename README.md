@@ -1,8 +1,8 @@
 # Smart Wallet Application
 
 A server-rendered wallet service built with Spring Boot. Users hold multiple
-currency wallets, transfer funds to each other, and move between subscription
-tiers that are charged against a wallet balance.
+currency wallets, share one with somebody, transfer funds to each other, and move
+between subscription tiers that are charged against a wallet balance.
 
 **[Try the demo](https://phoenixmaster123.github.io/smart-wallet-application/app/)**
 &middot;
@@ -232,6 +232,8 @@ account. They are told about it.
 Whoever saves in a pocket of somebody else leaves it. What is still theirs in it belongs to
 the owner of the pocket from then on, and the page tells them beforehand how to get it back.
 
+A wallet that they share stays with the other one, together with the money in it.
+
 They leave their groups as well. What they owe there, or would get back, is written off. The
 page says so beforehand, and the group says it afterwards.
 
@@ -269,6 +271,31 @@ converted is only charged if the rates are still the same.
 Money that arrives in another currency is rounded down to whole cents and prices
 are rounded up, so exchanging there and back never creates money. Totals are in
 euros.
+
+## Wallets for two
+
+Two people can share a wallet (`SharedWalletService`). One of them opens it and invites the
+other by their username, who has to accept. From then on both see what moves in it, and each
+of them can use all of the money: add some, send it, pay with a card or pay for a plan.
+Everybody is in one of them at most, and it does not count for the limit of a plan.
+
+What moves in it is written down for each of the two, so it is in the activity, the budgets
+and the statements of both. The entry of the one who did nothing says who it was
+(`Transaction.copyFor`). If one of them adds money from a wallet of their own, or takes some
+out, the other learns that it was them, and nothing about that wallet. What happened before
+somebody has joined is not shown to them either.
+
+What is meant for one person stays with them. Money that is sent to a username never arrives
+in a shared wallet, a pocket cannot belong to one, and a card is only on the page of
+whoever has created it.
+
+Every payment locks the wallet and then checks once more who may use it. So the same money
+is not spent twice, and somebody who has just left cannot pay from it any more.
+
+Both can leave at any time. The money stays with the other one, who can invite somebody
+else. Whoever leaves loses their cards, scheduled transfers and waiting exchanges with this
+wallet, and their open requests for money into it end. The last one can close it when
+it is empty.
 
 ## Cards
 
@@ -433,7 +460,7 @@ the navigation and in light colours also if the page is dark.
 Only the balance of today is stored. The one at the end of an earlier month is that balance
 without everything that moved later, so the figures always add up. Declined payments are not on
 it, because they moved nothing. The categories are not either: how somebody sorts their spending is
-nobody else's business.
+nobody else's business. In a wallet for two, a statement begins on the day somebody has joined it.
 
 ## Notifications
 
@@ -452,6 +479,7 @@ pockets, by currency and in euros, what came in from outside and went out again,
 payments of the last 30 days and why some of them failed, and how many people are on
 each plan. The database adds everything up, so the page does not have to load every
 transaction. What people send each other is counted once and does not leave the platform.
+What moves in a wallet for two is counted once, too.
 
 ## Layout
 

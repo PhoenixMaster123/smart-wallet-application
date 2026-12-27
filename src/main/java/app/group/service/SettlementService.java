@@ -128,7 +128,8 @@ public class SettlementService {
         Optional<AskedDebt> asked = findFor(debt, settlementRepository.findOpenIn(groupId));
         asked.ifPresent(request -> requestService.lock(request.request()));
 
-        Transaction payment = walletService.payInto(into, arriving, payer, from.getId(), group.getName());
+        Transaction payment = walletService.payInto(
+                into.getOwner(), into, arriving, payer, from.getId(), group.getName());
         asked.ifPresent(request -> requestService.end(request.request(),
                 request.amount().compareTo(debt.amount()) == 0
                         ? PaymentRequestStatus.PAID : PaymentRequestStatus.CANCELLED));

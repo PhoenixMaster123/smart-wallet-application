@@ -19,4 +19,8 @@ public record Conversion(
         @Column(name = "other_currency") Currency currency,
         @Column(name = "exchange_rate", precision = 19, scale = 8) BigDecimal rate,
         @Column(name = "exchange_fee") BigDecimal fee) {
+
+    public Conversion withoutFee() {
+        return new Conversion(amount, currency, rate, null);
+    }
 }
