@@ -641,7 +641,7 @@
 
   /* What is chosen */
   :is(.nav, .tabs, .segments) a[aria-current],
-  .person[aria-pressed="true"],
+  :is(.person, .segments button)[aria-pressed="true"],
   .chip-on,
   .choice:has(:checked) {
     background: Highlight;
