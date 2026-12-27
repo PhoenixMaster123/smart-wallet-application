@@ -6,6 +6,9 @@ import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
 import app.exception.RejectedException;
+import app.exchange.model.ExchangeOrder;
+import app.exchange.repository.ExchangeOrderRepository;
+import app.exchange.service.ExchangeOrderService;
 import app.notification.model.Notification;
 import app.notification.service.NotificationCentre;
 import app.pocket.service.PocketService;
@@ -16,6 +19,7 @@ import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionStatus;
 import app.user.model.User;
 import app.user.service.AccountClosingService;
+import app.wallet.model.Wallet;
 import app.wallet.model.WalletStatus;
 import app.web.dto.AskRequest;
 import app.web.dto.CardRequest;
@@ -31,7 +35,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Currency;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,6 +63,12 @@ class AccountClosingTests extends CommittedChanges {
 
     @Autowired
     private ScheduledTransferService scheduleService;
+
+    @Autowired
+    private ExchangeOrderService orderService;
+
+    @Autowired
+    private ExchangeOrderRepository orderRepository;
 
     @Autowired
     private NotificationCentre notificationCentre;
@@ -150,6 +163,28 @@ class AccountClosingTests extends CommittedChanges {
 
         assertThat(results.get(0)).isTrue();
         assertThat(isClosed(dora)).isTrue();
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("An exchange that has waited is locked before its wallets here as well")
+    void whenAWaitingExchangeIsMadeAtTheSameMoment_thenBothGetAnAnswer() throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+        Wallet euros = walletRepository.findById(walletOf(dora)).orElseThrow();
+        Wallet dollars = walletRepository.save(Wallet.builder().owner(dora).nickname("Dollars")
+                .status(WalletStatus.ACTIVE).balance(BigDecimal.ZERO).currency(Currency.getInstance("USD"))
+                .createdOn(now).updatedOn(now).build());
+        UUID order = orderRepository.save(ExchangeOrder.builder().owner(dora).fromWallet(euros).toWallet(dollars)
+                .amount(BigDecimal.ONE).target(BigDecimal.ONE).createdOn(now).build()).getId();
+        spendEverything(dora);
+
+        assertThat(atOnce(List.of(() -> close(dora), () -> {
+            orderService.carryOut(order);
+            return true;
+        }))).containsOnly(true);
+
+        assertThat(isClosed(dora)).isTrue();
+        assertThat(orderService.getWaiting(dora.getId())).isEmpty();
+        assertThat(balanceOf(dora)).isZero();
     }
 
     @Test

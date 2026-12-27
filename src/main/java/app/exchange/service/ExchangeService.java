@@ -7,18 +7,21 @@ import app.transaction.model.Conversion;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
+import app.transaction.model.TransactionStatus;
 import app.user.model.User;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.ExchangeRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Currency;
 import java.util.List;
+import java.util.UUID;
 
 /** Moves money between two wallets of the same person. */
 @Service
@@ -71,11 +74,39 @@ public class ExchangeService {
             throw new RejectedException("quoted", "Check the rate and the fee, then confirm.");
         }
 
-        Transaction paid = walletService.charge(user, from.getId(), quote.amount(),
-                purpose(quote, to, quote.received(), quote.to()));
-        walletService.credit(to.getId(), quote.received(), purpose(quote, from, quote.amount(), quote.from()));
+        Transaction paid = walletService.charge(user, from.getId(), quote.amount(), leaving(quote, to));
+        walletService.credit(to.getId(), quote.received(), arriving(quote, from));
 
         return paid;
+    }
+
+    /** An exchange that nobody waits for, so whatever is wrong with it is recorded as the reason why it failed. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Transaction exchangeUnattended(User user, UUID fromId, UUID toId, BigDecimal amount) {
+
+        List<Wallet> wallets = walletService.lockOwn(user, fromId, toId);
+        Wallet from = wallets.get(0);
+        Wallet to = wallets.get(1);
+        Quote quote = quote(user.getPlan(), amount, from.getCurrency(), to.getCurrency());
+
+        // Nothing may leave the one wallet that cannot arrive in the other
+        Transaction paid = walletService.isActiveWallet(to)
+                ? walletService.chargeUnattended(user, fromId, amount, leaving(quote, to))
+                : walletService.decline(user, fromId, amount, leaving(quote, to),
+                        "%s is frozen".formatted(to.getNickname()));
+
+        if (paid.getStatus() == TransactionStatus.SUCCEEDED) {
+            walletService.credit(toId, quote.received(), arriving(quote, from));
+        }
+        return paid;
+    }
+
+    private static Purpose leaving(Quote quote, Wallet to) {
+        return purpose(quote, to, quote.received(), quote.to());
+    }
+
+    private static Purpose arriving(Quote quote, Wallet from) {
+        return purpose(quote, from, quote.amount(), quote.from());
     }
 
     /** One side of the exchange, with what happened on the other one. */
