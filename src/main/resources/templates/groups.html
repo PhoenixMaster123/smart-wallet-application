@@ -58,15 +58,7 @@
         <div th:replace="~{fragments/forms :: dialog-head('new-group', 'New group')}"></div>
         <form class="form" method="post" th:action="@{/groups}" novalidate>
             <div th:replace="~{fragments/forms :: text('new-group', 'name', 'Name', '', 'Flat, Vienna, dinner', 30)}"></div>
-            <div class="field">
-                <label for="new-group-currency">Currency of its bills</label>
-                <select class="input" id="new-group-currency" name="currency" aria-describedby="new-group-currency-error"
-                        th:aria-invalid="${rejected.has('new-group', 'currency')} ? 'true'">
-                    <option th:each="currency : ${currencies}" th:value="${@format.code(currency)}" th:text="${@format.name(currency)}"
-                            th:selected="${@format.code(currency) == rejected.value('new-group', 'currency', @format.code(ownCurrency))}">Euro (EUR)</option>
-                </select>
-                <p class="error" id="new-group-currency-error" th:if="${rejected.has('new-group', 'currency')}" th:text="${rejected.error('new-group', 'currency')}">Choose one from the list</p>
-            </div>
+            <div th:replace="~{fragments/forms :: currency('new-group', 'Currency of its bills', ${currencies}, ${@format.code(ownCurrency)})}"></div>
             <div class="field">
                 <label for="new-group-people">With (optional)</label>
                 <input class="input" type="text" id="new-group-people" name="people" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas"

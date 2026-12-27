@@ -192,7 +192,8 @@ public class TransactionController {
                 .addObject("others", dealings.others().stream()
                         .map(other -> DtoMapper.toMovement(other, userData.getUsername())).toList()));
 
-        Shop.of(transaction).ifPresent(shop -> modelAndView
+        // With a card of somebody else, blocking the shop would change nothing
+        Shop.of(transaction).filter(shop -> transaction.getMadeBy() == null).ifPresent(shop -> modelAndView
                 .addObject("shop", shop)
                 .addObject("blocked", blockedShopService.getAll(userData.getUserId()))
                 .addObject("recurring", recurringService.getAllAt(userData.getUserId(), shop)));

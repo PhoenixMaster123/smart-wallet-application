@@ -3,10 +3,10 @@
 // the part of the shop. What is due is paid when a page opens, like the
 // scheduled transfers, because there is nobody else to do it here.
 
-import { nowIso, persist, rows, transactionById, uuid } from './store.js?v=2.31.1';
-import { blockedShopsOf, payWithCard, SHOPS } from './cards.js?v=2.31.1';
-import { FREQUENCIES } from './schedules.js?v=2.31.1';
-import { dayOf, nextAfter } from './dates.js?v=2.31.1';
+import { nowIso, persist, rows, transactionById, uuid } from './store.js?v=2.32.0';
+import { blockedShopsOf, payWithCard, SHOPS } from './cards.js?v=2.32.0';
+import { FREQUENCIES } from './schedules.js?v=2.32.0';
+import { dayOf, nextAfter } from './dates.js?v=2.32.0';
 
 const today = () => dayOf(new Date());
 

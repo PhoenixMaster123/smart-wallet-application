@@ -61,6 +61,8 @@ public class RecentPeople {
 
     private Stream<Movement> search(User user) {
         return transactionService.getLatestByUserId(user.getId(), MOVEMENTS_SEARCHED).stream()
+                // With whom somebody else had to do in a shared wallet does not matter
+                .filter(transaction -> transaction.getMadeBy() == null)
                 .map(transaction -> DtoMapper.toMovement(transaction, user.getUsername()))
                 .filter(Movement::isPerson);
     }

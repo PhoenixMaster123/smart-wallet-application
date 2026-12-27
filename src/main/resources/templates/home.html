@@ -12,7 +12,7 @@
                 <button class="icon-button" type="button" th:data-amounts="${@format.hiding} ? 'shown' : 'hidden'" th:title="${@format.hiding} ? 'Show amounts' : 'Hide amounts'" th:aria-label="${@format.hiding} ? 'Show amounts' : 'Hide amounts'"><svg th:replace="~{fragments/parts :: icon(${@format.hiding ? 'eye' : 'eye-off'})}"></svg></button>
             </div>
             <p class="hero-amount num"><span th:text="${@format.major(balance)}">€1,204</span><span class="minor" th:text="${@format.minor(balance)}">.50</span></p>
-            <p class="hero-note"><span th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</span><th:block th:if="${inPockets.signum() > 0}">. <a th:href="@{/pockets}" th:text="|${@format.euro(inPockets)} more in pockets|">€140.00 more in pockets</a></th:block></p>
+            <p class="hero-note"><span th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</span><th:block th:if="${sharedWith != null}">. <a th:href="@{/wallets}" th:text="|${@format.euro(sharedBalance)} of it shared with ${sharedWith}|">€40.00 of it shared with maria_k</a></th:block><th:block th:if="${inPockets.signum() > 0}">. <a th:href="@{/pockets}" th:text="|${@format.euro(inPockets)} more in pockets|">€140.00 more in pockets</a></th:block></p>
             <div class="actions">
                 <a class="action" th:href="@{/transfers}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('send')}"></svg></span>Send</a>
                 <a class="action" th:href="@{/requests(open='new-request')}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg></span>Request</a>
@@ -52,7 +52,7 @@
                 <a th:href="@{/transactions}" th:unless="${latest.isEmpty()}">See all</a>
             </div>
             <div class="rows" th:unless="${latest.isEmpty()}">
-                <th:block th:each="row : ${latest}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.date(row.createdOn)})}"></a></th:block>
+                <th:block th:each="row : ${latest}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.shortDate(row.createdOn)})}"></a></th:block>
             </div>
             <div class="empty" th:if="${latest.isEmpty()}">
                 <svg th:replace="~{fragments/parts :: icon('history')}"></svg>

@@ -2,9 +2,9 @@
 
 import {
   CATEGORIES, PLANS, rows, shareOut, sumBy, weeklyChart,
-} from './store.js?v=2.31.1';
-import { SPENDING } from './budgets.js?v=2.31.1';
-import { inEuro } from './rates.js?v=2.31.1';
+} from './store.js?v=2.32.0';
+import { SPENDING } from './budgets.js?v=2.32.0';
+import { inEuro } from './rates.js?v=2.32.0';
 
 // With today
 const DAYS = 30;
@@ -40,6 +40,9 @@ function reasonsOf(failed) {
     .slice(0, REASONS_SHOWN);
 }
 
+/** What is written down twice, because two people share the wallet, counts once. */
+const recorded = () => rows('transactions').filter(({ madeBy }) => !madeBy);
+
 /** Everything the page shows. What it says about payments, new people and paid plans is about the last days. */
 export function platformReport() {
   const today = new Date();
@@ -49,7 +52,7 @@ export function platformReport() {
   const users = rows('users').filter(({ closedOn }) => !closedOn);
   const active = rows('subscriptions').filter(({ status }) => status === 'ACTIVE');
   const currencies = currenciesHeld();
-  const payments = rows('transactions').filter((t) => t.type === 'WITHDRAWAL' && SPENDING.includes(t.category) && recent(t));
+  const payments = recorded().filter((t) => t.type === 'WITHDRAWAL' && SPENDING.includes(t.category) && recent(t));
   const settled = payments.filter(({ status }) => status === 'SUCCEEDED');
   const failed = payments.filter(({ status }) => status !== 'SUCCEEDED');
   const paid = sum(settled.map(({ amount, currency }) => inEuro(amount, currency)));
@@ -65,7 +68,7 @@ export function platformReport() {
     wallets: rows('wallets').filter(({ ownerId }) => users.some(({ id }) => id === ownerId)).length,
     pockets: rows('pockets').length,
     currencies,
-    chart: weeklyChart(rows('transactions').filter(crosses)),
+    chart: weeklyChart(recorded().filter(crosses)),
     payments: payments.length,
     paid,
     categories: shareOut(sumBy(settled, ({ category }) => CATEGORIES[category].label), paid),

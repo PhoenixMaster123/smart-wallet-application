@@ -8,26 +8,30 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.31.1"></script>
+  <script src="js/theme.js?v=2.32.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.31.1">
-  <link rel="stylesheet" href="css/base.css?v=2.31.1">
-  <link rel="stylesheet" href="css/components.css?v=2.31.1">
-  <link rel="stylesheet" href="css/shell.css?v=2.31.1">
+  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
+  <link rel="stylesheet" href="css/base.css?v=2.32.0">
+  <link rel="stylesheet" href="css/components.css?v=2.32.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
 <script type="module" blocking="render">
   import {
-    walletsOf, latestOfWallet, planOf, walletLimitLabel, canOpenWallet, currentUser, refresh,
+    walletsOf, latestOfWallet, planOf, walletLimitLabel, canOpenWallet, otherIn, otherUsers, currentUser, refresh,
     topUp, openWallet, renameWallet, setWalletFrozen, makeMainWallet,
-  } from './js/store.js?v=2.31.1';
+  } from './js/store.js?v=2.32.0';
   import {
-    page, html, icon, dialog, amountField, textField, amountProblem, nameProblem, toAmount, movement, movementOf,
-    walletTabs, onSubmit,
-  } from './js/ui.js?v=2.31.1';
-  import { major, minor, money, whole, date, tone } from './js/format.js?v=2.31.1';
-  import { CURRENCIES, currencyName } from './js/rates.js?v=2.31.1';
-  import { usableWallets } from './js/exchange.js?v=2.31.1';
-  import { besideWallet } from './js/pockets.js?v=2.31.1';
+    page, html, icon, avatar, dialog, amountField, textField, personField, currencyField, accountsHint, amountProblem,
+    nameProblem, problemWith, toAmount, movement, movementOf, walletTabs, onSubmit,
+  } from './js/ui.js?v=2.32.0';
+  import { major, minor, money, whole, shortDate, tone } from './js/format.js?v=2.32.0';
+  import { currencyName } from './js/rates.js?v=2.32.0';
+  import { usableWallets } from './js/exchange.js?v=2.32.0';
+  import { besideWallet } from './js/pockets.js?v=2.32.0';
+  import { peopleAround } from './js/activity.js?v=2.32.0';
+  import {
+    declineInvitation, invitationsOf, invite, invitedTo, join, leave, openShared, sharedWalletOf, withdraw,
+  } from './js/shared-wallets.js?v=2.32.0';
 
   const LATEST_PER_WALLET = 3;
   const NAMES = 'Rent, holiday, savings';
@@ -36,27 +40,76 @@
 
   const own = (wallet) => html`<input type="hidden" name="wallet" value="${wallet.id}">`;
 
-  function card(wallet) {
+  function invitation({ id, name, currency, from }, shared) {
+    return html`
+      <div class="row row-ask" id="${id}">
+        ${avatar(from)}
+        <span class="row-text"><strong>${name}</strong><span>${from} invites you to share this wallet in ${currencyName(currency)}.</span></span>
+        <div class="row-actions">
+          ${!shared && html`<form data-do="join">${own({ id })}<button class="button button-small" type="submit" aria-label="Join ${name}">Join</button></form>`}
+          <form data-do="decline">${own({ id })}<button class="button button-soft button-small" type="submit" aria-label="Decline the invitation to ${name}">Decline</button></form>
+        </div>
+      </div>`;
+  }
+
+  /** Whom to share a wallet with, and what that means. */
+  const partnerField = (id, user) => html`
+    ${personField(id, 'username', 'Who shares it with you?', peopleAround(user), accountsHint(otherUsers(user.id)))}
+    <p class="hint">They have to accept. Then you both see everything that happens in it from that moment on, and each of you can use all of its money.</p>`;
+
+  /** With somebody else in it the money stays. Alone, it has to be taken out first. */
+  function leaveDialog(id, wallet, other, invited, frozen) {
+    const hasMoney = wallet.balance > 0;
+    const amount = money(wallet.balance, wallet.currency);
+    const full = !other && hasMoney;
+    return dialog(id, `${other ? 'Leave' : 'Close'} ${wallet.nickname}?`, full ? html`
+      <p class="muted">There is still ${amount} in it. ${frozen ? 'Unfreeze it, and then move' : 'Move'} it to another wallet or send it to somebody first.</p>
+      ${!frozen && html`<a class="button button-wide after" href="${canExchange ? `exchange.html?from=${wallet.id}` : `transfers.html?wallet=${wallet.id}`}">${canExchange ? 'Move the money' : 'Send the money'}</a>`}` : html`
+      <form data-do="leave">
+        ${own(wallet)}
+        <input type="hidden" name="balance" value="${wallet.balance}">
+        <ul class="points">
+          ${other && html`<li>${hasMoney ? `The ${amount} in it stays with ${other.username}.` : `${other.username} keeps it.`}</li>
+          <li>You no longer see what happens in it, and can only come back with an invitation.</li>`}
+          ${invited && html`<li>${invited} can no longer join it.</li>`}
+          <li>Your cards for it are deleted, and so are your scheduled transfers and planned exchanges with it. Your requests for money into it end.</li>
+          <li>What you have paid stays in your activity.</li>
+        </ul>
+        <button class="button button-danger button-wide after" type="submit">${other ? 'Leave wallet' : 'Close wallet'}</button>
+      </form>`);
+  }
+
+  function card(wallet, user) {
     const frozen = wallet.status !== 'ACTIVE';
     const add = `add-${wallet.id}`;
     const rename = `rename-${wallet.id}`;
+    const inviting = `invite-${wallet.id}`;
+    const leaving = `leave-${wallet.id}`;
     const aside = besideWallet(wallet);
-    const rows = latestOfWallet(wallet, LATEST_PER_WALLET).map((transaction) => movementOf(transaction));
+    const other = otherIn(wallet, user.id);
+    const invited = invitedTo(wallet);
+    const alone = wallet.sharedOn && !other && !invited;
+    const rows = latestOfWallet(user, wallet, LATEST_PER_WALLET).map((transaction) => movementOf(transaction));
 
     return html`
-      <section class="panel wallet${frozen && ' wallet-frozen'}" aria-labelledby="name-${wallet.id}">
+      <section class="panel wallet${frozen && ' wallet-frozen'}" ${wallet.sharedOn && html`id="${wallet.id}"`} aria-labelledby="name-${wallet.id}">
         <div class="wallet-head">
           <span class="avatar tone-${tone(wallet.currency)}" aria-hidden="true">${wallet.currency}</span>
-          <h2 id="name-${wallet.id}">${wallet.nickname}</h2>
-          ${wallet.main && html`<span class="badge badge-iris">Main</span>`}
-          ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
+          <div class="wallet-name">
+            <h2 id="name-${wallet.id}">${wallet.nickname}</h2>
+            ${wallet.main && html`<span class="badge badge-iris">Main</span>`}
+            ${wallet.sharedOn && html`<span class="badge">${icon('users')}For two</span>`}
+            ${frozen && html`<span class="badge">${icon('snowflake')}Frozen</span>`}
+          </div>
           <details class="menu">
             <summary class="icon-button" aria-label="More for ${wallet.nickname}">${icon('ellipsis')}</summary>
             <div class="menu-panel">
               <a href="statement.html?wallet=${wallet.id}">${icon('file-text')}Statement</a>
               <button type="button" data-open="${rename}">${icon('pencil')}Rename</button>
-              ${!wallet.main && !frozen && html`<form data-do="main">${own(wallet)}<button type="submit">${icon('star')}Make it my main wallet</button></form>`}
+              ${!wallet.main && !frozen && !wallet.sharedOn && html`<form data-do="main">${own(wallet)}<button type="submit">${icon('star')}Make it my main wallet</button></form>`}
               ${!frozen && html`<form data-do="freeze">${own(wallet)}<button type="submit">${icon('snowflake')}Freeze</button></form>`}
+              ${invited && html`<form data-do="withdraw">${own(wallet)}<button type="submit">${icon('x')}Take back the invitation</button></form>`}
+              ${wallet.sharedOn && html`<button type="button" data-open="${leaving}">${icon(other ? 'log-out' : 'trash-2')}${other ? 'Leave' : 'Close'}</button>`}
             </div>
           </details>
         </div>
@@ -65,6 +118,13 @@
           <p class="wallet-balance num" style="--length: ${money(wallet.balance, wallet.currency).length}"><span>${major(wallet.balance, wallet.currency)}</span><span class="minor">${minor(wallet.balance, wallet.currency)}</span></p>
           ${aside > 0 && html`<p><a href="pockets.html">${money(aside, wallet.currency)} more in pockets</a></p>`}
         </div>
+
+        ${wallet.sharedOn && html`
+          <div class="wallet-people">
+            ${other && avatar(other.username)}
+            <p>${other ? `Shared with ${other.username}.` : invited ? `${invited} is invited and has not answered yet.` : 'Only you are in it.'}</p>
+            ${alone && html`<button class="button button-soft button-small" type="button" data-open="${inviting}" aria-label="Invite somebody to ${wallet.nickname}">Invite</button>`}
+          </div>`}
 
         ${frozen ? html`<form class="button-row" data-do="unfreeze">${own(wallet)}<button class="button button-small" type="submit">Unfreeze</button></form>` : html`
           <div class="button-row">
@@ -75,7 +135,7 @@
 
         <div class="wallet-latest">
           ${rows.length > 0
-            ? html`<div class="rows">${rows.map((row) => movement(row, date(row.createdOn)))}</div>
+            ? html`<div class="rows">${rows.map((row) => movement(row, shortDate(row.createdOn)))}</div>
                 <a class="more-link" href="transactions.html?wallet=${wallet.id}">See all activity</a>`
             : html`<p class="muted">Nothing has moved in this wallet yet.</p>`}
         </div>
@@ -97,32 +157,54 @@
             ${textField(rename, 'nickname', 'Name', wallet.nickname, NAMES, 30)}
             <button class="button button-wide" type="submit">Save name</button>
           </form>`)}
+
+        ${alone && dialog(inviting, `Invite somebody to ${wallet.nickname}`, html`
+          <form class="form" data-do="invite" novalidate>
+            ${own(wallet)}
+            ${partnerField(inviting, user)}
+            <button class="button button-wide" type="submit">Invite</button>
+          </form>`)}
+
+        ${wallet.sharedOn && leaveDialog(leaving, wallet, other, invited, frozen)}
       </section>`;
   }
 
   page('Wallets', 'wallets', (user) => {
     const wallets = walletsOf(user.id);
+    const shared = sharedWalletOf(user);
+    const count = wallets.length - (shared ? 1 : 0);
+    const invitations = invitationsOf(user);
     const plan = planOf(user.id);
     const canOpen = canOpenWallet(user.id);
 
     return html`
       ${walletTabs('wallets')}
+      ${invitations.length > 0 && html`
+        <section class="panel" aria-labelledby="invitations">
+          <div class="panel-head"><h2 id="invitations">Invitations</h2></div>
+          <div class="rows">${invitations.map((one) => invitation(one, shared))}</div>
+          <p class="hint">${shared ? `You can be in one wallet for two at a time. ${otherIn(shared, user.id) ? 'Leave' : 'Close'} ${shared.nickname} before you join another.`
+            : 'You both see what happens in it from the moment you join, and each of you can use all of its money. Share one only with somebody you trust.'}</p>
+        </section>`}
       <div class="wallets">
-        ${wallets.map(card)}
+        ${wallets.map((wallet) => card(wallet, user))}
         <section class="wallet-more">
           ${icon('wallet')}
-          <p>${wallets.length === 1 ? '1 wallet' : `${wallets.length} wallets`} open. Your ${plan.name} plan includes ${walletLimitLabel(plan)}.</p>
+          <p>${count === 1 ? '1 wallet' : `${count} wallets`} open. Your ${plan.name} plan includes ${walletLimitLabel(plan)}, and one for two people.</p>
           ${canOpen && html`<button class="button button-soft" type="button" data-open="open-wallet">Open another wallet</button>`}
+          ${!shared && html`<button class="button button-soft" type="button" data-open="open-shared">Open a wallet for two</button>`}
           ${!canOpen && plan.type !== 'ULTIMATE' && html`<a class="button button-soft" href="subscriptions.html">See larger plans</a>`}
           ${canOpen && dialog('open-wallet', 'Open another wallet', html`
             <form class="form" data-do="open" novalidate>
               ${textField('open-wallet', 'nickname', 'Name', '', NAMES, 30)}
-              <div class="field">
-                <label for="open-wallet-currency">Currency</label>
-                <select class="input" id="open-wallet-currency" name="currency">
-                  ${CURRENCIES.map((currency) => html`<option value="${currency}">${currencyName(currency)}</option>`)}
-                </select>
-              </div>
+              ${currencyField('open-wallet', 'Currency', 'EUR')}
+              <button class="button button-wide" type="submit">Open wallet</button>
+            </form>`)}
+          ${!shared && dialog('open-shared', 'Open a wallet for two', html`
+            <form class="form" data-do="open-shared" novalidate>
+              ${textField('open-shared', 'nickname', 'Name', '', 'Household, holiday, rent', 30)}
+              ${currencyField('open-shared', 'Currency', 'EUR')}
+              ${partnerField('open-shared', user)}
               <button class="button button-wide" type="submit">Open wallet</button>
             </form>`)}
         </section>
@@ -144,6 +226,44 @@
       const problem = nameProblem(nickname, 'Give the wallet a name');
       const result = problem ? { error: problem } : openWallet(currentUser(), nickname, currency);
       return result.error ? { nickname: result.error } : refresh(`${nickname} is open.`);
+    },
+    // The checks of SharedWalletRequest, then SharedWalletService.open.
+    'open-shared'({ nickname, currency, username }) {
+      const errors = {
+        ...(nameProblem(nickname, 'Give the wallet a name') && { nickname: nameProblem(nickname, 'Give the wallet a name') }),
+        ...(!username && { username: 'Enter the username of the person you want to share it with' }),
+      };
+      if (Object.keys(errors).length > 0) {
+        return errors;
+      }
+      const { person, field, error } = openShared(currentUser(), { nickname, currency, username });
+      if (error) {
+        return field ? { [field]: error } : problemWith(error);
+      }
+      return refresh(`${nickname} is open, and ${person.username} is invited.`);
+    },
+    invite({ wallet: walletId, username }) {
+      if (!username) {
+        return { username: 'Enter the username of the person you want to invite' };
+      }
+      const { wallet, person, error } = invite(currentUser(), walletId, username);
+      return error ? { username: error } : refresh(`${person.username} is invited to ${wallet.nickname}.`);
+    },
+    withdraw({ wallet }) {
+      const { person, error } = withdraw(currentUser(), wallet);
+      return error ? problemWith(error) : refresh(`The invitation to ${person.username} is withdrawn.`);
+    },
+    join({ wallet: walletId }) {
+      const { wallet, other, error } = join(currentUser(), walletId);
+      return error ? problemWith(error) : refresh(`You share ${wallet.nickname} with ${other.username} now.`);
+    },
+    decline({ wallet: walletId }) {
+      const { wallet, error } = declineInvitation(currentUser(), walletId);
+      return error ? problemWith(error) : refresh(`You declined the invitation to ${wallet.nickname}.`);
+    },
+    leave({ wallet: walletId, balance }) {
+      const { wallet, alone, error } = leave(currentUser(), walletId, Number(balance));
+      return error ? problemWith(error) : refresh(alone ? `${wallet.nickname} is closed.` : `You have left ${wallet.nickname}.`);
     },
     rename({ wallet, nickname }) {
       const problem = nameProblem(nickname, 'Give the wallet a name');
@@ -167,6 +287,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.31.1" defer></script>
+<script src="js/app.js?v=2.32.0" defer></script>
 </body>
 </html>

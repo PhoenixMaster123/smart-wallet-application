@@ -419,6 +419,15 @@ button.row {
   color: var(--loss);
 }
 
+/* Who has paid and when is said in full, also where there is little room. */
+.row-text .row-by {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 /* A row that leads nowhere is the only place for what it says. */
 .row:not(a, button) .row-text > :not(strong) {
   overflow-wrap: anywhere;
@@ -1758,7 +1767,17 @@ html:not(.can-share) [data-share] {
   opacity: 1;
 }
 
-.wallet-head h2 {
+/* A long name has the line for itself, and the badges go below it. */
+.wallet-name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.wallet-name h2 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1766,7 +1785,28 @@ html:not(.can-share) [data-share] {
 }
 
 .wallet-head .menu {
-  margin: 0 -10px 0 auto;
+  margin-right: -10px;
+}
+
+/* Who else is in a wallet for two. */
+.wallet-people {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -8px;
+}
+
+.wallet-people .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: .6875rem;
+}
+
+.wallet-people p {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
 }
 
 .wallet-latest {

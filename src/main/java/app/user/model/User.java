@@ -24,6 +24,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 @Getter
 @Setter
@@ -77,8 +79,24 @@ public class User {
 
     @Builder.Default
     @OneToMany(fetch = FetchType.EAGER, mappedBy = "owner")
-    @OrderBy("main DESC, createdOn ASC")
+    @OrderBy("main DESC, sharedOn ASC, createdOn ASC")
     private List<Wallet> wallets = new ArrayList<>();
+
+    /** What somebody else has opened for the two of them. */
+    @Builder.Default
+    @OneToMany(fetch = FetchType.EAGER, mappedBy = "partner")
+    private List<Wallet> joined = new ArrayList<>();
+
+    /** Every wallet this user can use: the main one first, and at the end what they share with somebody. */
+    public List<Wallet> getWallets() {
+        return joined == null || joined.isEmpty() ? wallets
+                : Stream.concat(wallets.stream(), joined.stream()).toList();
+    }
+
+    /** Those that nobody else can use. */
+    public List<Wallet> getOwnWallets() {
+        return wallets.stream().filter(Predicate.not(Wallet::isShared)).toList();
+    }
 
     /** The plan the user is on: the newest subscription comes first. */
     public SubscriptionType getPlan() {
@@ -96,6 +114,6 @@ public class User {
     }
 
     public boolean isMultiCurrency() {
-        return wallets.stream().map(Wallet::getCurrency).distinct().count() > 1;
+        return getWallets().stream().map(Wallet::getCurrency).distinct().count() > 1;
     }
 }

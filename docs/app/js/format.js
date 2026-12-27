@@ -1,7 +1,7 @@
 // How the pages write money, names and dates: app.web.view.ViewFormat in
 // JavaScript, so an amount reads the same in the demo as in the application.
 
-import { hidesAmounts } from './store.js?v=2.31.1';
+import { hidesAmounts } from './store.js?v=2.32.0';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];

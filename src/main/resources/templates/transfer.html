@@ -58,7 +58,7 @@
                 <h2>Latest transfers</h2>
             </div>
             <div class="rows">
-                <th:block th:each="row : ${latest}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.date(row.createdOn)})}"></a></th:block>
+                <th:block th:each="row : ${latest}"><a th:replace="~{fragments/parts :: movement(${row}, ${@format.shortDate(row.createdOn)})}"></a></th:block>
             </div>
         </section>
     </div>

@@ -9,9 +9,9 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.31.1';
-import { convert, quote, rateOf } from './rates.js?v=2.31.1';
-import { divide } from './split.js?v=2.31.1';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.32.0';
+import { convert, quote, rateOf } from './rates.js?v=2.32.0';
+import { divide } from './split.js?v=2.32.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -163,6 +163,35 @@ const BASE_WALLETS = [
     createdOn: '2024-12-11T21:09:00',
     updatedOn: '2024-12-11T21:09:00',
   },
+  // For two people: the example shares this one, and somebody is invited to the other one
+  {
+    id: '2f9d4c18-6b3a-4e75-a0c2-8d1e7b5f3a96',
+    ownerId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    partnerId: '9c8d7e6f-5a4b-3c2d-1e0f-9a8b7c6d5e4f',
+    nickname: 'Household',
+    status: 'ACTIVE',
+    balance: 0.00,
+    currency: 'EUR',
+    main: false,
+    createdOn: localIso(at(23, 18, 5)),
+    sharedOn: localIso(at(23, 18, 5)),
+    partnerSince: localIso(at(23, 19, 30)),
+    updatedOn: localIso(at(23, 19, 30)),
+  },
+  {
+    id: '3a0e5d29-7c4b-4f86-b1d3-9e2f8c6a4ba7',
+    ownerId: 'b7e2d0a4-6c19-4f53-8a7b-2e9f4c6d1a85',
+    invitedId: '3f76daea-f0ea-4654-be8c-905c31ff7eb8',
+    invitedOn: localIso(at(2, 9, 10)),
+    nickname: 'Garden',
+    status: 'ACTIVE',
+    balance: 0.00,
+    currency: 'USD',
+    main: false,
+    createdOn: localIso(at(2, 9, 10)),
+    sharedOn: localIso(at(2, 9, 10)),
+    updatedOn: localIso(at(2, 9, 10)),
+  },
 ];
 
 export const SEED_CARDS = [
@@ -201,6 +230,18 @@ export const SEED_CARDS = [
     singleUse: true,
     monthlyLimit: null,
     createdOn: localIso(at(25, 20, 10)),
+  },
+  {
+    id: 'c3dae415-7eb6-4c29-94a8-a15fce9306d4',
+    ownerId: '9c8d7e6f-5a4b-3c2d-1e0f-9a8b7c6d5e4f',
+    walletId: '2f9d4c18-6b3a-4e75-a0c2-8d1e7b5f3a96',
+    name: 'Household',
+    lastFour: '3305',
+    colour: 'Ocean',
+    status: 'ACTIVE',
+    singleUse: false,
+    monthlyLimit: null,
+    createdOn: localIso(at(22, 8, 40)),
   },
 ];
 
@@ -274,7 +315,8 @@ const BASE_MEMBERS = [
  * takes its money from the wallet it belongs to. From ROUND_UPS on, the card
  * payments from that wallet are rounded up into the pocket. A SHARE comes from
  * somebody who saves in it as well: they send it to the owner, and it goes on
- * into the pocket.
+ * into the pocket. With the name of a wallet, it is not the first one in that
+ * currency but the one for two people.
  */
 const SEED_LEDGER = [
   { daysAgo: 56, hour: 9, minute: 12, kind: 'TOP_UP', to: 'example', amount: 250.00 },
@@ -300,6 +342,8 @@ const SEED_LEDGER = [
   { daysAgo: 26, hour: 17, minute: 33, kind: 'TOP_UP', to: 'example', amount: 210.00 },
   { daysAgo: 25, hour: 20, minute: 15, kind: 'PAYMENT', card: '0937', shop: 'Paper & Pen', category: 'SHOPPING', amount: 39.90 },
   { daysAgo: 24, hour: 9, minute: 35, kind: 'POCKET', pocket: 'Rainy day', amount: 25.00 },
+  { daysAgo: 23, hour: 18, minute: 12, kind: 'TOP_UP', to: 'example', wallet: 'Household', amount: 80.00 },
+  { daysAgo: 22, hour: 8, minute: 35, kind: 'TOP_UP', to: 'ivan123', wallet: 'Household', amount: 80.00 },
   { daysAgo: 22, hour: 20, minute: 14, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 33.20 },
   { daysAgo: 21, hour: 17, minute: 22, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 31.85 },
   { daysAgo: 20, hour: 0, minute: 10, kind: 'RENEWAL', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
@@ -307,6 +351,7 @@ const SEED_LEDGER = [
   { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
   { daysAgo: 17, hour: 0, minute: 10, kind: 'RENEWAL', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 15, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum', scheduled: true },
+  { daysAgo: 14, hour: 18, minute: 30, kind: 'PAYMENT', card: '3305', shop: 'Town Energy', category: 'BILLS', amount: 46.20 },
   { daysAgo: 13, hour: 12, minute: 15, kind: 'EXCHANGE', from: 'example', to: 'USD', amount: 80.00, feePerMille: 5 },
   { daysAgo: 12, hour: 8, minute: 5, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00 },
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 120.00 },
@@ -314,11 +359,13 @@ const SEED_LEDGER = [
   { daysAgo: 10, hour: 0, minute: 10, kind: 'RENEWAL', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 9, hour: 19, minute: 15, kind: 'POCKET', pocket: 'Weekend in the mountains', amount: 60.00 },
   { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill', scheduled: true, chosenCategory: 'BILLS' },
+  { daysAgo: 7, hour: 17, minute: 55, kind: 'TRANSFER', from: 'example', to: 'Vik1234', wallet: 'Household', amount: 28.50, note: 'Paint for the kitchen' },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 0, minute: 12, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00, recurring: 'WEEKLY' },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
   { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
   { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00, note: 'Taxi' },
+  { daysAgo: 3, hour: 18, minute: 20, kind: 'PAYMENT', card: '3305', shop: 'Corner Market', category: 'GROCERIES', amount: 12.60 },
   { daysAgo: 2, hour: 12, minute: 45, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 14.20 },
   { daysAgo: 2, hour: 16, minute: 21, kind: 'TRANSFER', from: 'admin', to: 'Vik1234', amount: 35.00 },
   { daysAgo: 1, hour: 10, minute: 24, kind: 'PAYMENT', card: '7306', shop: 'Skyline Travel', category: 'TRAVEL', amount: 320.00, declined: 'Not enough funds' },
@@ -340,21 +387,20 @@ function buildRegistry() {
   const members = structuredClone(BASE_MEMBERS);
   const transactions = [];
 
-  const walletFor = (username, currency = 'EUR') => {
-    const user = SEED_USERS.find((u) => u.username === username);
-    return wallets.find((w) => w.ownerId === user.id && w.currency === currency);
-  };
+  const idOf = (username) => SEED_USERS.find((u) => u.username === username).id;
+  const walletFor = (username, currency = 'EUR', name = null) => wallets.find((w) => (
+    name === null ? w.ownerId === idOf(username) && w.currency === currency : w.nickname === name));
 
-  const record = (wallet, moment, type, amount, purpose, failureReason = null) => {
+  const record = (wallet, moment, type, amount, purpose, failureReason = null, personId = wallet.ownerId) => {
     const incoming = type === 'DEPOSIT';
     if (failureReason === null) {
       wallet.balance = round(wallet.balance + (incoming ? amount : -amount));
       wallet.updatedOn = localIso(moment);
     }
 
-    transactions.push({
+    const transaction = {
       id: seedId(transactions.length + 1),
-      ownerId: wallet.ownerId,
+      ownerId: personId,
       sender: incoming ? SMART_WALLET_IDENTIFIER : wallet.id,
       receiver: incoming ? wallet.id : SMART_WALLET_IDENTIFIER,
       amount,
@@ -365,7 +411,18 @@ function buildRegistry() {
       status: failureReason === null ? 'SUCCEEDED' : 'FAILED',
       createdOn: localIso(moment),
       balanceLeft: wallet.balance,
-    });
+    };
+    transactions.push(transaction);
+
+    // Whoever shares the wallet by then has it in their activity as well
+    if (wallet.partnerId && transaction.createdOn >= wallet.partnerSince) {
+      transactions.push({
+        ...transaction,
+        id: seedId(transactions.length + 1),
+        ownerId: personId === wallet.ownerId ? wallet.partnerId : wallet.ownerId,
+        madeBy: SEED_USERS.find(({ id }) => id === personId).username,
+      });
+    }
   };
 
   const intoPocket = (pocket, moment, amount) => {
@@ -378,8 +435,8 @@ function buildRegistry() {
     const moment = at(event.daysAgo, event.hour, event.minute);
 
     if (event.kind === 'TOP_UP') {
-      record(walletFor(event.to), moment, 'DEPOSIT', event.amount,
-        { description: `Top-up ${event.amount.toFixed(2)} EUR`, category: 'TOP_UP' });
+      record(walletFor(event.to, 'EUR', event.wallet), moment, 'DEPOSIT', event.amount,
+        { description: `Top-up ${event.amount.toFixed(2)} EUR`, category: 'TOP_UP' }, null, idOf(event.to));
       continue;
     }
 
@@ -392,7 +449,7 @@ function buildRegistry() {
     }
 
     if (event.kind === 'PAYMENT') {
-      const { id, name, lastFour, walletId } = SEED_CARDS.find((card) => card.lastFour === event.card);
+      const { id, name, lastFour, walletId, ownerId } = SEED_CARDS.find((card) => card.lastFour === event.card);
       const wallet = wallets.find((own) => own.id === walletId);
       record(wallet, moment, 'WITHDRAWAL', event.amount, {
         description: `Card payment at ${event.shop}`,
@@ -400,7 +457,7 @@ function buildRegistry() {
         counterparty: event.shop,
         card: { id, name, lastFour },
         recurring: event.recurring,
-      }, event.declined);
+      }, event.declined, ownerId);
 
       const pocket = pockets.find((own) => own.id === wallet.roundUpsInto);
       const change = round(Math.ceil(event.amount) - event.amount);
@@ -471,9 +528,9 @@ function buildRegistry() {
       category: 'TRANSFER',
       note: event.note,
     };
-    record(walletFor(event.from, currency), moment, 'WITHDRAWAL', event.amount,
+    record(walletFor(event.from, currency, event.wallet), moment, 'WITHDRAWAL', event.amount,
       { ...purpose, counterparty: event.to, conversion: conversion(arriving, 'EUR'), scheduled: event.scheduled,
-        chosenCategory: event.chosenCategory });
+        chosenCategory: event.chosenCategory }, null, idOf(event.from));
     record(walletFor(event.to), moment, 'DEPOSIT', arriving,
       { ...purpose, counterparty: event.from, conversion: conversion(event.amount, currency) });
   }

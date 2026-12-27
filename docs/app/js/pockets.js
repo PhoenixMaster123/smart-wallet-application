@@ -2,14 +2,14 @@
 
 import {
   canBeSent, charge, credit, localIso, nowIso, persist, rows, transfer, uuid, walletsOf,
-} from './store.js?v=2.31.1';
+} from './store.js?v=2.32.0';
 import {
   hasMoney, membersOf, ofOwner, owedBy, ownerOf, personOf, takeFrom,
-} from './pocket-members.js?v=2.31.1';
-import { inEuro } from './rates.js?v=2.31.1';
-import { reachProblem } from './dates.js?v=2.31.1';
-import { exact } from './format.js?v=2.31.1';
-import { tell } from './notifications.js?v=2.31.1';
+} from './pocket-members.js?v=2.32.0';
+import { inEuro } from './rates.js?v=2.32.0';
+import { reachProblem } from './dates.js?v=2.32.0';
+import { exact } from './format.js?v=2.32.0';
+import { tell } from './notifications.js?v=2.32.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -105,6 +105,9 @@ export function createPocket(user, { name, wallet, targetAmount, targetDate }) {
   if (!from) {
     return { field: 'wallet', error: 'Choose a wallet' };
   }
+  if (from.sharedOn) {
+    return { field: 'wallet', error: 'A pocket belongs to one person. Choose a wallet of your own.' };
+  }
   if (frozen(from)) {
     return { field: 'wallet', error: frozen(from) };
   }
@@ -180,7 +183,7 @@ export function takeOut(user, pocketId, amount) {
     detail: `${exact(member.remaining, wallet.currency)} of yours is still in it.`,
     link: 'pockets.html',
   }));
-  credit(wallet.id, amount, purpose(pocket, 'From'));
+  credit(user, wallet.id, amount, purpose(pocket, 'From'));
   return { pocket, wallet };
 }
 
@@ -242,7 +245,7 @@ function returnMoney(pocket, amount, owed) {
     if (frozen(wallet)) {
       return frozen(wallet);
     }
-    credit(wallet.id, amount, purpose(pocket, 'From'));
+    credit(ownerOf(pocket), wallet.id, amount, purpose(pocket, 'From'));
   }
   owed.forEach((member) => transfer(ownerOf(pocket), wallet.id, personOf(member).username, member.remaining, `From ${pocket.name}`));
   return null;

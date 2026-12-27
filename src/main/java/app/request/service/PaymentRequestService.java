@@ -178,7 +178,7 @@ public class PaymentRequestService {
         exchangeRates.requireShown(form.getRatesDate(), into.getCurrency(), from.getCurrency(), "wallet");
 
         Transaction payment = walletService.payInto(
-                into, request.getAmount(), payer, from.getId(), request.getNote());
+                request.getRequester(), into, request.getAmount(), payer, from.getId(), request.getNote());
         answer(request, PaymentRequestStatus.PAID);
 
         return payment;
@@ -201,6 +201,13 @@ public class PaymentRequestService {
         requestRepository.lockOpen(userId).forEach(request -> answer(request,
                 request.getPayer().getId().equals(userId)
                         ? PaymentRequestStatus.DECLINED : PaymentRequestStatus.CANCELLED));
+    }
+
+    /** For somebody who leaves a wallet that they have shared: nothing should arrive there for them any more. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelAllInto(UUID requesterId, UUID walletId) {
+        requestRepository.findOpenInto(walletId, requesterId)
+                .forEach(requestId -> end(requestId, PaymentRequestStatus.CANCELLED));
     }
 
     /** Until the transaction ends, nobody can answer the request. */
