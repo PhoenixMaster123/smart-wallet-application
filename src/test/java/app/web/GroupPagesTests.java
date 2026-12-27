@@ -146,6 +146,11 @@ class GroupPagesTests extends SignedInPages {
                 .param("wallet", into.getId().toString());
     }
 
+    private MockHttpServletRequestBuilder payRequest(RequestEntry request) {
+        return post("/requests/" + request.id() + "/payment").param("wallet", walletOf(boris).getId().toString())
+                .param("ratesDate", RATES_DATE);
+    }
+
     private MockHttpServletRequestBuilder paidInCash(User by, String amount) {
         return post("/groups/" + vienna + "/members/" + member(by) + "/settled").param("amount", amount);
     }
@@ -719,15 +724,12 @@ class GroupPagesTests extends SignedInPages {
         assertThat(text(page("/requests", boris))).contains("anna2026", "“Vienna”", "€5.00");
 
         RequestEntry request = requestService.getOpen(boris.getId()).get(0);
-        send(post("/requests/" + request.id() + "/payment").param("wallet", walletOf(boris).getId().toString())
-                .param("ratesDate", RATES_DATE), boris);
+        send(payRequest(request), boris);
 
         assertThat(inWallet(anna)).isEqualByComparingTo("25.00");
         assertThat(debts()).containsExactly("clara_m-anna2026 5.00");
         assertThat(group(clara)).contains("boris99 paid anna2026 Settled");
-        assertThat(sendAndFollow(post("/requests/" + request.id() + "/payment")
-                .param("wallet", walletOf(boris).getId().toString()).param("ratesDate", RATES_DATE), boris))
-                .contains("This request has already been paid.");
+        assertThat(sendAndFollow(payRequest(request), boris)).contains("This request has already been paid.");
     }
 
     @Test
@@ -790,6 +792,37 @@ class GroupPagesTests extends SignedInPages {
                 .containsExactly("Taken back");
         assertThat(inWallet(boris)).isEqualByComparingTo("12.00");
         assertThat(debts()).containsExactly("clara_m-anna2026 5.00");
+    }
+
+    @Test
+    @DisplayName("Nobody pays a request for more than they still owe, for example because the bill was deleted")
+    void whenLessIsOwedThanWasAskedFor_thenTheRequestCannotBePaid() throws Exception {
+        send(bill("15", "Dinner", anna, anna, boris, clara), anna);
+        send(ask(boris, "5.00", walletOf(anna)), anna);
+        send(remove("Dinner"), anna);
+        MockHttpServletRequestBuilder payment = payRequest(requestService.getOpen(boris.getId()).get(0));
+        assertThat(sendAndFollow(payment, boris)).contains("The amounts in Vienna have changed. Look at them again.");
+
+        send(bill("4.99", "Coffee", anna, boris), anna);
+        assertThat(sendAndFollow(payment, boris)).contains("The amounts in Vienna have changed. Look at them again.");
+
+        assertThat(debts()).containsExactly("boris99-anna2026 4.99");
+        assertThat(inWallet(boris)).isEqualByComparingTo("20.00");
+        assertThat(requestService.getOpen(boris.getId())).hasSize(1);
+        assertThat(statusOf(payment, clara)).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("If more has come up since then, a request can still be paid, and the rest is left")
+    void whenMoreIsOwedThanWasAskedFor_thenTheRequestCanBePaid() throws Exception {
+        send(bill("15", "Dinner", anna, anna, boris, clara), anna);
+        send(ask(boris, "5.00", walletOf(anna)), anna);
+        send(bill("3", "Coffee", anna, boris), anna);
+
+        send(payRequest(requestService.getOpen(boris.getId()).get(0)), boris);
+
+        assertThat(inWallet(boris)).isEqualByComparingTo("15.00");
+        assertThat(debts()).containsExactlyInAnyOrder("clara_m-anna2026 5.00", "boris99-anna2026 3.00");
     }
 
     @Test

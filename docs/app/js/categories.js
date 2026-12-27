@@ -1,7 +1,7 @@
 // CategoryService of the application: people decide what their payments count for.
 
-import { allLike, persist, rows } from './store.js?v=2.31.0';
-import { SPENDING } from './budgets.js?v=2.31.0';
+import { allLike, persist, rows } from './store.js?v=2.31.1';
+import { SPENDING } from './budgets.js?v=2.31.1';
 
 /** Only money that was spent counts for something. */
 export function canChange({ type, status, category }) {

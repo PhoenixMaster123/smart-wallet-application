@@ -2,14 +2,14 @@
 
 import {
   canBeSent, charge, credit, localIso, nowIso, persist, rows, transfer, uuid, walletsOf,
-} from './store.js?v=2.31.0';
+} from './store.js?v=2.31.1';
 import {
   hasMoney, membersOf, ofOwner, owedBy, ownerOf, personOf, takeFrom,
-} from './pocket-members.js?v=2.31.0';
-import { inEuro } from './rates.js?v=2.31.0';
-import { reachProblem } from './dates.js?v=2.31.0';
-import { exact } from './format.js?v=2.31.0';
-import { tell } from './notifications.js?v=2.31.0';
+} from './pocket-members.js?v=2.31.1';
+import { inEuro } from './rates.js?v=2.31.1';
+import { reachProblem } from './dates.js?v=2.31.1';
+import { exact } from './format.js?v=2.31.1';
+import { tell } from './notifications.js?v=2.31.1';
 
 const cents = (amount) => Math.round(amount * 100);
 

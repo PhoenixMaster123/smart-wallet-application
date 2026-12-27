@@ -3,10 +3,10 @@
 
 import {
   nowIso, persist, planOf, rows, uuid, walletsOf,
-} from './store.js?v=2.31.0';
-import { quote, rateOf } from './rates.js?v=2.31.0';
-import { rateNumber } from './format.js?v=2.31.0';
-import { move } from './exchange.js?v=2.31.0';
+} from './store.js?v=2.31.1';
+import { quote, rateOf } from './rates.js?v=2.31.1';
+import { rateNumber } from './format.js?v=2.31.1';
+import { move } from './exchange.js?v=2.31.1';
 
 const LIMIT = 10;
 
