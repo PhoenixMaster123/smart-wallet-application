@@ -229,6 +229,9 @@ What does not have to be locked first is deleted by its own package when it hear
 `AccountClosed`. Open requests end, and so do transfers that others have scheduled to this
 account. They are told about it.
 
+Whoever saves in a pocket of somebody else leaves it. What is still theirs in it belongs to
+the owner of the pocket from then on, and the page tells them beforehand how to get it back.
+
 Payments stay, because the other side needs them, too. The username stays with them, so
 nobody else can register it and be taken for its owner.
 
@@ -307,6 +310,21 @@ of its own that is linked to the payment. A whole amount has no change. The chan
 also go in 2, 3, 5 or 10 times, which every pocket remembers for itself. If too little
 is left in the wallet for it, the payment goes through and nothing is moved, also not
 the change once.
+
+Others can save in a pocket, too, if its owner invites them and they accept, ten people at
+most. All of its money counts as the owner's, and only the owner can take it out and close
+it. The page says so before anybody joins. The pocket remembers who has added how much, so
+nobody loses anything without seeing it:
+
+- What the owner has put in is used first. If that is not enough, the others share the rest
+  by how much they still have in it, exactly to the cent, and they are told about it.
+- When the pocket is closed, or somebody is removed, everybody gets back what is left of
+  theirs. If one of them cannot receive money at that moment, nothing changes at all.
+- Whoever leaves gets their money back at the end, or when the owner gives it back before.
+
+Money that somebody adds is an ordinary transfer to the owner, who puts it into the pocket
+at once, and it comes back the same way. So the statements of both explain every cent. The
+pocket is always locked first, so nobody can add anything to one that is being closed.
 
 ## Requests
 
@@ -413,7 +431,7 @@ Packages are organised by feature rather than by layer.
 | --- | --- |
 | `app.user`, `app.wallet`, `app.transaction`, `app.subscription` | Model, repository and service per feature |
 | `app.card` | Virtual cards that pay from a wallet, shops that charge them regularly, and shops that are blocked |
-| `app.pocket` | Money put aside from a wallet, by hand or regularly, with an optional target |
+| `app.pocket` | Money put aside from a wallet, by hand or regularly, alone or together with others |
 | `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.schedule` | Transfers that are made later, once or again and again |
 | `app.exchange` | Exchange rates, how they have moved, alerts, and moving money between a user's own wallets, at once or at a better rate |

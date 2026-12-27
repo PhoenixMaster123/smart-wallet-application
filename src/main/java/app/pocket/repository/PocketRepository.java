@@ -22,6 +22,12 @@ public interface PocketRepository extends JpaRepository<Pocket, UUID> {
     @Query("select pocket from Pocket pocket where pocket.owner.id = :ownerId order by pocket.id")
     List<Pocket> lockAllByOwnerId(UUID ownerId);
 
+    /** The pockets of one person and those that they save in with somebody else. */
+    @Query("select pocket.id from Pocket pocket where pocket.owner.id = :personId or pocket.id in"
+            + " (select member.pocket.id from PocketMember member where member.person.id = :personId)"
+            + " order by pocket.id")
+    List<UUID> findIdsAround(UUID personId);
+
     @Query("select pocket.id from Pocket pocket where pocket.saving.nextDate <= :today"
             + " order by pocket.saving.nextDate, pocket.createdOn")
     List<UUID> findDue(LocalDate today);
