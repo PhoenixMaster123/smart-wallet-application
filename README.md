@@ -290,8 +290,10 @@ amount is only what is missing. Dates that come during a pause are skipped.
 
 One pocket of each wallet can collect the change of card payments. A payment of €4.30
 then takes another €0.70 out of the wallet and puts it into the pocket, as a movement
-of its own that is linked to the payment. A whole amount has no change. If too little
-is left in the wallet for the change, the payment goes through without it.
+of its own that is linked to the payment. A whole amount has no change. The change can
+also go in 2, 3, 5 or 10 times, which every pocket remembers for itself. If too little
+is left in the wallet for it, the payment goes through and nothing is moved, also not
+the change once.
 
 ## Requests
 

@@ -3,11 +3,11 @@
 
 import {
   activeSubscriptionOf, nowIso, rows, signOut, uuid, walletsOf,
-} from './store.js?v=2.27.0';
-import { pocketsOf } from './pockets.js?v=2.27.0';
-import { tell } from './notifications.js?v=2.27.0';
-import { confirm } from './security.js?v=2.27.0';
-import { exact } from './format.js?v=2.27.0';
+} from './store.js?v=2.28.0';
+import { pocketsOf } from './pockets.js?v=2.28.0';
+import { tell } from './notifications.js?v=2.28.0';
+import { confirm } from './security.js?v=2.28.0';
+import { exact } from './format.js?v=2.28.0';
 
 const hasMoney = ({ balance }) => balance > 0;
 
