@@ -16,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -87,6 +88,10 @@ class RoundUpPagesTests extends SignedInPages {
 
     private static MockHttpServletRequestBuilder roundUps(Pocket pocket, boolean on) {
         return patch("/pockets/" + pocket.getId() + "/round-ups").param("on", String.valueOf(on));
+    }
+
+    private static MockHttpServletRequestBuilder times(Pocket pocket, String times) {
+        return patch("/pockets/" + pocket.getId() + "/round-ups/times").param("times", times);
     }
 
     private static MockHttpServletRequestBuilder pay(Card card, String amount) {
@@ -262,6 +267,108 @@ class RoundUpPagesTests extends SignedInPages {
 
         assertThat(pocket("Museum").getBalance()).isEqualByComparingTo("0.80");
         assertMoney("74.70", "0.70");
+    }
+
+    /* ----------------------------------------------------- more than once */
+
+    @ParameterizedTest
+    @DisplayName("The change can go in several times, for one more entry in the activity and not for several")
+    @CsvSource({"2, 12.30, 86.30, 1.40", "3, 12.01, 85.02, 2.97", "5, 0.50, 97.00, 2.50", "10, 12.99, 86.91, 0.10",
+            "10, 12, 88.00, 0.00"})
+    void whenTheChangeIsMultiplied_thenThatMuchGoesIn(String times, String price, String inWallet, String change)
+            throws Exception {
+        send(roundUps(holiday, true), anna);
+        send(times(holiday, times), anna);
+
+        String html = sendAndFollow(pay(card, price), anna);
+
+        assertMoney(inWallet, change);
+        assertThat(html).contains("Completed");
+        if (change.equals("0.00")) {
+            assertThat(roundUps()).isEmpty();
+        } else {
+            assertThat(html).contains("€" + change + " to Holiday");
+            assertThat(roundUps()).singleElement()
+                    .satisfies(entry -> assertThat(entry.getAmount()).isEqualByComparingTo(change));
+        }
+    }
+
+    @Test
+    @DisplayName("The page says with an example what a multiple means, and which one is chosen")
+    void whenAMultipleIsChosen_thenThePageExplainsIt() throws Exception {
+        assertThat(page("/pockets", anna)).contains("When you pay €4.30, another €0.70 goes in here.")
+                .doesNotContain("the change");
+
+        assertThat(sendAndFollow(roundUps(holiday, true), anna)).contains("1×", "2×", "3×", "5×", "10×")
+                .contains("When you pay €4.30, another €0.70 goes in here.")
+                .containsPattern("value=\"1\" aria-pressed=\"true\"");
+
+        assertThat(sendAndFollow(times(holiday, "3"), anna)).contains(
+                "Holiday now gets 3 times the change of card payments.",
+                "When you pay €4.30, another €2.10 goes in here, 3 times the change.",
+                "If there is too little left for it, you only pay the price.")
+                .containsPattern("value=\"3\" aria-pressed=\"true\"")
+                .containsPattern("value=\"1\" aria-pressed=\"false\"");
+        assertThat(page("/cards", anna))
+                .contains("3 times what is missing to the next whole amount goes into Holiday.");
+
+        assertThat(sendAndFollow(times(holiday, "1"), anna)).contains(
+                "Holiday now gets the change of card payments once.", "another €0.70 goes in here.");
+
+        // Whoever thinks about switching it on again wants to know what it would do
+        send(times(holiday, "5"), anna);
+        assertThat(sendAndFollow(roundUps(holiday, false), anna))
+                .contains("another €3.50 goes in here, 5 times the change.").doesNotContain("5×");
+    }
+
+    @Test
+    @DisplayName("A payment is never refused because of its round-up, and nothing in between is made up")
+    void whenThereIsNotEnoughForTheMultiple_thenOnlyThePriceIsPaid() throws Exception {
+        send(roundUps(holiday, true), anna);
+        send(times(holiday, "2"), anna);
+
+        assertThat(sendAndFollow(pay(card, "99.10"), anna)).contains("Completed").doesNotContain("Round-up", "Failed");
+
+        assertMoney("0.90", "0.00");
+        assertThat(roundUps()).isEmpty();
+        // Once would have been possible, twice is not: €0.40 of €0.30
+        assertThat(sendAndFollow(pay(card, "0.60"), anna)).contains("Completed").doesNotContain("Round-up");
+        assertMoney("0.30", "0.00");
+    }
+
+    @Test
+    @DisplayName("A pocket keeps its multiple, also while another one collects")
+    void whenTheSwitchMoves_thenEachPocketHasItsOwnMultiple() throws Exception {
+        Pocket rainyDay = createPocket(walletOf(anna), "Rainy day");
+        send(roundUps(holiday, true), anna);
+        send(times(holiday, "10"), anna);
+
+        assertThat(sendAndFollow(roundUps(rainyDay, true), anna)).containsPattern("value=\"1\" aria-pressed=\"true\"")
+                .doesNotContainPattern("value=\"10\" aria-pressed=\"true\"");
+        send(pay(card, "12.90"), anna);
+        assertThat(pocket("Rainy day").getBalance()).isEqualByComparingTo("0.10");
+
+        assertThat(sendAndFollow(roundUps(holiday, true), anna))
+                .containsPattern("value=\"10\" aria-pressed=\"true\"");
+        send(pay(card, "12.90"), anna);
+        assertThat(pocket("Holiday").getBalance()).isEqualByComparingTo("1.00");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "4", "1000"})
+    void whenTheMultipleIsNoneOfThose_thenNothingChanges(String times) throws Exception {
+        send(roundUps(holiday, true), anna);
+
+        assertThat(sendAndFollow(times(holiday, times), anna))
+                .contains("Choose 1, 2, 3, 5 or 10 times the change.")
+                .containsPattern("value=\"1\" aria-pressed=\"true\"");
+    }
+
+    @Test
+    void whenThePocketOfSomebodyElseGetsAMultiple_thenItIsNotFound() throws Exception {
+        assertThat(send(times(holiday, "3"), register("boris99")).getResponse().getStatus()).isEqualTo(404);
+
+        assertThat(sendAndFollow(roundUps(holiday, true), anna)).contains("another €0.70 goes in here.");
     }
 
     /* ----------------------------------------------------- where it does not count */

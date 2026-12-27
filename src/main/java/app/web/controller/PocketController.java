@@ -77,6 +77,7 @@ public class PocketController {
                 .filter(card -> card.getStatus() != CardStatus.USED)
                 .map(card -> card.getWallet().getId()).collect(Collectors.toSet()));
         modelAndView.addObject("frequencies", List.of(Frequency.WEEKLY, Frequency.MONTHLY));
+        modelAndView.addObject("roundUpTimes", Pocket.ROUND_UP_TIMES);
         modelAndView.addObject("today", today);
         modelAndView.addObject("tomorrow", today.plusDays(1));
 
@@ -128,6 +129,17 @@ public class PocketController {
 
             return on ? "Card payments from %s are now rounded up into %s.".formatted(wallet, pocket.getName())
                     : "Card payments from %s are no longer rounded up.".formatted(wallet);
+        });
+    }
+
+    @PatchMapping("/{id}/round-ups/times")
+    public String setRoundUpTimes(@PathVariable UUID id, @RequestParam int times,
+                                  @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
+        return dialogForms.press(redirectAttributes, PAGE, () -> {
+            String name = pocketService.setRoundUpTimes(signedIn(userData), id, times).getName();
+
+            return times == 1 ? "%s now gets the change of card payments once.".formatted(name)
+                    : "%s now gets %d times the change of card payments.".formatted(name, times);
         });
     }
 

@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Controller
@@ -77,7 +78,7 @@ public class CardController {
         modelAndView.addObject("wallets", user.getWallets());
         modelAndView.addObject("collecting", pocketService.getAll(user.getId()).stream()
                 .filter(Pocket::isCollecting)
-                .collect(Collectors.toMap(pocket -> pocket.getWallet().getId(), Pocket::getName)));
+                .collect(Collectors.toMap(pocket -> pocket.getWallet().getId(), Function.identity())));
         modelAndView.addObject("plan", user.getPlan());
         modelAndView.addObject("canCreate", cardService.canCreate(user));
         modelAndView.addObject("shops", Shop.values());

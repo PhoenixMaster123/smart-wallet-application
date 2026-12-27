@@ -816,20 +816,22 @@ a.row:hover {
   background: var(--track);
 }
 
-.segments a {
+.segments > * {
   flex: none;
   padding: 7px 16px;
+  border: 0;
   border-radius: var(--pill);
+  background: none;
   color: var(--ink-2);
   font-weight: 500;
   text-decoration: none;
 }
 
-.segments a:hover {
+.segments > :hover {
   color: var(--ink);
 }
 
-.segments a[aria-current] {
+.segments > :is([aria-current], [aria-pressed="true"]) {
   background: var(--surface);
   color: var(--ink);
 }
@@ -2026,6 +2028,11 @@ html:not(.can-share) [data-share] {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* All of them fit beside each other, also on the smallest phone */
+.times .segments > * {
+  padding-inline: 12px;
 }
 
 /* The buttons stay with the amount, and the rest is at the lower end of the card */
