@@ -8,23 +8,25 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.28.0"></script>
+  <script src="js/theme.js?v=2.29.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.28.0">
-  <link rel="stylesheet" href="css/base.css?v=2.28.0">
-  <link rel="stylesheet" href="css/components.css?v=2.28.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.28.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.29.0">
+  <link rel="stylesheet" href="css/base.css?v=2.29.0">
+  <link rel="stylesheet" href="css/components.css?v=2.29.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.29.0">
 <script type="module" blocking="render">
   import {
     countedFor, currentUser, dealingsAround, refresh, transactionById, transactionsOf, walletsOf, CATEGORIES,
-  } from './js/store.js?v=2.28.0';
+  } from './js/store.js?v=2.29.0';
   import {
     page, html, icon, amount, avatar, iconAvatar, movementOf, empty, dialog, onSubmit,
-  } from './js/ui.js?v=2.28.0';
-  import { date, dateTime, money, rateText } from './js/format.js?v=2.28.0';
-  import { SPENDING } from './js/budgets.js?v=2.28.0';
-  import { canChange, categoryForAll, changeAll, changeCategory } from './js/categories.js?v=2.28.0';
+  } from './js/ui.js?v=2.29.0';
+  import { date, dateTime, money, rateText } from './js/format.js?v=2.29.0';
+  import { SPENDING } from './js/budgets.js?v=2.29.0';
+  import { canChange, categoryForAll, changeAll, changeCategory } from './js/categories.js?v=2.29.0';
+  import { blockedShopsOf, setShopBlocked, shopOf } from './js/cards.js?v=2.29.0';
+  import { recurringOf } from './js/recurring.js?v=2.29.0';
 
   const shown = () => transactionById(new URLSearchParams(window.location.search).get('id'));
   const paidTo = ({ person, name }) => `All payments ${person ? 'to' : 'at'} ${name}`;
@@ -42,7 +44,9 @@
   }
 
   /** What there was with the same person or shop. */
-  function besideIt({ name, person, paid, received, payments, mixed, others }) {
+  function besideIt(user, shop, { name, person, paid, received, payments, mixed, others }) {
+    const isBlocked = blockedShopsOf(user).includes(shop);
+
     return html`
       <section class="panel">
         <div class="panel-head">
@@ -56,9 +60,13 @@
             : html`<div class="figure"><dt>Payments</dt><dd class="num">${payments}</dd></div>`}
         </dl>
         ${mixed && html`<p class="hint after">In euros, at the rates of those days.</p>`}
-        ${others.length > 0
-          ? html`<div class="rows after">${others.map((other) => earlier(movementOf(other)))}</div>`
-          : html`<p class="muted after">This is the first one.</p>`}
+        ${others.length === 0 && html`<p class="muted after">This is the first one.</p>`}
+        ${recurringOf(user).filter((contract) => contract.shop === shop).map(({ amount: price, currency, label, card, obstacle, nextDate }) => html`
+          <p class="after"><span>${money(price, currency)} ${label.toLowerCase()} with ${card.name} •• ${card.lastFour}, ${obstacle ? 'will be declined' : 'next'} on ${date(nextDate)}.</span> <a href="cards.html#recurring">Manage</a></p>`)}
+        ${others.length > 0 && html`<div class="rows after">${others.map((other) => earlier(movementOf(other)))}</div>`}
+        ${shop && html`
+          ${isBlocked && html`<p class="hint after">This shop is blocked. That stops its payments, not a contract with it.</p>`}
+          <form class="after" data-do="${isBlocked ? 'unblock' : 'block'}"><button class="button button-soft button-small" type="submit">${isBlocked ? 'Unblock this shop' : 'Block this shop'}</button></form>`}
       </section>`;
   }
 
@@ -142,12 +150,16 @@
             ${row.person && html`<a class="button button-soft" href="transfers.html?again=${encodeURIComponent(row.id)}">${row.failed ? 'Try again' : row.incoming ? 'Send money' : 'Send again'}</a>`}
           </div>
         </div>
-        ${dealings && besideIt(dealings)}
+        ${dealings && besideIt(user, shopOf(transaction), dealings)}
       </div>
       ${canChange(transaction) && categoryDialog(user, transaction, dealings)}`;
   });
 
+  const setBlocked = (blocked) => refresh(setShopBlocked(currentUser(), shopOf(shown()), blocked));
+
   onSubmit({
+    block: () => setBlocked(true),
+    unblock: () => setBlocked(false),
     change({ category, all }) {
       const transaction = shown();
       const { label } = CATEGORIES[category];
@@ -165,6 +177,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.28.0" defer></script>
+<script src="js/app.js?v=2.29.0" defer></script>
 </body>
 </html>
