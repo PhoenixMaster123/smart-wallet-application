@@ -1,7 +1,7 @@
 // GroupLedger of the application: who has paid what for whom in a group, and
 // what everybody gets back or owes.
 
-import { nowIso, persist, rows, uuid } from './store.js?v=2.31.0';
+import { nowIso, persist, rows, uuid } from './store.js?v=2.31.1';
 
 const cents = (amount) => Math.round(amount * 100);
 

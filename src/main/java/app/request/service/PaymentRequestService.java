@@ -172,7 +172,7 @@ public class PaymentRequestService {
     @Transactional
     public Transaction pay(User payer, UUID requestId, PayRequest form) {
 
-        PaymentRequest request = lockForPayer(payer, requestId);
+        PaymentRequest request = lockToPay(payer, requestId);
         Wallet into = request.getWallet();
         Wallet from = walletService.getOwn(payer, form.getWallet());
         exchangeRates.requireShown(form.getRatesDate(), into.getCurrency(), from.getCurrency(), "wallet");
@@ -186,7 +186,7 @@ public class PaymentRequestService {
 
     @Transactional
     public PaymentRequest decline(User payer, UUID requestId) {
-        return answer(lockForPayer(payer, requestId), PaymentRequestStatus.DECLINED);
+        return answer(lockToPay(payer, requestId), PaymentRequestStatus.DECLINED);
     }
 
     @Transactional
@@ -217,7 +217,9 @@ public class PaymentRequestService {
                 .ifPresent(request -> answer(request, status));
     }
 
-    private PaymentRequest lockForPayer(User payer, UUID requestId) {
+    /** A request that this person can still answer. Until the transaction ends, nobody else can. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PaymentRequest lockToPay(User payer, UUID requestId) {
         return requireOpen(requestRepository.lockByIdAndPayerId(requestId, payer.getId()), requestId);
     }
 
