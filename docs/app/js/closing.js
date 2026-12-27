@@ -3,13 +3,13 @@
 
 import {
   activeSubscriptionOf, nowIso, rows, signOut, uuid, walletsOf,
-} from './store.js?v=2.31.0';
-import { pocketsOf } from './pockets.js?v=2.31.0';
-import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.31.0';
-import { groupsOf, leaveAllGroups } from './groups.js?v=2.31.0';
-import { tell } from './notifications.js?v=2.31.0';
-import { confirm } from './security.js?v=2.31.0';
-import { exact } from './format.js?v=2.31.0';
+} from './store.js?v=2.31.1';
+import { pocketsOf } from './pockets.js?v=2.31.1';
+import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.31.1';
+import { groupsOf, leaveAllGroups } from './groups.js?v=2.31.1';
+import { tell } from './notifications.js?v=2.31.1';
+import { confirm } from './security.js?v=2.31.1';
+import { exact } from './format.js?v=2.31.1';
 
 const hasMoney = ({ balance }) => balance > 0;
 
