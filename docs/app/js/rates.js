@@ -43,6 +43,11 @@ export function convert(amount, from, to) {
   return exchange(amount, from, to, () => 0n);
 }
 
+/** The same at another rate than the one of today. It has at most six decimals. */
+function convertAt(rate, amount) {
+  return Number((BigInt(Math.round(amount * 100)) * BigInt(Math.round(rate * 1e6))) / 1000000n) / 100;
+}
+
 /** What has to be paid in one currency so that an amount arrives in full in another one. */
 export function price(arriving, arrivesIn, paidIn) {
   return exchange(arriving, arrivesIn, paidIn, (divisor) => divisor - 1n);
@@ -58,12 +63,13 @@ export function inEuro(amount, currency) {
   return exchange(amount, currency, 'EUR', (divisor) => divisor / 2n);
 }
 
-/** ExchangeService.quote. The fee is in thousandths of the amount. */
-export function quote(feePerMille, amount, from, to) {
+/** ExchangeService.quote. The fee is in thousandths of the amount. Without a rate it is the one of today. */
+export function quote(feePerMille, amount, from, to, rate = null) {
   const cents = Math.round(amount * 100);
   const fee = from === to ? 0 : Math.round((cents * feePerMille) / 1000);
+  const left = (cents - fee) / 100;
   return {
-    amount, from, to, fee: fee / 100, rate: rateOf(from, to), converted: from !== to,
-    received: convert((cents - fee) / 100, from, to),
+    amount, from, to, fee: fee / 100, rate: rate ?? rateOf(from, to), converted: from !== to,
+    received: rate === null ? convert(left, from, to) : convertAt(rate, left),
   };
 }

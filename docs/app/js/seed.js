@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.26.1';
-import { convert, quote, rateOf } from './rates.js?v=2.26.1';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.27.0';
+import { convert, quote, rateOf } from './rates.js?v=2.27.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 

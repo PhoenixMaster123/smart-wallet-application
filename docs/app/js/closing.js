@@ -3,11 +3,11 @@
 
 import {
   activeSubscriptionOf, nowIso, rows, signOut, uuid, walletsOf,
-} from './store.js?v=2.26.1';
-import { pocketsOf } from './pockets.js?v=2.26.1';
-import { tell } from './notifications.js?v=2.26.1';
-import { confirm } from './security.js?v=2.26.1';
-import { exact } from './format.js?v=2.26.1';
+} from './store.js?v=2.27.0';
+import { pocketsOf } from './pockets.js?v=2.27.0';
+import { tell } from './notifications.js?v=2.27.0';
+import { confirm } from './security.js?v=2.27.0';
+import { exact } from './format.js?v=2.27.0';
 
 const hasMoney = ({ balance }) => balance > 0;
 
@@ -56,7 +56,7 @@ export function closeAccount(user, password) {
 
   endRequests(user);
   endSchedules(user);
-  ['cards', 'pockets', 'budgets', 'alerts', 'categoryRules'].forEach((kind) =>
+  ['cards', 'pockets', 'budgets', 'alerts', 'orders', 'categoryRules'].forEach((kind) =>
     remove(kind, ({ ownerId }) => ownerId === user.id));
   const now = nowIso();
   Object.assign(activeSubscriptionOf(user.id), { status: 'COMPLETED', expiryOn: now });
