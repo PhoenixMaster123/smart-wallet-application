@@ -14,6 +14,12 @@ import app.exchange.model.ExchangeOrder;
 import app.exchange.model.RateAlert;
 import app.exchange.repository.ExchangeOrderRepository;
 import app.exchange.repository.RateAlertRepository;
+import app.group.model.GroupPerson;
+import app.group.model.GroupState;
+import app.group.service.GroupBillService;
+import app.group.service.GroupLedger;
+import app.group.service.GroupService;
+import app.group.service.SettlementService;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
@@ -34,11 +40,14 @@ import app.user.model.User;
 import app.user.model.UserRole;
 import app.wallet.model.Wallet;
 import app.web.dto.AskRequest;
+import app.web.dto.BillRequest;
 import app.web.dto.CardRequest;
 import app.web.dto.ContributionRequest;
 import app.web.dto.EditProfileRequest;
+import app.web.dto.GroupRequest;
 import app.web.dto.PocketRequest;
 import app.web.dto.ScheduleRequest;
+import app.web.dto.SettleRequest;
 import app.web.dto.TransferRequest;
 import app.web.view.ViewFormat;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,10 +67,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Currency;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -86,6 +98,18 @@ class ClosingPagesTests extends LoginPages {
 
     @Autowired
     private SharedPocketService sharedPocketService;
+
+    @Autowired
+    private GroupService groupService;
+
+    @Autowired
+    private GroupLedger ledger;
+
+    @Autowired
+    private GroupBillService billService;
+
+    @Autowired
+    private SettlementService settlementService;
 
     @Autowired
     private CardService cardService;
@@ -475,6 +499,85 @@ class ClosingPagesTests extends LoginPages {
 
         assertThat(pocketService.getAll(anna.getId())).isEmpty();
         assertThat(page("/pockets", boris)).doesNotContain("Pockets of others");
+    }
+
+    /** Anna and the others are in it, and Boris has made it. */
+    private UUID group(String name, String... others) {
+        UUID id = groupService.create(boris, GroupRequest.builder().name(name)
+                .currency(Currency.getInstance("EUR")).people("anna2026 " + String.join(" ", others)).build()).getId();
+        groupService.join(anna, id);
+        forget();
+        return id;
+    }
+
+    /** One of them has paid something for some of them. */
+    private void bill(UUID group, User paidBy, String amount, User... people) {
+        GroupState state = ledger.getState(group);
+        billService.add(paidBy, group, BillRequest.builder().amount(new BigDecimal(amount)).description("Dinner")
+                .paidBy(state.of(paidBy.getId()).member())
+                .people(Arrays.stream(people).map(person -> state.of(person.getId()).member()).toList()).build());
+        forget();
+    }
+
+    private static String text(String html) {
+        return html.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ");
+    }
+
+    @Test
+    @DisplayName("Somebody who owes others something in a group can leave, but the page says so before")
+    void whenSomethingIsNotSettledInAGroup_thenThePageSaysWhatHappensToIt() throws Exception {
+        bill(group("Vienna"), boris, "20", anna, boris);
+        bill(group("Flat"), anna, "8", anna, boris);
+        group("Skiing");
+        spendEverything(anna);
+
+        assertThat(page(PAGE, session)).contains(FORM,
+                "You still owe €10.00 in Vienna. Pay it first, or the others never get it.",
+                "You still get €4.00 back in Flat. Settle it first, or you never get it.")
+                .doesNotContain("Skiing");
+    }
+
+    @Test
+    @DisplayName("What was not settled is written off, so nobody waits for somebody who is not there")
+    void whenTheyWereInAGroup_thenTheOthersAreEvenWithThem() throws Exception {
+        User clara = register("clara_m");
+        UUID vienna = group("Vienna", "clara_m");
+        groupService.join(clara, vienna);
+        bill(vienna, boris, "30", anna, boris, clara);
+        requestService.ask(boris, AskRequest.builder().wallet(walletOf(boris).getId())
+                .username("anna2026").amount(new BigDecimal("1")).build());
+        settlementService.ask(boris, vienna, ledger.getState(vienna).of(anna.getId()).member(),
+                SettleRequest.builder().amount(new BigDecimal("10")).wallet(walletOf(boris).getId()).build());
+        spendEverything(anna);
+
+        closeAccount();
+
+        assertThat(text(page("/groups/" + vienna, boris))).contains("anna2026 owed you Written off",
+                "anna2026 has closed the account, so nobody can settle this any more.", "clara_m pays you")
+                .doesNotContain("anna2026 pays you", "anna2026 Is even", "Remove Dinner");
+        assertThat(ledger.getState(vienna).people()).extracting(GroupPerson::username, GroupPerson::balance)
+                .containsExactly(tuple("boris99", new BigDecimal("10.00")), tuple("clara_m", new BigDecimal("-10.00")));
+        assertThat(requestService.getOpen(boris.getId())).isEmpty();
+        assertThat(text(page("/notifications", boris))).doesNotContain("asks you");
+    }
+
+    @Test
+    void whenTheyWereOnlyInvited_orTheLastOne_thenNothingOfTheGroupStays() throws Exception {
+        UUID vienna = groupService.create(boris, GroupRequest.builder().name("Vienna")
+                .currency(Currency.getInstance("EUR")).people("anna2026").build()).getId();
+        UUID flat = group("Flat");
+        bill(flat, boris, "20", anna, boris);
+        settlementService.markAsPaid(boris, flat, ledger.getState(flat).of(anna.getId()).member(),
+                SettleRequest.builder().amount(new BigDecimal("10")).build());
+        groupService.leave(boris, flat);
+        spendEverything(anna);
+
+        closeAccount();
+
+        assertThat(ledger.getState(vienna).invited()).isEmpty();
+        assertThat(ledger.getState(vienna).people()).hasSize(1);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from bill_group", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from bill_share", Integer.class)).isZero();
     }
 
     @Test

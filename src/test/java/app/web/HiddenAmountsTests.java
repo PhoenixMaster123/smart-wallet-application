@@ -6,6 +6,12 @@ import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
 import app.card.service.RecurringPaymentService;
+import app.group.model.GroupPerson;
+import app.group.model.GroupState;
+import app.group.service.GroupBillService;
+import app.group.service.GroupLedger;
+import app.group.service.GroupService;
+import app.group.service.SettlementService;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
@@ -21,11 +27,14 @@ import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.user.model.UserRole;
 import app.web.dto.AskRequest;
+import app.web.dto.BillRequest;
 import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
 import app.web.dto.ContributionRequest;
+import app.web.dto.GroupRequest;
 import app.web.dto.PocketRequest;
 import app.web.dto.ScheduleRequest;
+import app.web.dto.SettleRequest;
 import app.web.dto.TransferRequest;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,6 +81,18 @@ public class HiddenAmountsTests extends SignedInPages {
 
     @Autowired
     private SharedPocketService sharedPocketService;
+
+    @Autowired
+    private GroupService groupService;
+
+    @Autowired
+    private GroupLedger ledger;
+
+    @Autowired
+    private GroupBillService billService;
+
+    @Autowired
+    private SettlementService settlementService;
 
     @Autowired
     private BudgetService budgetService;
@@ -225,6 +246,39 @@ public class HiddenAmountsTests extends SignedInPages {
         assertThat(hidden("/pockets", UserRole.USER)).contains("Bicycle", "Tent", "still in it")
                 .doesNotContain("6.54", "5.43", "321", "77.77");
         assertThat(hidden("/close-account", UserRole.USER)).doesNotContain("5.43");
+    }
+
+    private static UUID member(GroupState state, User person) {
+        return state.of(person.getId()).member();
+    }
+
+    @Test
+    @DisplayName("In a group, only what is about to be paid can still be read")
+    void whenAmountsAreHidden_thenThoseInAGroupAreToo() throws Exception {
+        User clara = register("clara_m");
+        UUID vienna = groupService.create(anna, GroupRequest.builder().name("Vienna")
+                .currency(Currency.getInstance("EUR")).people("boris99 clara_m").build()).getId();
+        for (User person : List.of(boris, clara)) {
+            groupService.join(person, vienna);
+        }
+        GroupState state = ledger.getState(vienna);
+        List<UUID> everybody = state.people().stream().map(GroupPerson::member).toList();
+        for (User payer : List.of(boris, clara)) {
+            billService.add(payer, vienna, BillRequest.builder().amount(new BigDecimal("33.45")).description("Dinner")
+                    .paidBy(member(state, payer)).people(everybody).build());
+        }
+        settlementService.pay(anna, vienna, member(state, boris), SettleRequest.builder()
+                .amount(new BigDecimal("11.15")).wallet(walletOf(anna).getId()).build());
+        String group = "/groups/" + vienna;
+
+        assertThat(amountsIn(page("/groups", anna))).containsExactly("€11.15");
+        assertThat(amountsIn(hidden("/groups", UserRole.USER))).isEmpty();
+        assertThat(amountsIn(page(group, anna))).contains("€11.15", "€33.45");
+        assertThat(amountsIn(hidden(group, UserRole.USER))).containsExactly("CHF\u00a010.32", "€11.15");
+        assertThat(hidden(group, UserRole.USER)).contains("Pay €11.15").doesNotContain("33.45");
+        assertThat(amountsIn(hidden(group + "/bill?amount=30&paidBy=" + member(state, anna) + "&people="
+                + member(state, boris), UserRole.USER))).containsExactly("€30.00");
+        assertThat(hidden("/close-account", UserRole.USER)).doesNotContain("11.15");
     }
 
     @Test
