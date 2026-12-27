@@ -4,11 +4,11 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.30.0';
-import { SEEN_UNTIL } from './seed.js?v=2.30.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.30.0';
-import { date, exact, rateText } from './format.js?v=2.30.0';
-import { FREQUENCIES } from './schedules.js?v=2.30.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.31.0';
+import { SEEN_UNTIL } from './seed.js?v=2.31.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.31.0';
+import { date, exact, rateText } from './format.js?v=2.31.0';
+import { FREQUENCIES } from './schedules.js?v=2.31.0';
 
 const SHOWN = 50;
 
@@ -35,6 +35,12 @@ const KINDS = {
   POCKET_DECLINED: { icon: 'users' },
   POCKET_LEFT: { icon: 'users' },
   POCKET_USED: { icon: 'users' },
+  GROUP_INVITATION: { icon: 'users' },
+  GROUP_JOINED: { icon: 'users' },
+  GROUP_DECLINED: { icon: 'users' },
+  GROUP_BILL: { icon: 'receipt-text' },
+  GROUP_BILL_REMOVED: { icon: 'receipt-text' },
+  GROUP_SETTLED: { icon: 'circle-check' },
   RATE_REACHED: { icon: 'bell-ring' },
   EXCHANGE_DONE: { icon: 'repeat' },
   EXCHANGE_FAILED: { icon: 'repeat', warning: true },
@@ -47,6 +53,10 @@ const paymentPage = ({ id }) => `transaction.html?id=${encodeURIComponent(id)}`;
 
 /** Where somebody who is invited to a pocket can join it. */
 export const invitationLink = ({ id }) => `pockets.html#${id}`;
+
+/** The same for a group that shares its bills, and the page of the group. */
+export const groupInvitationLink = ({ id }) => `groups.html#${id}`;
+export const groupPage = ({ groupId }) => `group.html?id=${encodeURIComponent(groupId)}`;
 
 /** Everybody is told once about the same thing. */
 export function tell(ownerId, kind, about, { title, detail, link, createdOn = nowIso() }) {
@@ -155,6 +165,47 @@ function tellAboutInvitation(member) {
   });
 }
 
+function tellAboutGroupInvitation(member) {
+  tell(member.personId, 'GROUP_INVITATION', member.id, {
+    title: `${userById(member.inviterId).username} invites you to ${rows('groups').find(({ id }) => id === member.groupId).name}`,
+    detail: 'Join it to share bills, or decline the invitation.',
+    link: groupInvitationLink(member),
+    createdOn: member.createdOn,
+  });
+}
+
+/** Whoever has paid it and whoever has a share: { personId, amount }. The amount is null for somebody without a share. */
+export function involvedIn({ payerId, shares }) {
+  const amounts = new Map([[payerId, null], ...shares.map(({ personId, amount }) => [personId, amount])]);
+  return [...amounts].map(([personId, amount]) => ({ personId, amount }));
+}
+
+/** Only those hear of it who have something to do with it. */
+function tellAboutBill(bill) {
+  const { name, currency } = rows('groups').find(({ id }) => id === bill.groupId);
+  const [payer, adder] = [bill.payerId, bill.adderId].map(userById);
+  const amount = exact(bill.amount, currency);
+  const about = (personId, kind, title, detail) => tell(personId, kind, `${bill.id}-${personId}`,
+    { title, detail, link: groupPage(bill), createdOn: bill.createdOn });
+
+  if (bill.kind === 'BILL') {
+    involvedIn(bill).filter(({ personId }) => personId !== adder.id).forEach(({ personId, amount: share }) => {
+      const paid = `${personId === payer.id ? 'You have' : `${payer.username} has`} paid ${amount}`;
+      about(personId, 'GROUP_BILL', `${adder.username} added ${bill.description} to ${name}`,
+        share === null ? `${paid} for the others.` : `${paid}. Your share is ${exact(share, currency)}.`);
+    });
+  }
+  if (bill.kind === 'CASH') {
+    about(payer.id, 'GROUP_SETTLED', `${adder.username} marked your ${amount} in ${name} as paid`, 'You no longer owe it to them.');
+  }
+  if (bill.kind === 'WRITTEN_OFF') {
+    const owedByThem = payer.id === adder.id;
+    about(owedByThem ? bill.shares[0].personId : payer.id, 'GROUP_SETTLED',
+      `${adder.username} has closed the account and left ${name}`,
+      `The ${amount} that ${owedByThem ? 'they owed you' : 'you owed them'} is written off.`);
+  }
+}
+
 /** KnownBrowsers.loggedIn: all of them are new, but the first one that somebody uses is no news. */
 function tellAboutDevices({ id: ownerId, devices = [] }) {
   devices.forEach(({ id, browser, since }) => tell(ownerId, 'NEW_BROWSER', id, {
@@ -174,6 +225,8 @@ export function tellNews() {
   }
   rows('requests').forEach(tellAboutRequest);
   rows('members').filter(({ status }) => status === 'INVITED').forEach(tellAboutInvitation);
+  rows('groupMembers').filter(({ joinedOn }) => !joinedOn).forEach(tellAboutGroupInvitation);
+  rows('bills').forEach(tellAboutBill);
   rows('users').forEach(tellAboutDevices);
   persist();
 }

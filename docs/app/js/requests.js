@@ -1,10 +1,11 @@
-// PaymentRequestService and Split of the application: asking other people for
-// money. A request is answered only while it is open.
+// PaymentRequestService of the application: asking other people for money. A
+// request is answered only while it is open.
 
 import {
   nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
-} from './store.js?v=2.30.0';
-import { price } from './rates.js?v=2.30.0';
+} from './store.js?v=2.31.0';
+import { price } from './rates.js?v=2.31.0';
+import { divide } from './split.js?v=2.31.0';
 
 const ANSWERED_SHOWN = 20;
 const PEOPLE_PER_BILL = 20;
@@ -17,7 +18,6 @@ const STATUSES = {
   CANCELLED: { word: 'cancelled', toPay: 'Taken back', asked: 'You cancelled' },
 };
 
-const cents = (amount) => Math.round(amount * 100);
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
 const walletById = (walletId) => rows('wallets').find(({ id }) => id === walletId);
 
@@ -71,23 +71,6 @@ export function suggestedWallet(request, wallets) {
 /** The usernames in a text with commas or spaces between them. */
 export function namesIn(text) {
   return [...new Set(text.split(/[,;\s]+/).filter(Boolean))];
-}
-
-/**
- * Split.of: a bill in whole cents that add up to exactly the total. Cents that
- * are left over are spread from the front, starting with the one who divides it.
- */
-export function divide(total, names, sharing) {
-  const parts = names.length + (sharing ? 1 : 0);
-  const whole = cents(total);
-  const amounts = Array.from({ length: parts },
-    (_, part) => (Math.floor(whole / parts) + (part < whole % parts ? 1 : 0)) / 100);
-  const own = sharing ? amounts.shift() : null;
-  return {
-    own,
-    shares: names.map((person, i) => ({ person, amount: amounts[i] })),
-    requested: amounts.reduce((sum, amount) => sum + cents(amount), 0) / 100,
-  };
 }
 
 /** Where the money is to arrive, or why it cannot. */
