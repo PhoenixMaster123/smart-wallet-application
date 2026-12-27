@@ -1,7 +1,7 @@
 // How the pages write money, names and dates: app.web.view.ViewFormat in
 // JavaScript, so an amount reads the same in the demo as in the application.
 
-import { hidesAmounts } from './store.js?v=2.30.0';
+import { hidesAmounts } from './store.js?v=2.31.0';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
@@ -101,6 +101,11 @@ export function date(moment) {
 /** "24 Dec", where the year is clear. */
 export function dayAndMonth(moment) {
   return date(moment).slice(0, -5);
+}
+
+/** "24 Dec", or "24 Dec 2025" if that is not this year. */
+export function shortDate(moment, now = new Date()) {
+  return date(moment).endsWith(` ${now.getFullYear()}`) ? dayAndMonth(moment) : date(moment);
 }
 
 /** "2026-12" reads as December 2026. */

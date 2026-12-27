@@ -1,5 +1,6 @@
 package app.web.dto;
 
+import app.utils.Usernames;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -9,7 +10,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -39,9 +39,6 @@ public class SplitRequest {
     private String note;
 
     public List<String> getNames() {
-        return people == null ? List.of() : Arrays.stream(people.split("[,;\\s]+"))
-                .filter(name -> !name.isEmpty())
-                .distinct()
-                .toList();
+        return Usernames.of(people);
     }
 }

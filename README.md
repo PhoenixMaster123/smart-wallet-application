@@ -232,6 +232,9 @@ account. They are told about it.
 Whoever saves in a pocket of somebody else leaves it. What is still theirs in it belongs to
 the owner of the pocket from then on, and the page tells them beforehand how to get it back.
 
+They leave their groups as well. What they owe there, or would get back, is written off. The
+page says so beforehand, and the group says it afterwards.
+
 Payments stay, because the other side needs them, too. The username stays with them, so
 nobody else can register it and be taken for its owner.
 
@@ -348,6 +351,33 @@ another page. Anybody can write such a link, and whoever opens it cannot correct
 The link begins with the address that the page was opened with. Behind a proxy that
 handles HTTPS, set `server.forward-headers-strategy=framework`, or it begins with `http`.
 
+## Groups
+
+A group collects the bills of a flat, a journey or a dinner. Everybody in it adds what they
+have paid, and the page says who still has to pay whom. All of its bills are in one
+currency, which is chosen at the beginning. People are invited and have to accept: before
+that they see nothing of the group and cannot owe anything. Fifteen people fit into one.
+Nobody is in charge of it, so everybody can add bills, invite others and rename it.
+
+A bill is shared equally between those who take part in it. The shares are whole cents and
+add up to the amount. Cents that are left over stay with whoever has paid. A card payment
+can be added from the activity of the one who has paid, without typing it again.
+
+`Debts` only looks at what everybody gets back or owes in total, and finds the fewest
+payments that make everybody even. Four people need three at most, however many bills there
+were, and fewer if some of them are even among themselves. A debt can be settled in three ways:
+
+- Whoever owes it pays at once, from a wallet in any currency. That is an ordinary transfer.
+- Whoever gets it requests it like any other amount. The group knows when that is paid.
+- Whoever has got it already, for example in cash, marks it as paid. No money moves then.
+
+Whatever changes a group locks it first, then a request and then the wallets. An amount that
+is no longer the one on the page is turned down, so nobody pays the same debt twice. A bill
+can be removed by whoever has added or paid it, as long as everybody who shares it is still
+there. What was paid through the application stays, because the money has moved.
+
+Only those who are even can leave a group, and the last one takes it with them.
+
 ## Scheduled transfers
 
 A transfer can be made later: once, every week or every month. `ScheduledTransferJob`
@@ -433,6 +463,7 @@ Packages are organised by feature rather than by layer.
 | `app.card` | Virtual cards that pay from a wallet, shops that charge them regularly, and shops that are blocked |
 | `app.pocket` | Money put aside from a wallet, by hand or regularly, alone or together with others |
 | `app.request` | Asking other users for money, alone or as shares of a bill |
+| `app.group` | Bills that several people share, and who still has to pay whom |
 | `app.schedule` | Transfers that are made later, once or again and again |
 | `app.exchange` | Exchange rates, how they have moved, alerts, and moving money between a user's own wallets, at once or at a better rate |
 | `app.analytics` | Reads transactions back as a spending summary or a monthly statement |

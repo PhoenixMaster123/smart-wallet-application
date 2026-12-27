@@ -3,16 +3,16 @@
 
 import {
   countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.30.0';
-import { initials, money, tone } from './format.js?v=2.30.0';
-import { lastComingDay } from './dates.js?v=2.30.0';
-import { countUnread, tellNews } from './notifications.js?v=2.30.0';
-import { FREQUENCIES, runDue } from './schedules.js?v=2.30.0';
-import { runRenewals } from './plans.js?v=2.30.0';
-import { runRecurring } from './recurring.js?v=2.30.0';
-import { runSavings } from './savings.js?v=2.30.0';
+} from './store.js?v=2.31.0';
+import { initials, money, tone } from './format.js?v=2.31.0';
+import { lastComingDay } from './dates.js?v=2.31.0';
+import { countUnread, tellNews } from './notifications.js?v=2.31.0';
+import { FREQUENCIES, runDue } from './schedules.js?v=2.31.0';
+import { runRenewals } from './plans.js?v=2.31.0';
+import { runRecurring } from './recurring.js?v=2.31.0';
+import { runSavings } from './savings.js?v=2.31.0';
 
-const ICONS = 'images/icons.svg?v=2.30.0';
+const ICONS = 'images/icons.svg?v=2.31.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -259,6 +259,7 @@ export function paymentTabs(current, waiting) {
       <a href="transfers.html" ${current === 'send' && html`aria-current="page"`}>Send</a>
       <a href="requests.html" ${current === 'requests' && html`aria-current="page"`}>Requests${waiting > 0 && html` <span class="count">${waiting}</span>`}</a>
       <a href="scheduled.html" ${current === 'scheduled' && html`aria-current="page"`}>Scheduled</a>
+      <a href="groups.html" ${current === 'groups' && html`aria-current="page"`}>Groups</a>
     </nav>`;
 }
 
@@ -545,7 +546,9 @@ export function showErrors(form, errors) {
   form.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
 
   Object.entries(errors).forEach(([name, message], index) => {
-    const input = form.elements[name];
+    const field = form.elements[name];
+    // Several boxes to tick are one field together
+    const input = field instanceof RadioNodeList ? field[0] : field;
     const id = `${input.id}-error`;
     input.setAttribute('aria-invalid', 'true');
     input.setAttribute('aria-describedby', id);

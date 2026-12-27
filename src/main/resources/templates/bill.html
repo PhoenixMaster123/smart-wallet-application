@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Add a payment', 'transfers', ~{::main})}">
+<body>
+<main class="main" id="main" th:with="group=${state.group}, currency=${state.group.currency}, people=${state.getPeopleFor(own.id)}">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+    <nav th:replace="~{fragments/parts :: payment-tabs('groups', ${waiting})}"></nav>
+
+    <div class="beside">
+        <section class="panel">
+            <div class="panel-head">
+                <h2 th:text="|For ${group.name}|">For Vienna</h2>
+                <a th:href="@{/groups/{id}(id=${group.id})}">Back to the group</a>
+            </div>
+            <form class="form" method="post" th:action="@{/groups/{id}/bill(id=${group.id})}" th:object="${billRequest}" data-live="shares" novalidate>
+                <input type="hidden" th:if="*{payment}" th:field="*{payment}">
+                <div class="field">
+                    <label for="amount" th:text="|Amount in ${@format.code(currency)}|">Amount in EUR</label>
+                    <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
+                           th:field="*{amount}" th:aria-invalid="${#fields.hasErrors('amount')} ? 'true'" aria-describedby="amount-error">
+                    <p class="error" id="amount-error" th:if="${#fields.hasErrors('amount')}" th:text="${#fields.errors('amount')[0]}">Enter an amount</p>
+                </div>
+                <div class="field">
+                    <label for="description">What for</label>
+                    <input class="input" type="text" autocomplete="off" maxlength="60" placeholder="Dinner, tickets, rent"
+                           th:field="*{description}" th:aria-invalid="${#fields.hasErrors('description')} ? 'true'" aria-describedby="description-error">
+                    <p class="error" id="description-error" th:if="${#fields.hasErrors('description')}" th:text="${#fields.errors('description')[0]}">Say what it was for</p>
+                </div>
+                <!--/* A payment from one's own activity was paid by oneself. */-->
+                <div class="field" th:unless="*{payment}">
+                    <label for="paidBy">Paid by</label>
+                    <select class="input" id="paidBy" name="paidBy" th:aria-invalid="${#fields.hasErrors('paidBy')} ? 'true'" aria-describedby="paidBy-error">
+                        <option th:each="person : ${people}" th:value="${person.member}" th:selected="${person.member == billRequest.paidBy}" th:text="${person == own} ? 'You' : ${person.username}">You</option>
+                    </select>
+                    <p class="error" id="paidBy-error" th:if="${#fields.hasErrors('paidBy')}" th:text="${#fields.errors('paidBy')[0]}">Choose who has paid</p>
+                </div>
+                <fieldset class="field choices" aria-describedby="people-error">
+                    <legend>Who takes part</legend>
+                    <div class="chips">
+                        <label class="chip choice" th:each="person : ${people}">
+                            <input type="checkbox" name="people" th:value="${person.member}" th:checked="${billRequest.people != null and billRequest.people.contains(person.member)}">
+                            <svg th:replace="~{fragments/parts :: icon('plus')}"></svg><svg th:replace="~{fragments/parts :: icon('check')}"></svg>
+                            <th:block th:text="${person == own} ? 'You' : ${person.username}">boris99</th:block>
+                        </label>
+                    </div>
+                    <p class="error" id="people-error" th:if="${#fields.hasErrors('people')}" th:text="${#fields.errors('people')[0]}">Choose who takes part</p>
+                </fieldset>
+
+                <!--/* app.js asks for this part again whenever something above changes. */-->
+                <div class="quote" id="shares" aria-live="polite">
+                    <p class="muted" th:if="${shares.empty}">Enter the amount and who takes part to see what that comes to for everybody.</p>
+                    <dl class="facts" th:unless="${shares.empty}">
+                        <div th:each="share : ${shares}"><dt th:text="${share.key == own} ? 'You' : ${share.key.username}">boris99</dt><dd class="num" th:text="${@format.exact(share.value, currency)}">€10.00</dd></div>
+                    </dl>
+                    <button class="button button-wide" type="submit" th:text="${shares.empty} ? 'Add payment' : |Add ${@format.exact(billRequest.amount, currency)}|">Add €30.00</button>
+                </div>
+            </form>
+        </section>
+
+        <!--/* Each leads back here, with the form filled in. */-->
+        <section class="panel" th:unless="${payments.empty}">
+            <div class="panel-head">
+                <h2>Add a card payment</h2>
+            </div>
+            <div class="rows">
+                <th:block th:each="payment : ${payments}"><a th:replace="~{fragments/parts :: movement-to(${payment}, ${@format.date(payment.createdOn)}, @{/groups/{id}/bill(id=${group.id},payment=${payment.id})})}"></a></th:block>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

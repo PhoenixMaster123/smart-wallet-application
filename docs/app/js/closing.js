@@ -3,12 +3,13 @@
 
 import {
   activeSubscriptionOf, nowIso, rows, signOut, uuid, walletsOf,
-} from './store.js?v=2.30.0';
-import { pocketsOf } from './pockets.js?v=2.30.0';
-import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.30.0';
-import { tell } from './notifications.js?v=2.30.0';
-import { confirm } from './security.js?v=2.30.0';
-import { exact } from './format.js?v=2.30.0';
+} from './store.js?v=2.31.0';
+import { pocketsOf } from './pockets.js?v=2.31.0';
+import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.31.0';
+import { groupsOf, leaveAllGroups } from './groups.js?v=2.31.0';
+import { tell } from './notifications.js?v=2.31.0';
+import { confirm } from './security.js?v=2.31.0';
+import { exact } from './format.js?v=2.31.0';
 
 const hasMoney = ({ balance }) => balance > 0;
 
@@ -20,7 +21,7 @@ export function leftToDo(user) {
   const onlyAdmin = user.role === 'ADMIN'
     && !rows('users').some(({ id, role, active }) => id !== user.id && role === 'ADMIN' && active);
   return {
-    wallets, pockets, onlyAdmin, staying: withMoneyOf(user),
+    wallets, pockets, onlyAdmin, staying: withMoneyOf(user), unsettled: groupsOf(user).filter(({ balance }) => balance !== 0),
     nothing: wallets.length === 0 && pockets.length === 0 && !onlyAdmin,
   };
 }
@@ -58,9 +59,10 @@ export function closeAccount(user, password) {
     return problem;
   }
 
+  leaveAll(user);
+  leaveAllGroups(user);
   endRequests(user);
   endSchedules(user);
-  leaveAll(user);
   const theirPockets = pocketsOf(user).map(({ id }) => id);
   remove('members', ({ pocketId }) => theirPockets.includes(pocketId));
   ['cards', 'recurring', 'blockedShops', 'pockets', 'budgets', 'alerts', 'orders', 'categoryRules'].forEach((kind) =>
