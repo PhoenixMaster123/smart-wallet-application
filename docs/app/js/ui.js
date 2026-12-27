@@ -3,15 +3,15 @@
 
 import {
   countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.27.0';
-import { initials, money, tone } from './format.js?v=2.27.0';
-import { lastComingDay } from './dates.js?v=2.27.0';
-import { countUnread, tellNews } from './notifications.js?v=2.27.0';
-import { FREQUENCIES, runDue } from './schedules.js?v=2.27.0';
-import { runRenewals } from './plans.js?v=2.27.0';
-import { runSavings } from './savings.js?v=2.27.0';
+} from './store.js?v=2.28.0';
+import { initials, money, tone } from './format.js?v=2.28.0';
+import { lastComingDay } from './dates.js?v=2.28.0';
+import { countUnread, tellNews } from './notifications.js?v=2.28.0';
+import { FREQUENCIES, runDue } from './schedules.js?v=2.28.0';
+import { runRenewals } from './plans.js?v=2.28.0';
+import { runSavings } from './savings.js?v=2.28.0';
 
-const ICONS = 'images/icons.svg?v=2.27.0';
+const ICONS = 'images/icons.svg?v=2.28.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -557,7 +557,7 @@ export function showErrors(form, errors) {
 /**
  * Handles the forms of a page by their data-do name. A handler gets the values
  * and either moves on to another page or returns { field: message }, at once or
- * as a promise.
+ * as a promise. It also gets the form and the button that was pressed.
  */
 export function onSubmit(handlers) {
   document.addEventListener('submit', (event) => {
@@ -570,7 +570,7 @@ export function onSubmit(handlers) {
     // A space at the end of a password is a part of it
     const values = Object.fromEntries([...new FormData(form)].map(([name, value]) =>
       [name, form.elements[name].type === 'password' ? value : value.trim()]));
-    Promise.resolve(handler(values, form)).then((errors) => {
+    Promise.resolve(handler(values, form, event.submitter)).then((errors) => {
       if (errors) {
         // Like the application, which does not send passwords back
         form.querySelectorAll('input[type=password]').forEach((input) => { input.value = ''; });

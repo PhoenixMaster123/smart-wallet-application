@@ -1,8 +1,8 @@
 // StatementService and MonthlyStatement of the application: what one wallet got and spent in a month.
 // Months are text like 2026-12, which compares in the order of time and is what every date begins with.
 
-import { transactionsOf } from './store.js?v=2.27.0';
-import { dayOf } from './dates.js?v=2.27.0';
+import { transactionsOf } from './store.js?v=2.28.0';
+import { dayOf } from './dates.js?v=2.28.0';
 
 const cents = (amount) => Math.round(amount * 100);
 const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);

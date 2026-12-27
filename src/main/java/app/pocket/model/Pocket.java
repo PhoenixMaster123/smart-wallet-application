@@ -20,6 +20,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 /** Money put aside from a wallet. It has the currency of that wallet and goes back there. */
@@ -30,6 +31,9 @@ import java.util.UUID;
 @NoArgsConstructor
 @Entity
 public class Pocket {
+
+    /** How many times the change of a card payment can go in. */
+    public static final List<Integer> ROUND_UP_TIMES = List.of(1, 2, 3, 5, 10);
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
@@ -52,6 +56,9 @@ public class Pocket {
     /** What the change of card payments has brought so far. Null if it was nothing yet. */
     private BigDecimal roundedUp;
 
+    /** How many times the change goes in. Null means once. */
+    private Integer roundUpTimes;
+
     /** How much there should be one day, or null. */
     private BigDecimal targetAmount;
 
@@ -64,6 +71,15 @@ public class Pocket {
 
     @Column(nullable = false)
     private LocalDateTime createdOn;
+
+    public int getRoundUpTimes() {
+        return roundUpTimes == null ? 1 : roundUpTimes;
+    }
+
+    /** What goes in when a card pays this price: nothing if it is a whole amount. */
+    public BigDecimal getRoundUpOf(BigDecimal price) {
+        return price.setScale(0, RoundingMode.CEILING).subtract(price).multiply(BigDecimal.valueOf(getRoundUpTimes()));
+    }
 
     /** Puts the change of a card payment in. */
     public void collect(BigDecimal change) {

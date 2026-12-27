@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -165,6 +164,20 @@ public class PocketService {
         return pocket;
     }
 
+    /** Lets the change go into the pocket several times, or once again. */
+    @Transactional
+    public Pocket setRoundUpTimes(User user, UUID pocketId, int times) {
+
+        Pocket pocket = lockOwn(user, pocketId);
+
+        if (!Pocket.ROUND_UP_TIMES.contains(times)) {
+            throw new RejectedException("Choose 1, 2, 3, 5 or 10 times the change.");
+        }
+        pocket.setRoundUpTimes(times);
+
+        return pocketRepository.save(pocket);
+    }
+
     /** The pocket that gets the change of card payments from this wallet, if there is one. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Pocket> lockForRoundUps(Wallet wallet) {
@@ -173,14 +186,13 @@ public class PocketService {
     }
 
     /**
-     * Moves what the price was short of the next whole amount into the pocket. If that much is not left in the
-     * wallet, nothing moves: the payment is what matters.
+     * Moves what the price was short of the next whole amount into the pocket, as many times as its owner wants.
+     * If that much is not left in the wallet, nothing moves: the payment is what matters.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void roundUp(Transaction payment, Pocket pocket) {
 
-        BigDecimal price = payment.getAmount();
-        BigDecimal change = price.setScale(0, RoundingMode.CEILING).subtract(price);
+        BigDecimal change = pocket.getRoundUpOf(payment.getAmount());
 
         if (change.signum() == 0 || payment.getBalanceLeft().compareTo(change) < 0) {
             return;

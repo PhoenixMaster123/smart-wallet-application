@@ -2,11 +2,11 @@
 
 import {
   charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.27.0';
-import { inEuro } from './rates.js?v=2.27.0';
-import { reachProblem } from './dates.js?v=2.27.0';
-import { exact } from './format.js?v=2.27.0';
-import { tell } from './notifications.js?v=2.27.0';
+} from './store.js?v=2.28.0';
+import { inEuro } from './rates.js?v=2.28.0';
+import { reachProblem } from './dates.js?v=2.28.0';
+import { exact } from './format.js?v=2.28.0';
+import { tell } from './notifications.js?v=2.28.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -24,6 +24,14 @@ export function inPockets(user) {
   return pocketsOf(user)
     .reduce((sum, pocket) => sum + cents(inEuro(pocket.balance, walletOf(pocket).currency)), 0) / 100;
 }
+
+/** How many times the change of a card payment can go in. */
+export const ROUND_UP_TIMES = [1, 2, 3, 5, 10];
+
+export const roundUpTimesOf = ({ roundUpTimes }) => roundUpTimes ?? 1;
+
+/** Pocket.getRoundUpOf: what goes in when a card pays this price. Nothing if it is a whole amount. */
+export const roundUpOf = (pocket, price) => (((100 - (cents(price) % 100)) % 100) * roundUpTimesOf(pocket)) / 100;
 
 /** Whether card payments from its wallet are rounded up into it. */
 export const isCollecting = (pocket) => walletOf(pocket).roundUpsInto === pocket.id;
@@ -181,17 +189,28 @@ export function setRoundUps(user, pocketId, on) {
   return { pocket, wallet };
 }
 
-/** Moves what the price was short of the next whole amount into a pocket, if one collects and that much is left. */
+/** Lets the change go into the pocket several times, or once again. */
+export function setRoundUpTimes(user, pocketId, times) {
+  const pocket = ownPocket(user, pocketId);
+  pocket.roundUpTimes = times;
+  persist();
+  return pocket;
+}
+
+/**
+ * Moves what the price was short of the next whole amount into a pocket, as many times as its owner wants. If
+ * no pocket collects or that much is not left, nothing moves.
+ */
 export function roundUp(user, payment) {
   const wallet = walletsOf(user.id).find(({ id }) => id === payment.sender);
   const pocket = pocketsOf(user).find(({ id }) => id === wallet.roundUpsInto);
-  const change = (100 - (cents(payment.amount) % 100)) % 100;
-  if (!pocket || change === 0 || cents(wallet.balance) < change) {
+  const change = pocket ? roundUpOf(pocket, payment.amount) : 0;
+  if (change === 0 || wallet.balance < change) {
     return;
   }
-  putIn(pocket, change / 100);
-  pocket.roundedUp = (cents(pocket.roundedUp ?? 0) + change) / 100;
-  charge(user, wallet.id, change / 100, {
+  putIn(pocket, change);
+  pocket.roundedUp = (cents(pocket.roundedUp ?? 0) + cents(change)) / 100;
+  charge(user, wallet.id, change, {
     description: `Round-up to pocket ${pocket.name}`,
     category: 'ROUND_UP',
     counterparty: pocket.name,
