@@ -7,6 +7,26 @@
 
     <nav th:replace="~{fragments/parts :: wallet-tabs('pockets')}"></nav>
 
+    <section class="panel" aria-labelledby="invitations" th:unless="${invitations.empty}">
+        <div class="panel-head"><h2 id="invitations">Invitations</h2></div>
+        <div class="rows">
+            <div class="row row-ask" th:each="invitation : ${invitations}" th:id="${invitation.id}"
+                 th:with="pocket=${invitation.pocket}, owner=${invitation.pocket.owner.username}, currency=${invitation.pocket.wallet.currency}">
+                <span th:replace="~{fragments/parts :: avatar(${owner}, null)}"></span>
+                <span class="row-text"><strong th:text="${pocket.name}">Holiday</strong><span th:text="|${owner} invites you to save together.${pocket.targetAmount == null ? '' : ' Target: ' + @format.money(pocket.targetAmount, currency) + (pocket.targetDate == null ? '' : ' by ' + @format.date(pocket.targetDate)) + '.'}|">maria_k invites you to save together. Target: €600.00 by 1 Jun 2027.</span></span>
+                <div class="row-actions">
+                    <form th:action="@{/pockets/{id}/membership(id=${pocket.id})}" th:method="put">
+                        <button class="button button-small" type="submit" th:aria-label="|Join ${pocket.name}|">Join</button>
+                    </form>
+                    <form th:action="@{/pockets/{id}/invitation(id=${pocket.id})}" th:method="delete">
+                        <button class="button button-soft button-small" type="submit" th:aria-label="|Decline the invitation to ${pocket.name}|">Decline</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <p class="hint">Everybody in it sees who has added how much. Only the person who has made it can take money out and close it.</p>
+    </section>
+
     <section class="panel" th:if="${pockets.empty}">
         <div class="empty">
             <svg th:replace="~{fragments/parts :: icon('piggy-bank')}"></svg>
@@ -18,17 +38,14 @@
 
     <div class="cards" th:unless="${pockets.empty}">
         <section class="panel wallet" th:each="pocket : ${pockets}"
-                 th:with="wallet=${pocket.wallet}, currency=${pocket.wallet.currency}, frozen=${pocket.wallet.status.name() == 'INACTIVE'}, perMonth=${pocket.getNeededPerMonth(today)}, in=|in-${pocket.id}|, out=|out-${pocket.id}|, edit=|edit-${pocket.id}|, close=|close-${pocket.id}|, save=|save-${pocket.id}|, plan=${pocket.saving}"
+                 th:with="wallet=${pocket.wallet}, currency=${pocket.wallet.currency}, frozen=${pocket.wallet.status.name() == 'INACTIVE'}, perMonth=${pocket.getNeededPerMonth(today)}, in=|in-${pocket.id}|, out=|out-${pocket.id}|, edit=|edit-${pocket.id}|, close=|close-${pocket.id}|, save=|save-${pocket.id}|, invite=|invite-${pocket.id}|, plan=${pocket.saving}, sharing=${shared.get(pocket.id)}"
                  th:aria-labelledby="|name-${pocket.id}|">
             <div class="pocket">
-                <span class="level" aria-hidden="true" th:if="${pocket.targetAmount != null}" th:classappend="${pocket.reached} ? 'level-full'"><span th:if="${pocket.percent > 0}" th:styleappend="|height: ${pocket.percent}%|"></span></span>
-                <span class="level level-open" aria-hidden="true" th:if="${pocket.targetAmount == null}"><svg th:replace="~{fragments/parts :: icon('piggy-bank')}"></svg></span>
+                <span th:replace="~{fragments/pockets :: level(${pocket})}"></span>
                 <div class="pocket-text">
                     <h2 th:id="|name-${pocket.id}|" th:text="${pocket.name}">Holiday</h2>
                     <p class="muted small" th:if="${#lists.size(wallets) > 1}" th:text="|From ${wallet.nickname}|">From Vault Zero</p>
-                    <p class="wallet-balance num" style="--length: 7" th:style="|--length: ${#strings.length(@format.money(pocket.balance, currency))}|"><span th:text="${@format.major(pocket.balance, currency)}">€140</span><span class="minor" th:text="${@format.minor(pocket.balance, currency)}">.00</span></p>
-                    <p class="muted" th:if="${pocket.targetAmount != null}" th:text="|${pocket.percent}% of ${@format.money(pocket.targetAmount, currency)}|">23% of €600.00</p>
-                    <p class="muted" th:if="${pocket.targetAmount == null and pocket.targetDate != null}" th:text="|Until ${@format.date(pocket.targetDate)}|">Until 1 Jun 2027</p>
+                    <th:block th:replace="~{fragments/pockets :: amounts(${pocket}, ${currency})}"></th:block>
                 </div>
                 <details class="menu">
                     <summary class="icon-button" th:aria-label="|More for ${pocket.name}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
@@ -39,9 +56,7 @@
                 </details>
             </div>
 
-            <p class="hint" th:if="${pocket.reached}">You have reached your target.</p>
-            <p class="hint" th:if="${pocket.missing.signum() > 0}" th:with="date=${pocket.targetDate}, late=${pocket.targetDate != null and pocket.targetDate.isBefore(today)}"
-               th:text="|${@format.money(pocket.missing, currency)} to go${date == null ? '' : (late ? '. You wanted it by ' : ' by ') + @format.date(date)}${perMonth == null ? '' : ', or ' + @format.money(perMonth, currency) + ' a month'}.|">€460.00 to go by 1 Jun 2027, or €92.00 a month.</p>
+            <th:block th:replace="~{fragments/pockets :: missing(${pocket}, ${currency}, ${today})}"></th:block>
 
             <div class="button-row" th:unless="${frozen}">
                 <button class="button button-small" type="button" th:data-open="${in}">Add money</button>
@@ -74,6 +89,15 @@
                 </div>
             </form>
 
+            <div class="saving">
+                <div class="saving-head">
+                    <h3 th:text="${sharing.shared} ? 'Saving together' : 'Save together'">Saving together</h3>
+                    <button class="button button-soft button-small" type="button" th:data-open="${invite}" th:aria-label="|Invite somebody to ${pocket.name}|">Invite</button>
+                </div>
+                <p class="hint" th:unless="${sharing.shared}">Invite others to put money in here as well.</p>
+                <th:block th:if="${sharing.shared}"><ul th:replace="~{fragments/pockets :: savers(${sharing}, ${currency}, ${user.id})}"></ul></th:block>
+            </div>
+
             <dialog class="dialog" th:id="${in}" th:aria-labelledby="|${in}-title|" th:data-open-now="${rejected.isFor(in)} ? 'true'">
                 <div th:replace="~{fragments/forms :: dialog-head(${in}, |Add money to ${pocket.name}|)}"></div>
                 <form class="form" method="post" th:action="@{/pockets/{id}/deposits(id=${pocket.id})}" novalidate>
@@ -90,7 +114,7 @@
                     <div class="chips" th:if="${pocket.balance.signum() > 0}">
                         <button class="chip num" type="button" th:data-fill="|${out}-amount|" th:value="${pocket.balance.toPlainString()}" th:text="|All of it, ${@format.money(pocket.balance, currency)}|">All of it, €140.00</button>
                     </div>
-                    <p class="hint" th:text="|It goes back to ${wallet.nickname}.|">It goes back to Vault Zero.</p>
+                    <p class="hint" th:text="|It goes back to ${wallet.nickname}.${sharing.ofOthers.signum() == 0 ? '' : ' ' + @format.money(sharing.ofOthers, currency) + ' of it is from others. What you have added is used first.'}|">It goes back to Vault Zero. €5.00 of it is from others. What you have added is used first.</p>
                     <button class="button button-wide" type="submit">Take out</button>
                 </form>
             </dialog>
@@ -129,9 +153,29 @@
 
             <dialog class="dialog" th:id="${close}" th:aria-labelledby="|${close}-title|">
                 <div th:replace="~{fragments/forms :: dialog-head(${close}, |Close ${pocket.name}?|)}"></div>
-                <p class="muted" th:text="${pocket.balance.signum() == 0} ? 'There is nothing in it.' : |${@format.money(pocket.balance, currency)} goes back to ${wallet.nickname}.|">€140.00 goes back to Vault Zero.</p>
+                <p class="muted" th:text="${pocket.balance.signum() == 0} ? 'There is nothing in it.' : ${@format.goesBack(sharing)}">€30.00 goes back to Vault Zero and €5.00 to boris99.</p>
                 <form th:action="@{/pockets/{id}(id=${pocket.id})}" th:method="delete">
                     <button class="button button-danger button-wide" type="submit">Close pocket</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:id="${invite}" th:aria-labelledby="|${invite}-title|" th:data-open-now="${rejected.isFor(invite)} ? 'true'">
+                <div th:replace="~{fragments/forms :: dialog-head(${invite}, |Invite somebody to ${pocket.name}|)}"></div>
+                <form class="form" method="post" th:action="@{/pockets/{id}/members(id=${pocket.id})}" novalidate>
+                    <div th:replace="~{fragments/forms :: person(${invite}, 'username', 'Who saves with you?', ${suggestions})}"></div>
+                    <p class="hint">They see what is in it and who has added how much. Only you can take money out. When you close it, everybody gets back what is left of theirs.</p>
+                    <button class="button button-wide" type="submit">Invite</button>
+                </form>
+            </dialog>
+
+            <dialog class="dialog" th:each="member : ${sharing.members}" th:if="${!member.gone or member.hasMoney()}" th:id="|remove-${member.id}|" th:aria-labelledby="|remove-${member.id}-title|"
+                    th:with="name=${member.person.username}, title=${member.invited ? 'Withdraw the invitation to ' + name + '?' : (member.gone ? 'Give ' + name + ' their money back?' : 'Save for ' + pocket.name + ' without ' + name + '?')}">
+                <div th:replace="~{fragments/forms :: dialog-head(|remove-${member.id}|, ${title})}"></div>
+                <p class="muted" th:if="${member.invited}">They can no longer join then, until you invite them again.</p>
+                <p class="muted" th:unless="${member.invited}" th:text="${member.hasMoney()} ? |${@format.money(member.remaining, currency)} goes back to ${name}.| : 'There is nothing of theirs in it.'">€5.00 goes back to boris99.</p>
+                <form th:action="@{/pockets/{id}/members/{member}(id=${pocket.id},member=${member.id})}" th:method="delete">
+                    <button class="button button-wide" type="submit" th:classappend="${member.gone} ? '' : 'button-danger'"
+                            th:text="${member.invited ? 'Withdraw invitation' : (member.gone ? 'Give it back' : 'Remove ' + name)}">Remove boris99</button>
                 </form>
             </dialog>
         </section>
@@ -142,6 +186,74 @@
             <button class="button button-soft" type="button" data-open="new-pocket">Create another pocket</button>
         </section>
     </div>
+
+    <section class="others" aria-labelledby="others" th:unless="${joined.empty}">
+        <div>
+            <h2 id="others">Pockets of others</h2>
+            <p class="hint">What is in them counts as theirs, not as yours.</p>
+        </div>
+        <div class="cards">
+            <section class="panel wallet" th:each="sharing : ${joined}" th:aria-labelledby="|name-${sharing.pocket.id}|"
+                     th:with="pocket=${sharing.pocket}, owner=${sharing.pocket.owner.username}, currency=${sharing.pocket.wallet.currency}, add=|add-${sharing.pocket.id}|, leave=|leave-${sharing.pocket.id}|">
+                <div class="pocket">
+                    <span th:replace="~{fragments/pockets :: level(${pocket})}"></span>
+                    <div class="pocket-text">
+                        <h3 th:id="|name-${pocket.id}|" th:text="${pocket.name}">Holiday</h3>
+                        <p class="muted small" th:text="|Of ${owner}|">Of maria_k</p>
+                        <th:block th:replace="~{fragments/pockets :: amounts(${pocket}, ${currency})}"></th:block>
+                    </div>
+                    <details class="menu">
+                        <summary class="icon-button" th:aria-label="|More for ${pocket.name}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
+                        <div class="menu-panel">
+                            <button type="button" th:data-open="${leave}"><svg th:replace="~{fragments/parts :: icon('log-out')}"></svg>Leave</button>
+                        </div>
+                    </details>
+                </div>
+
+                <th:block th:replace="~{fragments/pockets :: missing(${pocket}, ${currency}, ${today})}"></th:block>
+
+                <div class="button-row" th:if="${open.contains(pocket.id)}">
+                    <button class="button button-small" type="button" th:data-open="${add}" th:aria-label="|Add money to ${pocket.name}|">Add money</button>
+                </div>
+                <p class="hint" th:unless="${open.contains(pocket.id)}">Nothing can be added at the moment.</p>
+
+                <div class="saving">
+                    <h4>Who has added how much</h4>
+                    <ul th:replace="~{fragments/pockets :: savers(${sharing}, ${currency}, ${user.id})}"></ul>
+                    <p class="hint" th:text="|Only ${owner} can take money out and close it.|">Only maria_k can take money out and close it.</p>
+                </div>
+
+                <dialog class="dialog" th:if="${open.contains(pocket.id)}" th:id="${add}" th:aria-labelledby="|${add}-title|" th:data-open-now="${rejected.isFor(add)} ? 'true'">
+                    <div th:replace="~{fragments/forms :: dialog-head(${add}, |Add money to ${pocket.name}|)}"></div>
+                    <form class="form" method="post" th:action="@{/pockets/{id}/contributions(id=${pocket.id})}" novalidate>
+                        <input type="hidden" name="ratesDate" th:value="${ratesDate}">
+                        <div th:replace="~{fragments/forms :: amount(${add}, 'amount', |Amount in ${currency}|)}"></div>
+                        <div class="field">
+                            <label th:for="|${add}-wallet|">From</label>
+                            <select class="input" name="wallet" th:id="|${add}-wallet|" th:aria-describedby="|${add}-wallet-error|" th:aria-invalid="${rejected.has(add, 'wallet')} ? 'true'">
+                                <option th:each="wallet : ${wallets}" th:with="usable=${wallet.status.name() == 'ACTIVE'}" th:value="${wallet.id}" th:disabled="${!usable}"
+                                        th:selected="${usable and #strings.toString(wallet.id) == rejected.value(add, 'wallet', '')}"
+                                        th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${usable ? '' : ' (frozen)'}|">Vault Zero, €36.03</option>
+                            </select>
+                            <p class="error" th:id="|${add}-wallet-error|" th:if="${rejected.has(add, 'wallet')}" th:text="${rejected.error(add, 'wallet')}">There is not that much in Vault Zero</p>
+                        </div>
+                        <p class="hint" th:unless="${rates.get(pocket.id).empty}" th:text="|From a wallet in another currency you pay at ${rates.get(pocket.id)}.|">From a wallet in another currency you pay at 1 EUR = 1.0695 USD.</p>
+                        <p class="hint" th:text="|Only ${owner} can take it out again. If the pocket is closed, you get back what is left of yours.|">Only maria_k can take it out again. If the pocket is closed, you get back what is left of yours.</p>
+                        <button class="button button-wide" type="submit">Add money</button>
+                    </form>
+                </dialog>
+
+                <dialog class="dialog" th:id="${leave}" th:aria-labelledby="|${leave}-title|"
+                        th:each="member : ${sharing.members}" th:if="${member.person.id == user.id}">
+                    <div th:replace="~{fragments/forms :: dialog-head(${leave}, |Leave ${pocket.name}?|)}"></div>
+                    <p class="muted" th:text="${member.hasMoney()} ? |Your ${@format.money(member.remaining, currency)} stays in it. You get back what is left of it when ${owner} closes the pocket or removes you.| : 'There is nothing of yours in it.'">Your €5.00 stays in it. You get back what is left of it when maria_k closes the pocket or removes you.</p>
+                    <form th:action="@{/pockets/{id}/membership(id=${pocket.id})}" th:method="delete">
+                        <button class="button button-danger button-wide" type="submit">Leave pocket</button>
+                    </form>
+                </dialog>
+            </section>
+        </div>
+    </section>
 
     <dialog class="dialog" id="new-pocket" aria-labelledby="new-pocket-title" th:data-open-now="${rejected.isFor('new-pocket')} ? 'true'">
         <div th:replace="~{fragments/forms :: dialog-head('new-pocket', 'Create a pocket')}"></div>

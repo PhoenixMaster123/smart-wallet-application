@@ -11,6 +11,7 @@ import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
+import app.pocket.service.SharedPocketService;
 import app.request.service.PaymentRequestService;
 import app.schedule.model.Frequency;
 import app.schedule.service.ScheduledTransferService;
@@ -22,6 +23,7 @@ import app.user.model.UserRole;
 import app.web.dto.AskRequest;
 import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
+import app.web.dto.ContributionRequest;
 import app.web.dto.PocketRequest;
 import app.web.dto.ScheduleRequest;
 import app.web.dto.TransferRequest;
@@ -43,6 +45,7 @@ import java.util.Currency;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
@@ -66,6 +69,9 @@ public class HiddenAmountsTests extends SignedInPages {
 
     @Autowired
     private PocketService pocketService;
+
+    @Autowired
+    private SharedPocketService sharedPocketService;
 
     @Autowired
     private BudgetService budgetService;
@@ -105,6 +111,10 @@ public class HiddenAmountsTests extends SignedInPages {
                 .wallet(walletOf(anna).getId()).targetAmount(new BigDecimal("600"))
                 .targetDate(LocalDate.now().plusMonths(6)).build());
         pocketService.moveIn(anna, pocket.getId(), new BigDecimal("75.25"));
+        saveTogether(anna, pocket.getId(), boris, "6.54");
+        pocketService.takeOut(anna, pocket.getId(), new BigDecimal("77.77"));
+        saveTogether(boris, pocketOfBoris("Bicycle"), anna, "5.43");
+        sharedPocketService.invite(boris, pocketOfBoris("Tent"), "anna2026");
         budgetService.create(anna, BudgetRequest.builder().amount(new BigDecimal("200")).build());
         walletService.transfer(anna, transfer(anna, boris, "13.13"));
         walletService.transfer(boris, transfer(boris, anna, "2.22"));
@@ -122,6 +132,18 @@ public class HiddenAmountsTests extends SignedInPages {
         }
         forget();
         anna = reload(anna);
+    }
+
+    private UUID pocketOfBoris(String name) {
+        return pocketService.create(boris, PocketRequest.builder().name(name).wallet(walletOf(boris).getId())
+                .targetAmount(new BigDecimal("321")).build()).getId();
+    }
+
+    private void saveTogether(User owner, UUID pocketId, User other, String amount) {
+        sharedPocketService.invite(owner, pocketId, other.getUsername());
+        sharedPocketService.join(other, pocketId);
+        sharedPocketService.add(other, pocketId, ContributionRequest.builder()
+                .amount(new BigDecimal(amount)).wallet(walletOf(other).getId()).build());
     }
 
     private static TransferRequest transfer(User from, User to, String amount) {
@@ -194,6 +216,15 @@ public class HiddenAmountsTests extends SignedInPages {
         assertThat(amountsIn(page(statement, anna))).hasSizeGreaterThan(5);
         assertThat(amountsIn(hidden(statement, UserRole.USER))).isEmpty();
         assertThat(amountsIn(hidden("/reports", UserRole.ADMIN))).isEmpty();
+    }
+
+    @Test
+    void whenAmountsAreHidden_thenThoseOfOthersInAPocketAreToo() throws Exception {
+        assertThat(page("/pockets", anna)).contains("€6.54", "€5.43", "€321.00", "-€77.77");
+
+        assertThat(hidden("/pockets", UserRole.USER)).contains("Bicycle", "Tent", "still in it")
+                .doesNotContain("6.54", "5.43", "321", "77.77");
+        assertThat(hidden("/close-account", UserRole.USER)).doesNotContain("5.43");
     }
 
     @Test

@@ -32,6 +32,7 @@ import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 @Service
 public class WalletService {
@@ -419,9 +420,13 @@ public class WalletService {
         return wallet;
     }
 
-    /** Always in the same order, so payments in opposite directions do not wait for one another. */
+    /**
+     * Always in the same order, so payments in opposite directions do not wait for one another. It is the order in
+     * which the database locks all wallets of a person: by their bytes, while UUIDs compare themselves as numbers
+     * that can be negative.
+     */
     private void lockAll(List<Wallet> wallets) {
-        wallets.stream().sorted(Comparator.comparing(Wallet::getId)).forEach(this::lock);
+        wallets.stream().sorted(Comparator.comparing(wallet -> wallet.getId().toString())).forEach(this::lock);
     }
 
     @Transactional
@@ -523,6 +528,23 @@ public class WalletService {
         return send(sender, from, into, price, arriving, note);
     }
 
+    /**
+     * For one wallet that pays several people. All that could take part are locked together, because one after the
+     * other they would come in another order than for everybody else.
+     *
+     * @return those who cannot receive anything at the moment
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<User> lockToPay(Wallet from, List<User> receivers) {
+
+        List<Wallet> theirs = receivers.stream()
+                .flatMap(receiver -> walletRepository.findByOwnerUsername(receiver.getUsername()).stream()).toList();
+        lockAll(Stream.concat(Stream.of(from), theirs.stream()).toList());
+
+        return receivers.stream().filter(receiver -> theirs.stream()
+                .noneMatch(wallet -> isWalletOwnedByUser(receiver, wallet) && canReceive(wallet))).toList();
+    }
+
     /** Takes the amount out of one wallet and puts what arrives of it into the other. Both have to be locked. */
     private Transaction send(User sender, Wallet from, Wallet into, BigDecimal amount, BigDecimal arriving,
                              String note) {
@@ -569,7 +591,7 @@ public class WalletService {
     }
 
     /** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */
-    private boolean canReceive(Wallet wallet) {
+    public boolean canReceive(Wallet wallet) {
         return isActiveWallet(wallet) && wallet.getOwner().isActive();
     }
 

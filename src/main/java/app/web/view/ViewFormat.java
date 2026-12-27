@@ -1,7 +1,9 @@
 package app.web.view;
 
 import app.exchange.service.ExchangeRates;
+import app.pocket.model.SharedPocket;
 import app.transaction.model.TransactionCategory;
+import app.wallet.model.Wallet;
 import jakarta.servlet.http.Cookie;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -14,7 +16,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Currency;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -141,6 +145,43 @@ public class ViewFormat {
     public String minor(BigDecimal amount, Currency currency) {
         String full = money(amount, currency);
         return isHiding() ? "" : full.substring(full.lastIndexOf('.'));
+    }
+
+    /** "€30.00 goes back to Vault Zero, €5.00 to boris99 and €10.00 to clara_m.", or nothing if it is empty. */
+    public String goesBack(SharedPocket shared) {
+        return moneyBack(shared, "goes");
+    }
+
+    /** The same when it has happened. */
+    public String wentBack(SharedPocket shared) {
+        return moneyBack(shared, "went");
+    }
+
+    private String moneyBack(SharedPocket shared, String verb) {
+
+        Wallet wallet = shared.pocket().getWallet();
+        List<String> names = new ArrayList<>();
+        List<BigDecimal> amounts = new ArrayList<>();
+
+        if (shared.getOfOwner().signum() > 0) {
+            names.add(wallet.getNickname());
+            amounts.add(shared.getOfOwner());
+        }
+        shared.getOwed().forEach(member -> {
+            names.add(member.getPerson().getUsername());
+            amounts.add(member.getRemaining());
+        });
+
+        StringBuilder sentence = new StringBuilder();
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) {
+                sentence.append(i == names.size() - 1 ? " and " : ", ");
+            }
+            sentence.append(money(amounts.get(i), wallet.getCurrency()))
+                    .append(i == 0 ? " %s back to ".formatted(verb) : " to ")
+                    .append(names.get(i));
+        }
+        return names.isEmpty() ? "" : sentence.append('.').toString();
     }
 
     /** With a space after every fourth sign, for those who have to type it somewhere else. */

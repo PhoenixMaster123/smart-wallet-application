@@ -2,18 +2,24 @@ package app.web.controller;
 
 import app.card.model.CardStatus;
 import app.card.service.CardService;
+import app.exchange.service.ExchangeRates;
 import app.pocket.model.Pocket;
 import app.pocket.model.SavingPlan;
+import app.pocket.model.SharedPocket;
 import app.pocket.service.PocketService;
 import app.pocket.service.SavingService;
+import app.pocket.service.SharedPocketService;
 import app.schedule.model.Frequency;
 import app.security.UserData;
 import app.user.model.User;
 import app.user.service.UserService;
+import app.wallet.model.Wallet;
+import app.wallet.service.WalletService;
 import app.web.DialogForms;
 import app.web.dto.PocketRequest;
 import app.web.dto.SavingRequest;
 import app.web.dto.TopUpRequest;
+import app.web.view.RecentPeople;
 import app.web.view.ViewFormat;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,9 +39,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Controller
@@ -47,17 +56,27 @@ public class PocketController {
     private final UserService userService;
     private final PocketService pocketService;
     private final SavingService savingService;
+    private final SharedPocketService sharedPocketService;
     private final CardService cardService;
+    private final WalletService walletService;
+    private final RecentPeople recentPeople;
+    private final ExchangeRates exchangeRates;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
     public PocketController(UserService userService, PocketService pocketService, SavingService savingService,
-                            CardService cardService, DialogForms dialogForms, ViewFormat format) {
+                            SharedPocketService sharedPocketService, CardService cardService,
+                            WalletService walletService, RecentPeople recentPeople, ExchangeRates exchangeRates,
+                            DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.pocketService = pocketService;
         this.savingService = savingService;
+        this.sharedPocketService = sharedPocketService;
         this.cardService = cardService;
+        this.walletService = walletService;
+        this.recentPeople = recentPeople;
+        this.exchangeRates = exchangeRates;
         this.dialogForms = dialogForms;
         this.format = format;
     }
@@ -66,12 +85,23 @@ public class PocketController {
     public ModelAndView getPocketsPage(@AuthenticationPrincipal UserData userData) {
         User user = signedIn(userData);
         List<Pocket> pockets = pocketService.getAll(user.getId());
+        List<SharedPocket> joined = sharedPocketService.getJoined(user.getId());
         LocalDate today = LocalDate.now();
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("pockets");
         modelAndView.addObject("pockets", pockets);
         modelAndView.addObject("total", pocketService.totalInEuro(pockets));
+        modelAndView.addObject("shared", sharedPocketService.getShared(pockets));
+        modelAndView.addObject("invitations", sharedPocketService.getInvitations(user.getId()));
+        modelAndView.addObject("joined", joined);
+        modelAndView.addObject("open", joined.stream().map(SharedPocket::pocket)
+                .filter(pocket -> walletService.canReceive(pocket.getWallet()))
+                .map(Pocket::getId).collect(Collectors.toSet()));
+        modelAndView.addObject("user", user);
+        modelAndView.addObject("suggestions", recentPeople.around(user));
+        modelAndView.addObject("rates", ratesFor(joined, user));
+        modelAndView.addObject("ratesDate", exchangeRates.getDate());
         modelAndView.addObject("wallets", user.getWallets());
         modelAndView.addObject("walletsWithCard", cardService.getAll(user.getId()).stream()
                 .filter(card -> card.getStatus() != CardStatus.USED)
@@ -82,6 +112,18 @@ public class PocketController {
         modelAndView.addObject("tomorrow", today.plusDays(1));
 
         return modelAndView;
+    }
+
+    /** What it costs to pay for these pockets from wallets with other currencies, if there are any. */
+    private Map<UUID, String> ratesFor(List<SharedPocket> joined, User user) {
+        return joined.stream().map(SharedPocket::pocket).collect(Collectors.toMap(Pocket::getId, pocket -> {
+            Currency currency = pocket.getWallet().getCurrency();
+
+            return user.getWallets().stream().map(Wallet::getCurrency).distinct()
+                    .filter(Predicate.not(currency::equals))
+                    .map(paid -> format.rate(exchangeRates.rate(currency, paid), currency, paid))
+                    .collect(Collectors.joining(", "));
+        }));
     }
 
     @PostMapping
@@ -178,11 +220,9 @@ public class PocketController {
     public String close(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                         RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
-            Pocket pocket = pocketService.close(signedIn(userData), id);
-            String closed = "%s is closed.".formatted(pocket.getName());
+            SharedPocket closed = pocketService.close(signedIn(userData), id);
 
-            return pocket.getBalance().signum() == 0 ? closed : "%s %s went back to %s.".formatted(
-                    closed, money(pocket.getBalance(), pocket), pocket.getWallet().getNickname());
+            return "%s is closed. %s".formatted(closed.pocket().getName(), format.wentBack(closed)).strip();
         });
     }
 

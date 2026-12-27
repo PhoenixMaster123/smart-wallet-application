@@ -13,6 +13,7 @@ import app.exchange.repository.ExchangeOrderRepository;
 import app.exchange.service.ExchangeOrderService;
 import app.exchange.service.ExchangeService;
 import app.pocket.model.Pocket;
+import app.pocket.model.SharedPocket;
 import app.pocket.service.PocketService;
 import app.request.model.PaymentRequestStatus;
 import app.request.model.RequestEntry;
@@ -39,9 +40,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.Currency;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,9 +53,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Payments that arrive at the same moment. */
 public class SimultaneousPaymentsTests extends CommittedChanges {
@@ -85,6 +92,9 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
 
     @Autowired
     private BudgetService budgetService;
+
+    @Autowired
+    private TransactionTemplate transactions;
 
     private User dora;
 
@@ -346,12 +356,46 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
     }
 
     @Test
+    @DisplayName("Two wallets of one person are locked in the order of the database, whoever locks them")
+    void whenTwoWalletsAreLocked_thenNobodyWaitsForTheOther() throws Exception {
+        List<UUID> wallets = twoWalletsThatJavaWouldSortTheOtherWay();
+
+        CompletableFuture<Object> both = transactions.execute(status -> {
+            walletService.lockOwn(emil, wallets.get(0));
+            CompletableFuture<Object> other = CompletableFuture.supplyAsync(() -> transactions.execute(inner ->
+                    walletService.lockOwn(emil, wallets.get(1), wallets.get(0))));
+            assertThatThrownBy(() -> other.get(300, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            // The other one waits for the first and must not have the second already
+            walletService.lockOwn(emil, wallets.get(1));
+            return other;
+        });
+
+        assertThat(both.get(10, TimeUnit.SECONDS)).isNotNull();
+    }
+
+    /** UUID.compareTo() takes half of them for negative numbers. The database compares their bytes. */
+    private List<UUID> twoWalletsThatJavaWouldSortTheOtherWay() {
+        for (int i = 0; i < 40; i++) {
+            emil = register("sorted_" + i);
+            switchToPremium(emil);
+            emil = userService.getById(emil.getId());
+            walletService.open(emil, "Second", Currency.getInstance("EUR"));
+            List<UUID> sorted = userService.getById(emil.getId()).getWallets().stream().map(Wallet::getId)
+                    .sorted(Comparator.comparing(UUID::toString)).toList();
+            if (sorted.get(0).compareTo(sorted.get(1)) > 0) {
+                return sorted;
+            }
+        }
+        throw new IllegalStateException("Forty times the same order");
+    }
+
+    @Test
     @DisplayName("Closing a pocket four times at once returns its money once")
     void whenAPocketIsClosedTogether_thenItsMoneyReturnsOnce() throws Exception {
         Pocket pocket = createPocket();
         pocketService.moveIn(dora, pocket.getId(), new BigDecimal("15.00"));
 
-        List<Pocket> results = atOnce(Collections.nCopies(4,
+        List<SharedPocket> results = atOnce(Collections.nCopies(4,
                 orNull(() -> pocketService.close(dora, pocket.getId()))));
 
         assertThat(results).filteredOn(Objects::nonNull).hasSize(1);
