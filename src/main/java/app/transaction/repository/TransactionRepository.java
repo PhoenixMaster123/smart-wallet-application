@@ -57,11 +57,12 @@ public interface TransactionRepository
             order by transaction.createdOn desc""")
     List<Transaction> findAllWith(UUID ownerId, String name);
 
-    /** Declined payments are left out. */
+    /** Declined payments are left out, and those that somebody else has made from a wallet for two. */
     @Query("""
             select transaction from Transaction transaction
             where transaction.owner.id = :ownerId and transaction.card.id is not null
                 and transaction.status = app.transaction.model.TransactionStatus.SUCCEEDED
+                and transaction.madeBy is null
             order by transaction.createdOn desc""")
     List<Transaction> findLatestByCard(UUID ownerId, Limit limit);
 

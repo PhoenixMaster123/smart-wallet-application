@@ -52,7 +52,7 @@ public class DtoMapper {
 
         Movement.MovementBuilder row = Movement.builder()
                 .id(transaction.getId())
-                .walletId(incoming ? transaction.getReceiver() : transaction.getSender())
+                .walletId(transaction.getWalletId())
                 .amount(transaction.getAmount())
                 .balanceLeft(transaction.getBalanceLeft())
                 .currency(transaction.getCurrency())
@@ -64,12 +64,13 @@ public class DtoMapper {
                 .category(category)
                 .tag(failed || category == kind ? null : category.getLabel())
                 .icon(category.getIcon())
+                .madeBy(transaction.getMadeBy())
                 .createdOn(transaction.getCreatedOn());
 
         switch (kind) {
             case TRANSFER -> row
                     .title(AnalyticsService.counterpartyOf(transaction, username))
-                    .action(incoming ? "Received" : "Sent")
+                    .action(transferred(transaction, incoming))
                     .person(true)
                     // Nothing arrives anywhere if the payment failed
                     .conversion(failed ? null : transaction.getConversion())
@@ -96,6 +97,14 @@ public class DtoMapper {
                     .action(incoming ? "Received" : "Paid");
         }
         return row.build();
+    }
+
+    /** Whoever shares a wallet and takes something for themselves, or puts it there, sends it to nobody. */
+    private static String transferred(Transaction transaction, boolean incoming) {
+        if (transaction.getMadeBy() != null && transaction.getMadeBy().equals(transaction.getCounterparty())) {
+            return incoming ? "Added" : "Taken out";
+        }
+        return incoming ? "Received" : "Sent";
     }
 
     /** "Upgrade request for MONTHLY PREMIUM" and "Renewal of MONTHLY PREMIUM" were charges for the Premium plan. */

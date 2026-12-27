@@ -41,9 +41,14 @@ public class StatementUTest {
         List<String> lines = lines(row().note("Pizza night").build());
 
         assertThat(lines).containsExactly(
-                "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category",
+                "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category,By",
                 "2026-12-04,08:05,\"ivan123\",\"Sent\",\"Pizza night\",-1012.70,EUR,Completed,\"\",7.25,\"Vault Zero\"," + ID
-                        + ",\"Bills\"");
+                        + ",\"Bills\",\"\"");
+    }
+
+    @Test
+    void whenSomebodyElseHasMadeThePayment_thenTheLineSaysWho() {
+        assertThat(lines(row().madeBy("maria_k").build()).get(1)).endsWith(",\"Bills\",\"maria_k\"");
     }
 
     @Test
@@ -77,7 +82,7 @@ public class StatementUTest {
         String statement = Statement.of(
                 List.of(row().note("a \"big\" one, really; yes\nor no").build()), Map.of("w1", "Vault Zero"));
 
-        assertThat(cells(statement, ',')).hasSize(25).contains("a \"big\" one, really, yes or no");
+        assertThat(cells(statement, ',')).hasSize(26).contains("a \"big\" one, really, yes or no");
     }
 
     /** Every cell that is not empty, read like a spreadsheet does: quotes count only where a cell begins. */

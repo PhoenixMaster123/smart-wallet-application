@@ -56,6 +56,9 @@ public class Movement {
     /** "Everyday •• 0421", only if a card was used. */
     String card;
 
+    /** The other one of two who share the wallet, if it was them. */
+    String madeBy;
+
     /** Only if the other side has another currency. */
     Conversion conversion;
 
@@ -63,6 +66,30 @@ public class Movement {
     String otherSide;
 
     LocalDateTime createdOn;
+
+    /** What it is called on a page of its own. */
+    public String getHeading() {
+        if (!person) {
+            return title;
+        }
+        if (title.equals(madeBy)) {
+            return "%s by %s".formatted(action, title);
+        }
+        return "%s %s %s".formatted(failed ? "Transfer" : action, incoming ? "from" : "to", title);
+    }
+
+    /** Somebody else has sent it, because the other one had asked for it. */
+    public boolean isRequested() {
+        return person && incoming;
+    }
+
+    /** What to add to the action if somebody else has made it. Null if the title says already who that was. */
+    public String getBy() {
+        if (madeBy == null || person && title.equals(madeBy)) {
+            return null;
+        }
+        return (isRequested() ? ", requested by " : " by ") + madeBy;
+    }
 
     /** The currency that was given for another one, which the rate and the fee are about. */
     public Currency getPaidIn() {

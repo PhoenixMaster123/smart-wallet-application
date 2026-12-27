@@ -83,6 +83,17 @@
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Give it a name</p>
 </div>
 
+<!--/* Which money something new has. */-->
+<div th:fragment="currency(dialog, label, currencies, initial)" class="field">
+    <label th:for="|${dialog}-currency|" th:text="${label}">Currency</label>
+    <select class="input" th:id="|${dialog}-currency|" name="currency" th:aria-describedby="|${dialog}-currency-error|"
+            th:aria-invalid="${rejected.has(dialog, 'currency')} ? 'true'">
+        <option th:each="currency : ${currencies}" th:value="${@format.code(currency)}" th:text="${@format.name(currency)}"
+                th:selected="${@format.code(currency) == rejected.value(dialog, 'currency', initial)}">Euro (EUR)</option>
+    </select>
+    <p class="error" th:id="|${dialog}-currency-error|" th:if="${rejected.has(dialog, 'currency')}" th:text="${rejected.error(dialog, 'currency')}">Choose one from the list</p>
+</div>
+
 <!--/* What was typed into it is not sent back, so it is empty again after a mistake.
        `first`: whether to type into it as soon as its dialog opens. */-->
 <div th:fragment="password(dialog, field, label, autocomplete, hint, first)" class="field">

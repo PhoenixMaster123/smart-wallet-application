@@ -80,6 +80,9 @@ public class PocketService {
         }
 
         Wallet wallet = walletService.lockOwn(user, request.getWallet());
+        if (wallet.isShared()) {
+            throw new RejectedException("wallet", "A pocket belongs to one person. Choose a wallet of your own.");
+        }
         walletService.requireActive(wallet, "wallet");
         requireFuture(request.getTargetDate());
 
@@ -278,7 +281,7 @@ public class PocketService {
 
     private void returnMoney(Pocket pocket, BigDecimal amount) {
         Wallet wallet = lockWalletOf(pocket);
-        walletService.credit(wallet.getId(), amount, purpose(pocket, "From pocket %s"));
+        walletService.credit(pocket.getOwner(), wallet.getId(), amount, purpose(pocket, "From pocket %s"));
     }
 
     /**

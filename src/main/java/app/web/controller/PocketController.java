@@ -102,7 +102,7 @@ public class PocketController {
         modelAndView.addObject("suggestions", recentPeople.around(user));
         modelAndView.addObject("rates", ratesFor(joined, user));
         modelAndView.addObject("ratesDate", exchangeRates.getDate());
-        modelAndView.addObject("wallets", user.getWallets());
+        modelAndView.addObject("wallets", user.getOwnWallets());
         modelAndView.addObject("walletsWithCard", cardService.getAll(user.getId()).stream()
                 .filter(card -> card.getStatus() != CardStatus.USED)
                 .map(card -> card.getWallet().getId()).collect(Collectors.toSet()));
@@ -119,7 +119,7 @@ public class PocketController {
         return joined.stream().map(SharedPocket::pocket).collect(Collectors.toMap(Pocket::getId, pocket -> {
             Currency currency = pocket.getWallet().getCurrency();
 
-            return user.getWallets().stream().map(Wallet::getCurrency).distinct()
+            return user.getOwnWallets().stream().map(Wallet::getCurrency).distinct()
                     .filter(Predicate.not(currency::equals))
                     .map(paid -> format.rate(exchangeRates.rate(currency, paid), currency, paid))
                     .collect(Collectors.joining(", "));

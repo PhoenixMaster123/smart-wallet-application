@@ -13,7 +13,7 @@ public class WalletUtils {
             return false;
         }
 
-        return isEligibleToUnlockNewWallet(user.getPlan(), user.getWallets().size());
+        return isEligibleToUnlockNewWallet(user.getPlan(), user.getOwnWallets().size());
     }
 
     public static boolean isEligibleToUnlockNewWallet(SubscriptionType plan, int walletCount) {

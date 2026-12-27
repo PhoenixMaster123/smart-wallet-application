@@ -41,6 +41,11 @@ public interface ScheduledTransferRepository extends JpaRepository<ScheduledTran
             + " order by transfer.nextDate, transfer.createdOn")
     List<UUID> findDue(LocalDate today);
 
+    /** What this person sends from that wallet, also if it was to be made once and is done. */
+    @Query("select transfer.id from ScheduledTransfer transfer"
+            + " where transfer.wallet.id = :walletId and transfer.owner.id = :ownerId order by transfer.id")
+    List<UUID> findIdsFrom(UUID walletId, UUID ownerId);
+
     /** Those of one person, and those of others that will send them something, locked until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select transfer from ScheduledTransfer transfer where transfer.owner.id = :userId"
