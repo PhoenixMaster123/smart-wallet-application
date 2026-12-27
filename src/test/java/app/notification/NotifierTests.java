@@ -8,8 +8,11 @@ import app.card.model.Shop;
 import app.card.service.CardService;
 import app.device.model.Browser;
 import app.device.service.KnownBrowsers;
+import app.exchange.model.ExchangeOrder;
 import app.exchange.model.RateAlert;
+import app.exchange.repository.ExchangeOrderRepository;
 import app.exchange.repository.RateAlertRepository;
+import app.exchange.service.ExchangeOrderService;
 import app.exchange.service.RateAlertService;
 import app.job.PlanRenewalJob;
 import app.job.SavingJob;
@@ -32,8 +35,11 @@ import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
+import app.transaction.model.TransactionType;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
+import app.wallet.model.Wallet;
+import app.wallet.model.WalletStatus;
 import app.web.dto.AskRequest;
 import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
@@ -120,6 +126,12 @@ public class NotifierTests extends CommittedChanges {
 
     @Autowired
     private RateAlertService alertService;
+
+    @Autowired
+    private ExchangeOrderRepository orderRepository;
+
+    @Autowired
+    private ExchangeOrderService orderService;
 
     @Autowired
     private ViewFormat format;
@@ -609,6 +621,47 @@ public class NotifierTests extends CommittedChanges {
 
         alertService.tell(alert);
         assertThat(toldTo(dora)).hasSize(1);
+    }
+
+    /** The rate of 1.0695 dollars is good enough already. */
+    private UUID reachedOrderOf(User user, String amount) {
+        LocalDateTime now = LocalDateTime.now();
+        Wallet dollars = walletRepository.save(Wallet.builder().owner(user).nickname("Dollars")
+                .status(WalletStatus.ACTIVE).balance(BigDecimal.ZERO).currency(Currency.getInstance("USD"))
+                .createdOn(now).updatedOn(now).build());
+
+        return orderRepository.save(ExchangeOrder.builder().owner(user)
+                .fromWallet(walletRepository.findById(walletOf(user)).orElseThrow()).toWallet(dollars)
+                .amount(new BigDecimal(amount)).target(new BigDecimal("1.05")).createdOn(now).build()).getId();
+    }
+
+    @Test
+    void whenAWaitingExchangeIsMade_thenItsOwnerIsTold() {
+        orderService.carryOut(reachedOrderOf(dora, "10"));
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.EXCHANGE_DONE);
+            assertThat(notification.getKind().isWarning()).isFalse();
+            assertThat(notification.getTitle()).isEqualTo("€10.00 was exchanged for $10.58");
+            assertThat(notification.getDetail()).isEqualTo("The rate got to 1 EUR = 1.0695 USD.");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + transactionService
+                    .getAllByUserId(dora.getId()).stream()
+                    .filter(transaction -> transaction.getType() == TransactionType.WITHDRAWAL)
+                    .findFirst().orElseThrow().getId());
+        });
+    }
+
+    @Test
+    void whenAWaitingExchangeIsNotPossible_thenItsOwnerIsToldWhy() {
+        orderService.carryOut(reachedOrderOf(dora, "50"));
+
+        assertThat(toldTo(dora)).singleElement().satisfies(notification -> {
+            assertThat(notification.getKind()).isEqualTo(NotificationKind.EXCHANGE_FAILED);
+            assertThat(notification.getKind().isWarning()).isTrue();
+            assertThat(notification.getTitle()).isEqualTo("€50.00 could not be exchanged for USD");
+            assertThat(notification.getDetail()).isEqualTo("Not enough funds. It is not tried again.");
+            assertThat(notification.getLink()).isEqualTo("/transactions/" + latestOf(dora).getId());
+        });
     }
 
     @Test

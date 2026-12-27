@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exception.RejectedException;
+import app.exchange.service.ExchangeOrderService;
 import app.exchange.service.ExchangeRates;
 import app.exchange.service.ExchangeService;
 import app.exchange.service.RateAlertService;
@@ -13,6 +14,7 @@ import app.utils.WalletUtils;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.ExchangeRequest;
+import app.web.view.WaitingExchange;
 import app.web.view.WatchedRate;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,11 +28,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Controller
@@ -46,6 +50,7 @@ public class ExchangeController {
     private final ExchangeRates exchangeRates;
     private final RateHistory rateHistory;
     private final RateAlertService alertService;
+    private final ExchangeOrderService orderService;
     private final boolean live;
 
     /** @param live whether the rates ever change, so that there is something to wait for */
@@ -53,6 +58,7 @@ public class ExchangeController {
     public ExchangeController(UserService userService, WalletService walletService,
                               ExchangeService exchangeService, ExchangeRates exchangeRates,
                               RateHistory rateHistory, RateAlertService alertService,
+                              ExchangeOrderService orderService,
                               @Value("${exchange.live}") boolean live) {
         this.userService = userService;
         this.walletService = walletService;
@@ -60,6 +66,7 @@ public class ExchangeController {
         this.exchangeRates = exchangeRates;
         this.rateHistory = rateHistory;
         this.alertService = alertService;
+        this.orderService = orderService;
         this.live = live;
     }
 
@@ -120,6 +127,7 @@ public class ExchangeController {
         modelAndView.setViewName("exchange");
         modelAndView.addObject("exchangeRequest", request);
         modelAndView.addObject("wallets", user.getWallets());
+        modelAndView.addObject("fromWallet", from);
         modelAndView.addObject("possible", usable.size() > 1);
         modelAndView.addObject("plan", user.getPlan());
         modelAndView.addObject("canOpen", WalletUtils.isEligibleToUnlockNewWallet(user));
@@ -142,7 +150,16 @@ public class ExchangeController {
         return modelAndView;
     }
 
-    /** What the rate was before, and what the user wants to be told about. */
+    /** The page as it was before, with the same wallets and the same chart. */
+    static String addressWith(UUID from, UUID to, String days) {
+        return UriComponentsBuilder.fromPath("/exchange")
+                .queryParamIfPresent("from", Optional.ofNullable(from))
+                .queryParamIfPresent("to", Optional.ofNullable(to))
+                .queryParamIfPresent("days", Optional.ofNullable(days))
+                .toUriString();
+    }
+
+    /** What the rate was before, and what is to happen when it gets somewhere. */
     private void addRates(ModelAndView modelAndView, User user, Currency from, Currency to, String days) {
         boolean converted = from != null && !from.equals(to);
         int lookBack = LOOK_BACKS.stream().filter(length -> length.toString().equals(days)).findFirst()
@@ -155,6 +172,10 @@ public class ExchangeController {
         modelAndView.addObject("watched", alertService.getAll(user.getId()).stream()
                 .map(alert -> new WatchedRate(alert,
                         exchangeRates.rate(alert.getFromCurrency(), alert.getToCurrency())))
+                .toList());
+        modelAndView.addObject("waiting", orderService.getWaiting(user.getId()).stream()
+                .map(order -> new WaitingExchange(order, exchangeRates.rate(
+                        order.getFromWallet().getCurrency(), order.getToWallet().getCurrency())))
                 .toList());
     }
 

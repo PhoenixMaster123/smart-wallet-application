@@ -2,6 +2,7 @@ package app.job;
 
 import app.exchange.client.EuropeanCentralBankClient;
 import app.exchange.client.dto.DailyRates;
+import app.exchange.service.ExchangeOrderService;
 import app.exchange.service.ExchangeRates;
 import app.exchange.service.RateAlertService;
 import app.exchange.service.RateHistory;
@@ -24,14 +25,17 @@ public class ExchangeRatesJob {
     private final ExchangeRates exchangeRates;
     private final RateHistory rateHistory;
     private final RateAlertService alertService;
+    private final ExchangeOrderService orderService;
 
     @Autowired
     public ExchangeRatesJob(EuropeanCentralBankClient centralBank, ExchangeRates exchangeRates,
-                            RateHistory rateHistory, RateAlertService alertService) {
+                            RateHistory rateHistory, RateAlertService alertService,
+                            ExchangeOrderService orderService) {
         this.centralBank = centralBank;
         this.exchangeRates = exchangeRates;
         this.rateHistory = rateHistory;
         this.alertService = alertService;
+        this.orderService = orderService;
     }
 
     /**
@@ -47,6 +51,7 @@ public class ExchangeRatesJob {
             updateHistory();
         }
         alertService.getReached().forEach(this::tell);
+        orderService.getReached().forEach(this::exchange);
     }
 
     /** @return whether the bank has answered */
@@ -79,6 +84,14 @@ public class ExchangeRatesJob {
             alertService.tell(alertId);
         } catch (RuntimeException e) {
             log.error("Rate alert {} could not be told and is tried again", alertId, e);
+        }
+    }
+
+    private void exchange(UUID orderId) {
+        try {
+            orderService.carryOut(orderId);
+        } catch (RuntimeException e) {
+            log.error("Exchange order {} could not be carried out and is tried again", orderId, e);
         }
     }
 }

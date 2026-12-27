@@ -443,7 +443,8 @@ public class LiveRatesTests extends SignedInPages {
                 .param("from", dollarsOf(anna).getId().toString()).param("to", walletOf(anna).getId().toString())
                 .param("days", "90"), anna).getResponse().getRedirectedUrl()).isEqualTo(page);
 
-        assertThat(count("name=\"days\" value=\"90\"", page(page, anna))).isEqualTo(2);
+        // The form and the two dialogs
+        assertThat(count("name=\"days\" value=\"90\"", page(page, anna))).isEqualTo(3);
     }
 
     private List<RateAlert> alertsOf(User user) {
