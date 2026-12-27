@@ -6,6 +6,7 @@ import app.wallet.model.Wallet;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,10 +15,12 @@ import java.util.stream.Stream;
 /**
  * What one wallet got and spent in a month.
  *
+ * @param since     when whoever reads it has got the wallet, or has joined the one of somebody else
  * @param closing   what was in the wallet at the end of the month, or is in it now
  * @param movements those that succeeded, the oldest first
  */
-public record MonthlyStatement(Wallet wallet, YearMonth month, BigDecimal closing, List<Transaction> movements) {
+public record MonthlyStatement(Wallet wallet, LocalDateTime since, YearMonth month, BigDecimal closing,
+                               List<Transaction> movements) {
 
     /** What was in the wallet before the first movement. A first wallet is opened with some money in it. */
     public BigDecimal opening() {
@@ -51,11 +54,11 @@ public record MonthlyStatement(Wallet wallet, YearMonth month, BigDecimal closin
         return balances;
     }
 
-    /** The first day of the month, or the one on which the wallet was opened. */
+    /** The first day of the month, or the one on which it began. */
     public LocalDate from() {
-        LocalDate opened = wallet.getCreatedOn().toLocalDate();
+        LocalDate first = since.toLocalDate();
 
-        return opened.isAfter(month.atDay(1)) ? opened : month.atDay(1);
+        return first.isAfter(month.atDay(1)) ? first : month.atDay(1);
     }
 
     /** The last day of the month, or today. */
@@ -67,7 +70,7 @@ public record MonthlyStatement(Wallet wallet, YearMonth month, BigDecimal closin
 
     /** All that there is a statement for, the latest first. */
     public List<YearMonth> months() {
-        YearMonth first = YearMonth.from(wallet.getCreatedOn());
+        YearMonth first = YearMonth.from(since);
 
         return Stream.iterate(YearMonth.now(), next -> !next.isBefore(first), next -> next.minusMonths(1)).toList();
     }

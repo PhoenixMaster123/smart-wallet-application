@@ -11,13 +11,13 @@ import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_MEMBERS,
   SEED_REQUESTS, SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SEED_GROUPS, SEED_GROUP_MEMBERS, SEED_BILLS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.31.1';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.31.1';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.31.1';
+} from './seed.js?v=2.32.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.32.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.32.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v19';
+const KEY = 'smart-wallet-demo-v20';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -360,14 +360,35 @@ function newestFirst(rows, userId) {
     .map(({ row }) => row);
 }
 
-/** The main wallet first, then in the order they were opened. */
-export function walletsOf(userId) {
-  const wallets = state.wallets.filter((w) => w.ownerId === userId);
+/** Whether this person can use a wallet, alone or together with somebody. */
+export function isUsedBy({ ownerId, partnerId }, userId) {
+  return userId !== undefined && [ownerId, partnerId].includes(userId);
+}
+
+/** Those that nobody else can use: the main one first, then in the order they were opened. */
+export function ownWalletsOf(userId) {
+  const wallets = state.wallets.filter((w) => w.ownerId === userId && !w.sharedOn);
   return [...wallets.filter((w) => w.main), ...wallets.filter((w) => !w.main)];
 }
 
+/** All that this person can use. The one for two people comes last. */
+export function walletsOf(userId) {
+  return [...ownWalletsOf(userId), ...state.wallets.filter((w) => w.sharedOn && isUsedBy(w, userId))];
+}
+
+/** The one who shares the wallet with this person, or null. */
+export function otherIn({ ownerId, partnerId }, userId) {
+  const otherId = ownerId === userId ? partnerId : ownerId;
+  return state.users.find(({ id }) => id === otherId) ?? null;
+}
+
+/** Since when this person has the wallet: from its first day, or from the one on which they have joined. */
+export function sinceOf({ ownerId, ownerSince, partnerSince, createdOn }, userId) {
+  return (ownerId === userId ? ownerSince : partnerSince) ?? createdOn;
+}
+
 function ownWallet(user, walletId) {
-  return state.wallets.find((w) => w.id === walletId && w.ownerId === user.id) ?? null;
+  return state.wallets.find((w) => w.id === walletId && isUsedBy(w, user.id)) ?? null;
 }
 
 function ownerOf(wallet) {
@@ -390,9 +411,9 @@ export function transactionsOf(userId) {
   return newestFirst(state.transactions, userId);
 }
 
-/** The latest movements of one wallet, on either side of them. */
-export function latestOfWallet(wallet, count) {
-  return transactionsOf(wallet.ownerId)
+/** The latest movements of one wallet that this person has seen, on either side of them. */
+export function latestOfWallet(user, wallet, count) {
+  return transactionsOf(user.id)
     .filter((t) => t.sender === wallet.id || t.receiver === wallet.id)
     .slice(0, count);
 }
@@ -615,10 +636,13 @@ export function allLike(payment) {
     && (person ? t.category === 'TRANSFER' : t.card));
 }
 
-/** AnalyticsService.dealingsAround: the same person or shop in everything else, or null if nobody is on the other side. */
+/**
+ * AnalyticsService.dealingsAround: the same person or shop in everything else, or null if nobody is on the other side.
+ * What somebody who shares a wallet with the user has sent to a person is between those two.
+ */
 export function dealingsAround(payment) {
-  const all = allLike(payment);
-  if (all.length === 0) {
+  const all = allLike(payment).filter(({ category, madeBy }) => category !== 'TRANSFER' || !madeBy);
+  if (!all.includes(payment)) {
     return null;
   }
   const settled = all.filter(({ status }) => status === 'SUCCEEDED');
@@ -652,6 +676,33 @@ function recordTransaction(tx) {
 }
 
 /**
+ * Transaction.copyFor: the same movement for the other one of two people who share the wallet. If the rest of the
+ * money is in a wallet that only its owner can use, they see that it was this person, and nothing about that wallet.
+ */
+function copyFor(other, { username }, tx) {
+  const { internal } = CATEGORIES[tx.category];
+  return {
+    ...tx,
+    id: uuid(),
+    ownerId: other.id,
+    madeBy: username,
+    category: internal ? 'TRANSFER' : tx.category,
+    chosenCategory: null,
+    counterparty: internal ? username : tx.counterparty,
+    conversion: tx.conversion ? { ...tx.conversion, fee: null } : null,
+  };
+}
+
+/** WalletService.recordForOther: what moves in a wallet of two people is in the activity of both. */
+function recordForOther(wallet, user, tx) {
+  const other = otherIn(wallet, user.id);
+  if (other) {
+    recordTransaction(copyFor(other, user, tx));
+  }
+  return tx;
+}
+
+/**
  * WalletService.charge. Ownership is checked first, exactly as the service
  * does, and a rejected charge is still recorded as a FAILED transaction.
  *
@@ -676,7 +727,7 @@ export function charge(user, walletId, amount, purpose) {
     balanceLeft: wallet ? wallet.balance : 0,
   };
 
-  if (!wallet || wallet.ownerId !== user.id) {
+  if (!wallet || !isUsedBy(wallet, user.id)) {
     tx.status = 'FAILED';
     tx.failureReason = WALLET_NOT_OWNED_BY_USER_FAILURE_REASON;
   } else if (wallet.status !== 'ACTIVE') {
@@ -691,7 +742,8 @@ export function charge(user, walletId, amount, purpose) {
   }
 
   tx.balanceLeft = wallet ? wallet.balance : 0;
-  return recordTransaction(tx);
+  recordTransaction(tx);
+  return tx.status === 'SUCCEEDED' ? recordForOther(wallet, user, tx) : tx;
 }
 
 /** WalletService.decline: a payment that was turned down before it came to the wallet. */
@@ -713,8 +765,8 @@ export function decline(user, walletId, amount, purpose, reason) {
   });
 }
 
-/** WalletService.credit. */
-export function credit(walletId, amount, purpose) {
+/** WalletService.credit: `user` can use the wallet and either puts the money there or gets it from somebody. */
+export function credit(user, walletId, amount, purpose) {
   const wallet = state.wallets.find((w) => w.id === walletId);
   if (!wallet) {
     return null;
@@ -723,7 +775,7 @@ export function credit(walletId, amount, purpose) {
   if (wallet.status !== 'ACTIVE') {
     return recordTransaction({
       id: uuid(),
-      ownerId: wallet.ownerId,
+      ownerId: user.id,
       sender: SMART_WALLET_IDENTIFIER,
       receiver: wallet.id,
       amount,
@@ -740,9 +792,9 @@ export function credit(walletId, amount, purpose) {
   wallet.balance = round(wallet.balance + amount);
   wallet.updatedOn = nowIso();
 
-  return recordTransaction({
+  return recordForOther(wallet, user, recordTransaction({
     id: uuid(),
-    ownerId: wallet.ownerId,
+    ownerId: user.id,
     sender: SMART_WALLET_IDENTIFIER,
     receiver: wallet.id,
     amount,
@@ -753,7 +805,7 @@ export function credit(walletId, amount, purpose) {
     status: 'SUCCEEDED',
     createdOn: nowIso(),
     balanceLeft: wallet.balance,
-  });
+  }));
 }
 
 function round(n) {
@@ -761,13 +813,16 @@ function round(n) {
 }
 
 /** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */
-export function canReceive(wallet) {
-  return wallet.status === 'ACTIVE' && ownerOf(wallet).active;
+export function canReceive(wallet, person = ownerOf(wallet)) {
+  return wallet.status === 'ACTIVE' && person.active && isUsedBy(wallet, person.id);
 }
 
-/** Where money in this currency arrives: in a wallet that has it as well if there is one, otherwise in the main one. */
+/**
+ * Where money in this currency arrives: in a wallet that has it as well if there is one, otherwise in the main one.
+ * What is sent to somebody by name never arrives where another can take it.
+ */
 export function receivingWallet(recipient, currency) {
-  const usable = walletsOf(recipient.id).filter(canReceive);
+  const usable = ownWalletsOf(recipient.id).filter((wallet) => canReceive(wallet));
   return usable.find((wallet) => wallet.currency === currency) ?? usable[0];
 }
 
@@ -804,20 +859,24 @@ export function transfer(sender, walletId, recipientUsername, amount, note = nul
     return { field: 'amount', error: `This is too little to convert it for ${recipient.username}` };
   }
 
-  return { transaction: send(sender, wallet, recipientWallet, amount, arriving, note) };
+  return { transaction: send(sender, wallet, recipient, recipientWallet, amount, arriving, note) };
 }
 
 /**
  * WalletService.payInto: sends money of which a certain amount has to arrive. If
- * the wallets have different currencies, the sender pays what that takes.
+ * the wallets have different currencies, the sender pays what that takes. They may
+ * share the wallet that it goes into with the receiver.
  */
-export function payInto(into, arriving, sender, walletId, note) {
+export function payInto(receiver, into, arriving, sender, walletId, note) {
   const from = ownWallet(sender, walletId);
+  if (from.id === into.id) {
+    return { field: 'wallet', error: `The money goes into ${into.nickname}. Choose another wallet.` };
+  }
   if (from.status !== 'ACTIVE') {
     return { field: 'wallet', error: `${from.nickname} is frozen. Unfreeze it first.` };
   }
-  if (!canReceive(into)) {
-    return { field: 'wallet', error: `${ownerOf(into).username} cannot receive money at the moment.` };
+  if (!canReceive(into, receiver)) {
+    return { field: 'wallet', error: `${receiver.username} cannot receive money at the moment.` };
   }
 
   const needed = price(arriving, into.currency, from.currency);
@@ -825,12 +884,11 @@ export function payInto(into, arriving, sender, walletId, note) {
     return { field: 'wallet', error: `There is not that much in ${from.nickname}` };
   }
 
-  return { transaction: send(sender, from, into, needed, arriving, note) };
+  return { transaction: send(sender, from, receiver, into, needed, arriving, note) };
 }
 
 /** Takes the amount out of one wallet and puts what arrives of it into the other. */
-function send(sender, from, into, amount, arriving, note) {
-  const recipient = ownerOf(into);
+function send(sender, from, recipient, into, amount, arriving, note) {
   // Each side keeps what the other one was, if that has another currency.
   const conversion = (side, otherAmount) => (from.currency === into.currency ? null : {
     amount: otherAmount, currency: side.currency, rate: rateOf(from.currency, into.currency), fee: 0,
@@ -841,7 +899,7 @@ function send(sender, from, into, amount, arriving, note) {
     { ...purpose, counterparty: recipient.username, conversion: conversion(into, arriving) });
 
   if (withdrawalTx.status === 'SUCCEEDED') {
-    credit(into.id, arriving,
+    credit(recipient, into.id, arriving,
       { ...purpose, counterparty: sender.username, conversion: conversion(from, amount) });
   }
 
@@ -918,22 +976,18 @@ export function topUp(user, walletId, amount) {
   if (wallet.status !== 'ACTIVE') {
     return { error: `${wallet.nickname} is frozen. Unfreeze it before you add money.` };
   }
-  credit(walletId, amount, { description: `Top-up ${amount.toFixed(2)} ${wallet.currency}`, category: 'TOP_UP' });
+  credit(user, walletId, amount, { description: `Top-up ${amount.toFixed(2)} ${wallet.currency}`, category: 'TOP_UP' });
   return { wallet };
 }
 
-/** WalletUtils.isEligibleToUnlockNewWallet */
+/** WalletUtils.isEligibleToUnlockNewWallet. The one for two people does not count. */
 export function canOpenWallet(userId) {
   const plan = planOf(userId);
-  return plan.type !== 'DEFAULT' && walletsOf(userId).length < plan.walletLimit;
+  return plan.type !== 'DEFAULT' && ownWalletsOf(userId).length < plan.walletLimit;
 }
 
-/** WalletService.open: another, empty wallet if the plan still allows one. */
-export function openWallet(user, nickname, currency) {
-  if (!canOpenWallet(user.id)) {
-    const plan = planOf(user.id);
-    return { error: `Your ${plan.name} plan includes ${walletLimitLabel(plan)}. Switch to a larger plan to open more.` };
-  }
+/** WalletService.create: one that is empty. */
+export function createWallet(user, nickname, currency, fields = {}) {
   const now = nowIso();
   const wallet = {
     id: uuid(),
@@ -945,10 +999,20 @@ export function openWallet(user, nickname, currency) {
     main: false,
     createdOn: now,
     updatedOn: now,
+    ...fields,
   };
   state.wallets.push(wallet);
   persist();
-  return { wallet };
+  return wallet;
+}
+
+/** WalletService.open: another, empty wallet if the plan still allows one. */
+export function openWallet(user, nickname, currency) {
+  if (!canOpenWallet(user.id)) {
+    const plan = planOf(user.id);
+    return { error: `Your ${plan.name} plan includes ${walletLimitLabel(plan)}. Switch to a larger plan to open more.` };
+  }
+  return { wallet: createWallet(user, nickname, currency) };
 }
 
 function changeWallet(user, walletId, fields) {
@@ -970,7 +1034,7 @@ export function setWalletFrozen(user, walletId, frozen) {
 
 /** WalletService.makeMain */
 export function makeMainWallet(user, walletId) {
-  walletsOf(user.id).forEach((wallet) => { wallet.main = wallet.id === walletId; });
+  ownWalletsOf(user.id).forEach((wallet) => { wallet.main = wallet.id === walletId; });
   persist();
   return ownWallet(user, walletId);
 }

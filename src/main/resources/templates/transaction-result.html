@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
       th:replace="~{fragments/layout :: page('Transaction', 'transactions', ~{::main})}">
 <body>
-<main class="main" id="main">
+<main class="main" id="main" th:with="own=${movement.madeBy == null}">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <div class="beside">
         <div class="stack">
@@ -10,13 +10,14 @@
                 <div class="outcome">
                     <th:block th:if="*{person}"><span th:replace="~{fragments/parts :: avatar(*{title}, null)}"></span></th:block>
                     <span class="avatar" aria-hidden="true" th:unless="*{person}"><svg th:replace="~{fragments/parts :: icon(*{icon})}"></svg></span>
-                    <h2 th:text="*{person} ? |*{failed ? 'Transfer' : action} *{incoming ? 'from' : 'to'} *{title}| : *{title}">Sent to ivan123</h2>
+                    <h2 th:text="*{heading}">Sent to ivan123</h2>
                     <p class="outcome-amount num" th:classappend="*{failed} ? 'muted'" th:text="|*{incoming ? '+' : '-'}${@format.money(movement.amount, movement.currency)}|">-€12.75</p>
                     <span class="badge badge-gain" th:unless="*{failed}"><svg th:replace="~{fragments/parts :: icon('circle-check')}"></svg>Completed</span>
                     <span class="badge badge-loss" th:if="*{failed}"><svg th:replace="~{fragments/parts :: icon('circle-x')}"></svg>Failed</span>
                 </div>
 
                 <dl class="facts">
+                    <div th:if="*{by != null}"><dt th:text="*{requested} ? 'Requested by' : 'Made by'">Made by</dt><dd th:text="*{madeBy}">maria_k</dd></div>
                     <div th:if="*{failed}"><dt>Reason</dt><dd th:text="*{failureReason}">Not enough funds</dd></div>
                     <div th:if="*{note}"><dt>Note</dt><dd th:text="*{note}">Pizza night</dd></div>
                     <th:block th:if="*{conversion}">
@@ -40,11 +41,11 @@
             </section>
             <div class="button-row">
                 <a class="button" th:href="@{/home}">Done</a>
-                <a class="button button-soft" th:href="@{/requests/split(bill=${movement.id})}" th:if="${movement.card != null and !movement.failed}">Split this bill</a>
+                <a class="button button-soft" th:href="@{/requests/split(bill=${movement.id})}" th:if="${movement.card != null and !movement.failed and own}">Split this bill</a>
                 <a class="button button-soft" th:each="group : ${groups}" th:if="${#lists.size(groups) == 1}" th:href="@{/groups/{id}/bill(id=${group.id},payment=${movement.id})}" th:text="|Add to ${group.name}|">Add to Vienna</a>
                 <button class="button button-soft" type="button" data-open="choose-group" th:if="${#lists.size(groups) > 1}">Add to a group</button>
-                <a class="button button-soft" th:href="@{/cards}" th:if="${movement.card}">See your cards</a>
-                <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person}"
+                <a class="button button-soft" th:href="@{/cards}" th:if="${movement.card != null and own}">See your cards</a>
+                <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person and own}"
                    th:text="${movement.failed} ? 'Try again' : (${movement.incoming} ? 'Send money' : 'Send again')">Send again</a>
             </div>
         </div>
@@ -67,7 +68,7 @@
                 <a class="row row-plain" th:each="row : ${others}" th:classappend="${row.failed} ? 'row-failed'" th:href="@{/transactions/{id}(id=${row.id})}">
                     <span class="row-text">
                         <strong th:text="${@format.date(row.createdOn)}">22 Dec 2026</strong>
-                        <span th:text="|${row.failed ? row.failureReason : (row.card ?: row.action)}${row.note == null ? '' : ' “' + row.note + '”'}|">Sent “Museum tickets”</span>
+                        <span th:text="|${row.failed ? row.failureReason : (row.card ?: row.action)}${row.by ?: ''}${row.note == null ? '' : ' “' + row.note + '”'}|">Sent “Museum tickets”</span>
                     </span>
                     <span class="row-end">
                         <strong th:replace="~{fragments/parts :: amount(${row})}">-€24.00</strong>

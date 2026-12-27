@@ -2,26 +2,29 @@
 // need stays: the payments, and the username in them.
 
 import {
-  activeSubscriptionOf, nowIso, rows, signOut, uuid, walletsOf,
-} from './store.js?v=2.31.1';
-import { pocketsOf } from './pockets.js?v=2.31.1';
-import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.31.1';
-import { groupsOf, leaveAllGroups } from './groups.js?v=2.31.1';
-import { tell } from './notifications.js?v=2.31.1';
-import { confirm } from './security.js?v=2.31.1';
-import { exact } from './format.js?v=2.31.1';
+  activeSubscriptionOf, nowIso, otherIn, ownWalletsOf, rows, signOut, uuid, walletsOf,
+} from './store.js?v=2.32.0';
+import { pocketsOf } from './pockets.js?v=2.32.0';
+import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.32.0';
+import { leaveAll as leaveAllWallets } from './shared-wallets.js?v=2.32.0';
+import { groupsOf, leaveAllGroups } from './groups.js?v=2.32.0';
+import { tell } from './notifications.js?v=2.32.0';
+import { confirm } from './security.js?v=2.32.0';
+import { exact } from './format.js?v=2.32.0';
 
 const hasMoney = ({ balance }) => balance > 0;
 
 /** BeforeClosing: what somebody has to do first. */
 export function leftToDo(user) {
-  const wallets = walletsOf(user.id).filter(hasMoney);
+  // The other one can go on using what they share
+  const leftBehind = walletsOf(user.id).filter((wallet) => otherIn(wallet, user.id));
+  const wallets = walletsOf(user.id).filter((wallet) => hasMoney(wallet) && !leftBehind.includes(wallet));
   const pockets = pocketsOf(user).filter(hasMoney);
   // Somebody has to stay who can let the others in
   const onlyAdmin = user.role === 'ADMIN'
     && !rows('users').some(({ id, role, active }) => id !== user.id && role === 'ADMIN' && active);
   return {
-    wallets, pockets, onlyAdmin, staying: withMoneyOf(user), unsettled: groupsOf(user).filter(({ balance }) => balance !== 0),
+    wallets, pockets, onlyAdmin, leftBehind, staying: withMoneyOf(user), unsettled: groupsOf(user).filter(({ balance }) => balance !== 0),
     nothing: wallets.length === 0 && pockets.length === 0 && !onlyAdmin,
   };
 }
@@ -60,6 +63,7 @@ export function closeAccount(user, password) {
   }
 
   leaveAll(user);
+  leaveAllWallets(user);
   leaveAllGroups(user);
   endRequests(user);
   endSchedules(user);
@@ -69,7 +73,7 @@ export function closeAccount(user, password) {
     remove(kind, ({ ownerId }) => ownerId === user.id));
   const now = nowIso();
   Object.assign(activeSubscriptionOf(user.id), { status: 'COMPLETED', expiryOn: now });
-  walletsOf(user.id).forEach((wallet) => Object.assign(wallet, { status: 'INACTIVE', updatedOn: now }));
+  ownWalletsOf(user.id).forEach((wallet) => Object.assign(wallet, { status: 'INACTIVE', updatedOn: now }));
 
   // Only the username stays, so nobody else can be taken for them
   Object.assign(user, {

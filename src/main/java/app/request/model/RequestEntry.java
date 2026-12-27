@@ -12,7 +12,8 @@ import java.util.UUID;
  * @param person the other one
  */
 public record RequestEntry(UUID id, boolean toPay, String person, BigDecimal amount, Currency currency, String note,
-                           PaymentRequestStatus status, LocalDateTime createdOn, LocalDateTime answeredOn) {
+                           PaymentRequestStatus status, LocalDateTime createdOn, LocalDateTime answeredOn,
+                           UUID wallet) {
 
     /** How it ended. */
     public String getOutcome() {

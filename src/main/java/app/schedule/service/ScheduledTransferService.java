@@ -121,6 +121,13 @@ public class ScheduledTransferService {
                 .forEach(transfer -> eventPublisher.publishEvent(new ScheduleEnded(transfer)));
     }
 
+    /** For somebody who leaves a wallet that they have shared. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void removeAllFrom(UUID ownerId, UUID walletId) {
+        scheduleRepository.findIdsFrom(walletId, ownerId)
+                .forEach(id -> scheduleRepository.lockById(id).ifPresent(scheduleRepository::delete));
+    }
+
     public List<UUID> findDue(LocalDate today) {
         return scheduleRepository.findDue(today);
     }

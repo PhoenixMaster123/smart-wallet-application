@@ -90,7 +90,7 @@ public class MonthlyStatementTests extends SignedInPages {
     }
 
     private Transaction came(String amount, LocalDateTime moment) {
-        return at(moment, walletService.credit(vault(anna), new BigDecimal(amount), TOP_UP));
+        return at(moment, walletService.credit(anna, vault(anna), new BigDecimal(amount), TOP_UP));
     }
 
     private Transaction left(String amount, LocalDateTime moment) {
@@ -237,7 +237,7 @@ public class MonthlyStatementTests extends SignedInPages {
     void whenThereAreTwoWallets_thenEachShowsItsOwn() throws Exception {
         anna = switchTo(SubscriptionType.ULTIMATE, anna);
         Wallet dollars = walletService.open(anna, "New York", Currency.getInstance("USD"));
-        walletService.credit(dollars.getId(), new BigDecimal("75.00"), TOP_UP);
+        walletService.credit(anna, dollars.getId(), new BigDecimal("75.00"), TOP_UP);
         forget();
 
         String html = page("/wallets/" + dollars.getId() + "/statement", anna);

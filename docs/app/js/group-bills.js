@@ -1,13 +1,13 @@
 // GroupBillService of the application: what the people of a group have paid for
 // each other.
 
-import { nowIso, persist, rows, transactionById } from './store.js?v=2.31.1';
-import { billsIn, inIt, ownState, personById, write } from './group-book.js?v=2.31.1';
-import { NOT_IN_IT } from './groups.js?v=2.31.1';
-import { latestBills } from './activity.js?v=2.31.1';
-import { groupPage, involvedIn, tell } from './notifications.js?v=2.31.1';
-import { divide } from './split.js?v=2.31.1';
-import { exact } from './format.js?v=2.31.1';
+import { nowIso, persist, rows, transactionById } from './store.js?v=2.32.0';
+import { billsIn, inIt, ownState, personById, write } from './group-book.js?v=2.32.0';
+import { NOT_IN_IT } from './groups.js?v=2.32.0';
+import { latestBills } from './activity.js?v=2.32.0';
+import { groupPage, involvedIn, tell } from './notifications.js?v=2.32.0';
+import { divide } from './split.js?v=2.32.0';
+import { exact } from './format.js?v=2.32.0';
 
 const BILLS_PER_PAGE = 20;
 
@@ -46,8 +46,11 @@ export function shareAmong(amount, payer, people) {
   return divide(amount, inOrder, false).shares;
 }
 
-/** What somebody has bought. Money that went to a person or a pocket is no bill. */
-export const isBill = ({ card, status }) => Boolean(card) && status === 'SUCCEEDED';
+/**
+ * What somebody has bought. Money that went to a person or a pocket is no bill, and what somebody else has paid
+ * from a wallet for two is theirs to share.
+ */
+export const isBill = ({ card, status, madeBy }) => Boolean(card) && status === 'SUCCEEDED' && !madeBy;
 
 const isKnown = (groupId, transactionId) => billsIn(groupId).some((bill) => bill.transactionId === transactionId);
 

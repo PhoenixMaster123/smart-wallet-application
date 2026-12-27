@@ -3,16 +3,17 @@
 
 import {
   countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.31.1';
-import { initials, money, tone } from './format.js?v=2.31.1';
-import { lastComingDay } from './dates.js?v=2.31.1';
-import { countUnread, tellNews } from './notifications.js?v=2.31.1';
-import { FREQUENCIES, runDue } from './schedules.js?v=2.31.1';
-import { runRenewals } from './plans.js?v=2.31.1';
-import { runRecurring } from './recurring.js?v=2.31.1';
-import { runSavings } from './savings.js?v=2.31.1';
+} from './store.js?v=2.32.0';
+import { initials, money, tone } from './format.js?v=2.32.0';
+import { lastComingDay } from './dates.js?v=2.32.0';
+import { CURRENCIES, currencyName } from './rates.js?v=2.32.0';
+import { countUnread, tellNews } from './notifications.js?v=2.32.0';
+import { FREQUENCIES, runDue } from './schedules.js?v=2.32.0';
+import { runRenewals } from './plans.js?v=2.32.0';
+import { runRecurring } from './recurring.js?v=2.32.0';
+import { runSavings } from './savings.js?v=2.32.0';
 
-const ICONS = 'images/icons.svg?v=2.31.1';
+const ICONS = 'images/icons.svg?v=2.32.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -76,6 +77,34 @@ export function iconAvatar(name) {
   return html`<span class="avatar" aria-hidden="true">${icon(name)}</span>`;
 }
 
+/** Whoever shares a wallet and takes something for themselves, or puts it there, sends it to nobody. */
+function transferred({ madeBy, counterparty }, incoming) {
+  if (madeBy && madeBy === counterparty) {
+    return incoming ? 'Added' : 'Taken out';
+  }
+  return incoming ? 'Received' : 'Sent';
+}
+
+/**
+ * Movement.getBy: what to add to the action if somebody else has made it. Null if the title says already who that
+ * was. Whoever shares a wallet cannot have sent what arrives there from somebody else, but may have asked for it.
+ */
+export function byOf({ madeBy, person, incoming, title }) {
+  if (!madeBy || (person && title === madeBy)) {
+    return null;
+  }
+  return `${person && incoming ? ', requested by ' : ' by '}${madeBy}`;
+}
+
+/** Movement.getHeading: what it is called on a page of its own. */
+export function headingOf({ person, title, madeBy, action, failed, incoming }) {
+  if (!person) {
+    return title;
+  }
+  return title === madeBy ? `${action} by ${title}`
+    : `${failed ? 'Transfer' : action} ${incoming ? 'from' : 'to'} ${title}`;
+}
+
 /** DtoMapper.toMovement: a transaction as one row of a feed. */
 export function movementOf(transaction) {
   const incoming = transaction.type === 'DEPOSIT';
@@ -104,7 +133,7 @@ export function movementOf(transaction) {
       return {
         ...row,
         title: transaction.counterparty,
-        action: incoming ? 'Received' : 'Sent',
+        action: transferred(transaction, incoming),
         person: true,
         // Nothing arrives anywhere if the payment failed.
         conversion: row.failed ? null : row.conversion,
@@ -141,10 +170,11 @@ export function amount(row) {
 
 /** One row of a feed. `when` is what the page wants to say about the time. */
 export function movement(row, when, address = `transaction.html?id=${encodeURIComponent(row.id)}`) {
+  const by = byOf(row);
   return html`
     <a class="row${row.failed && ' row-failed'}" href="${address}">
       ${row.person ? avatar(row.title) : iconAvatar(row.icon)}
-      <span class="row-text"><strong>${row.title}</strong><span>${row.failed ? row.failureReason : row.action}${row.tag && `, ${row.tag}`}, ${when}${row.note && ` “${row.note}”`}</span></span>
+      <span class="row-text"><strong>${row.title}</strong><span${by && html` class="row-by"`}>${row.failed ? row.failureReason : row.action}${by}${row.tag && `, ${row.tag}`}, ${when}${row.note && ` “${row.note}”`}</span></span>
       <span class="row-end">
         ${amount(row)}
         ${row.failed && html`<span>Failed</span>`}
@@ -498,6 +528,16 @@ export function personField(id, name, label, suggestions, hint) {
       <input class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" id="${id}-${name}" name="${name}">
       ${people(suggestions, html`data-fill="${id}-${name}"`)}
       ${hint}
+    </div>`;
+}
+
+/** Which currency something new has. */
+export function currencyField(id, label, initial) {
+  return html`
+    <div class="field">
+      <label for="${id}-currency">${label}</label>
+      <select class="input" id="${id}-currency" name="currency">${CURRENCIES.map((currency) => html`
+        <option value="${currency}" ${currency === initial && 'selected'}>${currencyName(currency)}</option>`)}</select>
     </div>`;
 }
 

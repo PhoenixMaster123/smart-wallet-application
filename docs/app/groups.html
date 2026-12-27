@@ -8,23 +8,23 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.31.1"></script>
+  <script src="js/theme.js?v=2.32.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.31.1">
-  <link rel="stylesheet" href="css/base.css?v=2.31.1">
-  <link rel="stylesheet" href="css/components.css?v=2.31.1">
-  <link rel="stylesheet" href="css/shell.css?v=2.31.1">
+  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
+  <link rel="stylesheet" href="css/base.css?v=2.32.0">
+  <link rel="stylesheet" href="css/components.css?v=2.32.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
 <script type="module" blocking="render">
-  import { currentUser, leaveNotice, mainWalletOf, otherUsers, refresh } from './js/store.js?v=2.31.1';
+  import { currentUser, leaveNotice, mainWalletOf, otherUsers, refresh } from './js/store.js?v=2.32.0';
   import {
-    page, html, avatar, dialog, textField, people, nameProblem, paymentTabs, accountsHint, empty, problemWith, onSubmit, open,
-  } from './js/ui.js?v=2.31.1';
-  import { money } from './js/format.js?v=2.31.1';
-  import { CURRENCIES, currencyName } from './js/rates.js?v=2.31.1';
-  import { peopleAround } from './js/activity.js?v=2.31.1';
-  import { countToPay } from './js/requests.js?v=2.31.1';
-  import { createGroup, declineGroup, groupInvitationsOf, groupsOf, joinGroup } from './js/groups.js?v=2.31.1';
+    page, html, avatar, dialog, textField, currencyField, people, nameProblem, paymentTabs, accountsHint, empty, problemWith,
+    onSubmit, open,
+  } from './js/ui.js?v=2.32.0';
+  import { money } from './js/format.js?v=2.32.0';
+  import { peopleAround } from './js/activity.js?v=2.32.0';
+  import { countToPay } from './js/requests.js?v=2.32.0';
+  import { createGroup, declineGroup, groupInvitationsOf, groupsOf, joinGroup } from './js/groups.js?v=2.32.0';
 
   const groupPage = ({ id }) => `group.html?id=${encodeURIComponent(id)}`;
   const own = (group) => html`<input type="hidden" name="group" value="${group.id}">`;
@@ -76,11 +76,7 @@
       ${dialog('new-group', 'New group', html`
         <form class="form" data-do="create" novalidate>
           ${textField('new-group', 'name', 'Name', '', 'Flat, Vienna, dinner', 30)}
-          <div class="field">
-            <label for="new-group-currency">Currency of its bills</label>
-            <select class="input" id="new-group-currency" name="currency">${CURRENCIES.map((currency) => html`
-              <option value="${currency}" ${currency === mainWalletOf(user.id).currency && 'selected'}>${currencyName(currency)}</option>`)}</select>
-          </div>
+          ${currencyField('new-group', 'Currency of its bills', mainWalletOf(user.id).currency)}
           <div class="field">
             <label for="new-group-people">With (optional)</label>
             <input class="input" type="text" id="new-group-people" name="people" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas">
@@ -125,6 +121,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.31.1" defer></script>
+<script src="js/app.js?v=2.32.0" defer></script>
 </body>
 </html>

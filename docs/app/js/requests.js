@@ -3,9 +3,9 @@
 
 import {
   nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
-} from './store.js?v=2.31.1';
-import { price } from './rates.js?v=2.31.1';
-import { divide } from './split.js?v=2.31.1';
+} from './store.js?v=2.32.0';
+import { price } from './rates.js?v=2.32.0';
+import { divide } from './split.js?v=2.32.0';
 
 const ANSWERED_SHOWN = 20;
 const PEOPLE_PER_BILL = 20;
@@ -170,7 +170,7 @@ export function pay(user, requestId, walletId) {
   if (error) {
     return { error };
   }
-  const payment = payInto(walletById(request.walletId), request.amount, user, walletId, request.note);
+  const payment = payInto(userById(request.requesterId), walletById(request.walletId), request.amount, user, walletId, request.note);
   return payment.error ? payment : { ...answer(user, request, 'PAID'), ...payment };
 }
 

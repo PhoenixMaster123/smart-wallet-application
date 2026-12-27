@@ -207,9 +207,14 @@ public class SharedPocketService {
         }
 
         Wallet from = walletService.getOwn(person, form.getWallet());
+        if (from.isShared()) {
+            // What is left of it goes back to this person, not to both
+            throw new RejectedException("wallet", "What you save is yours alone. Choose a wallet of your own.");
+        }
         exchangeRates.requireShown(form.getRatesDate(), into.getCurrency(), from.getCurrency(), "wallet");
 
-        walletService.payInto(into, amount, person, from.getId(), "For %s".formatted(pocket.getName()));
+        walletService.payInto(pocket.getOwner(), into, amount, person, from.getId(),
+                "For %s".formatted(pocket.getName()));
         walletService.charge(pocket.getOwner(), into.getId(), amount,
                 PocketService.purpose(pocket, "To pocket %s"));
         member.add(amount);

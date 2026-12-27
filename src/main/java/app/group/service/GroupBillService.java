@@ -175,9 +175,13 @@ public class GroupBillService {
         return payments.stream().filter(payment -> !known.contains(payment.getId())).toList();
     }
 
-    /** What somebody has bought. Money that went to a person or a pocket is no bill. */
+    /**
+     * What somebody has bought. Money that went to a person or a pocket is no bill, and what somebody else has paid
+     * from a wallet for two is theirs to share.
+     */
     public static boolean isBill(Transaction payment) {
-        return payment.getCard() != null && payment.getStatus() == TransactionStatus.SUCCEEDED;
+        return payment.getCard() != null && payment.getStatus() == TransactionStatus.SUCCEEDED
+                && payment.getMadeBy() == null;
     }
 
     /** For a mistake. Payments through the application stay, because the money has really moved. */

@@ -22,6 +22,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -132,7 +133,16 @@ public class WalletService {
 
         transaction.setBalanceLeft(own ? wallet.getBalance() : BigDecimal.ZERO);
 
-        return transactionService.upsert(transaction);
+        Transaction recorded = transactionService.upsert(transaction);
+        if (transaction.getStatus() == TransactionStatus.SUCCEEDED) {
+            recordForOther(wallet, user, recorded);
+        }
+        return recorded;
+    }
+
+    /** What moves in a wallet of two people is in the activity of both. */
+    private void recordForOther(Wallet wallet, User user, Transaction recorded) {
+        wallet.getOther(user.getId()).ifPresent(other -> transactionService.upsert(recorded.copyFor(other)));
     }
 
     /** The same if nobody waits for it. Nothing leaves an account that was deactivated. */
@@ -180,8 +190,9 @@ public class WalletService {
                 .build();
     }
 
+    /** Whether they can use it, alone or together with somebody. */
     public boolean isWalletOwnedByUser(User user, Wallet wallet) {
-        return wallet.getOwner().getId().equals(user.getId());
+        return wallet.isUsedBy(user.getId());
     }
 
     public boolean isActiveWallet(Wallet wallet) {
@@ -201,18 +212,19 @@ public class WalletService {
 
     @Transactional
     public Transaction deposit(UUID walletId, BigDecimal topUpAmount, String description) {
-        return credit(walletId, topUpAmount, Purpose.of(description));
+        return credit(getById(walletId).getOwner(), walletId, topUpAmount, Purpose.of(description));
     }
 
+    /** @param user who can use the wallet and either puts the money there or gets it from somebody */
     @Transactional
-    public Transaction credit(UUID walletId, BigDecimal amount, Purpose purpose) {
+    public Transaction credit(User user, UUID walletId, BigDecimal amount, Purpose purpose) {
 
         Wallet wallet = lock(getById(walletId));
 
         if (wallet.getStatus() == WalletStatus.INACTIVE) {
 
             return transactionService.createNewTransaction(
-                    wallet.getOwner(),
+                    user,
                     SMART_WALLET_IDENTIFIER,
                     wallet.getId().toString(),
                     amount,
@@ -229,8 +241,8 @@ public class WalletService {
         wallet.setUpdatedOn(LocalDateTime.now());
         walletRepository.save(wallet);
 
-        return transactionService.createNewTransaction(
-                wallet.getOwner(),
+        Transaction recorded = transactionService.createNewTransaction(
+                user,
                 SMART_WALLET_IDENTIFIER,
                 wallet.getId().toString(),
                 amount,
@@ -241,6 +253,9 @@ public class WalletService {
                 purpose,
                 null
         );
+        recordForOther(wallet, user, recorded);
+
+        return recorded;
     }
 
     public Wallet createDefaultWallet(User user) {
@@ -259,8 +274,11 @@ public class WalletService {
         return walletRepository.save(wallet);
     }
 
-    /** Opens another, empty wallet if the plan still allows one. */
-    @Transactional
+    /**
+     * Opens another, empty wallet if the plan still allows one. With this isolation only the wallets are locked and
+     * not the place where the next one goes, so of two forms that are sent at once, one is told why it is refused.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Wallet open(User user, String nickname, Currency currency) {
 
         // Counted after the lock, so two requests at the same moment cannot both take the last free place
@@ -272,11 +290,17 @@ public class WalletService {
                     .formatted(user.getPlan().getDisplayName(), user.getPlan().getWalletLimitLabel()));
         }
 
+        return walletRepository.save(create(user, nickname, currency));
+    }
+
+    /** One that is empty, and that nobody has yet: it is not saved. */
+    public Wallet create(User user, String nickname, Currency currency) {
+
         if (!exchangeRates.getCurrencies().contains(currency)) {
             throw new RejectedException("currency", "Choose one from the list");
         }
 
-        Wallet wallet = Wallet.builder()
+        return Wallet.builder()
                 .owner(user)
                 .status(WalletStatus.ACTIVE)
                 .nickname(nickname)
@@ -286,22 +310,20 @@ public class WalletService {
                 .updatedOn(LocalDateTime.now())
                 .main(false)
                 .build();
-
-        return walletRepository.save(wallet);
     }
 
-    /** Adds money to one of the user's own wallets. */
+    /** Adds money to one of the user's wallets. */
     @Transactional
     public Wallet topUp(User user, UUID walletId, BigDecimal amount) {
 
-        Wallet wallet = lock(getOwn(user, walletId));
+        Wallet wallet = lockOwn(user, walletId);
 
         if (!isActiveWallet(wallet)) {
             throw new RejectedException("amount", "%s is frozen. Unfreeze it before you add money."
                     .formatted(wallet.getNickname()));
         }
 
-        credit(wallet.getId(), amount, Purpose.builder()
+        credit(user, wallet.getId(), amount, Purpose.builder()
                 .description(TOP_UP_DESCRIPTION_FORMAT.formatted(amount.setScale(2), wallet.getCurrency()))
                 .category(TransactionCategory.TOP_UP)
                 .build());
@@ -312,7 +334,7 @@ public class WalletService {
     @Transactional
     public Wallet rename(User user, UUID walletId, String nickname) {
 
-        Wallet wallet = lock(getOwn(user, walletId));
+        Wallet wallet = lockOwn(user, walletId);
         wallet.setNickname(nickname);
         wallet.setUpdatedOn(LocalDateTime.now());
 
@@ -323,20 +345,20 @@ public class WalletService {
     @Transactional
     public Wallet setFrozen(User user, UUID walletId, boolean frozen) {
 
-        Wallet wallet = lock(getOwn(user, walletId));
+        Wallet wallet = lockOwn(user, walletId);
         wallet.setStatus(frozen ? WalletStatus.INACTIVE : WalletStatus.ACTIVE);
         wallet.setUpdatedOn(LocalDateTime.now());
 
         return walletRepository.save(wallet);
     }
 
-    /** Money from other users arrives in the main wallet, so there is always exactly one. */
+    /** Money from other users arrives in the main wallet, so there is always exactly one, and nobody shares it. */
     @Transactional
     public Wallet makeMain(User user, UUID walletId) {
 
         List<Wallet> wallets = walletRepository.lockAllByOwnerId(user.getId());
         Wallet chosen = wallets.stream()
-                .filter(wallet -> wallet.getId().equals(walletId))
+                .filter(wallet -> wallet.getId().equals(walletId) && !wallet.isShared())
                 .findFirst()
                 .orElseThrow(() -> notFound(walletId));
 
@@ -356,7 +378,10 @@ public class WalletService {
                 .orElseThrow(() -> notFound(walletId));
     }
 
-    /** All wallets of the user. Until the transaction ends, everybody else who asks for them has to wait. */
+    /**
+     * All wallets of the user, without one that somebody else has opened for the two of them. Until the transaction
+     * ends, everybody else who asks for them has to wait.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Wallet> lockAllOf(User user) {
         return walletRepository.lockAllByOwnerId(user.getId());
@@ -385,7 +410,7 @@ public class WalletService {
     /** A wallet of the user that nobody else can change until the transaction ends. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Wallet lockOwn(User user, UUID walletId) {
-        return lock(getOwn(user, walletId));
+        return requireUse(user, lock(getOwn(user, walletId)));
     }
 
     /** Two wallets of the user that nobody else can change until the transaction ends, in the given order. */
@@ -394,14 +419,22 @@ public class WalletService {
 
         List<Wallet> wallets = List.of(getOwn(user, firstId), getOwn(user, secondId));
         lockAll(wallets);
+        wallets.forEach(wallet -> requireUse(user, wallet));
 
         return wallets;
     }
 
+    /** One that the user can use, alone or together with somebody. */
     public Wallet getOwn(User user, UUID walletId) {
-        return walletRepository.findById(walletId)
-                .filter(wallet -> isWalletOwnedByUser(user, wallet))
-                .orElseThrow(() -> notFound(walletId));
+        return requireUse(user, getById(walletId));
+    }
+
+    /** Whoever shares it may have left it since it was read, so this is asked again after every lock. */
+    private static Wallet requireUse(User user, Wallet wallet) {
+        if (!wallet.isUsedBy(user.getId())) {
+            throw notFound(wallet.getId());
+        }
+        return wallet;
     }
 
     private static NotFoundException notFound(UUID walletId) {
@@ -426,7 +459,8 @@ public class WalletService {
      * which the database locks all wallets of a person: by their bytes, while UUIDs compare themselves as numbers
      * that can be negative.
      */
-    private void lockAll(List<Wallet> wallets) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAll(List<Wallet> wallets) {
         wallets.stream().sorted(Comparator.comparing(wallet -> wallet.getId().toString())).forEach(this::lock);
     }
 
@@ -469,7 +503,7 @@ public class WalletService {
             throw new RejectedException("amount", "This is too little to convert it for %s".formatted(receiver));
         }
 
-        return send(sender, senderWallet, receiverWallet, amount, arriving, note);
+        return send(sender, senderWallet, receiverWallet.getOwner(), receiverWallet, amount, arriving, note);
     }
 
     /** A transfer that nobody waits for, so whatever is wrong with it is recorded as the reason why it failed. */
@@ -507,17 +541,25 @@ public class WalletService {
      * Sends money of which a certain amount has to arrive. If the wallets have
      * different currencies, the sender pays what that takes.
      *
-     * @param into somebody else's wallet
+     * @param receiver somebody else
+     * @param into     a wallet that the receiver can use. The sender may share it with them.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Transaction payInto(Wallet into, BigDecimal arriving, User sender, UUID walletId, String note) {
+    public Transaction payInto(User receiver, Wallet into, BigDecimal arriving, User sender, UUID walletId,
+                               String note) {
 
         Wallet from = getOwn(sender, walletId);
+
+        if (from.getId().equals(into.getId())) {
+            throw new RejectedException("wallet", "The money goes into %s. Choose another wallet."
+                    .formatted(into.getNickname()));
+        }
         lockAll(List.of(from, into));
+        requireUse(sender, from);
         requireActive(from, "wallet");
 
-        if (!canReceive(into)) {
-            throw cannotReceive("wallet", into.getOwner());
+        if (!canReceive(receiver, into)) {
+            throw cannotReceive("wallet", receiver);
         }
 
         BigDecimal price = exchangeRates.price(arriving, into.getCurrency(), from.getCurrency());
@@ -526,7 +568,7 @@ public class WalletService {
             throw new RejectedException("wallet", "There is not that much in %s".formatted(from.getNickname()));
         }
 
-        return send(sender, from, into, price, arriving, note);
+        return send(sender, from, receiver, into, price, arriving, note);
     }
 
     /**
@@ -547,10 +589,9 @@ public class WalletService {
     }
 
     /** Takes the amount out of one wallet and puts what arrives of it into the other. Both have to be locked. */
-    private Transaction send(User sender, Wallet from, Wallet into, BigDecimal amount, BigDecimal arriving,
-                             String note) {
+    private Transaction send(User sender, Wallet from, User receiver, Wallet into, BigDecimal amount,
+                             BigDecimal arriving, String note) {
 
-        String receiver = into.getOwner().getUsername();
         Currency paidIn = from.getCurrency();
         Currency arrivesIn = into.getCurrency();
         boolean converted = !arrivesIn.equals(paidIn);
@@ -559,15 +600,16 @@ public class WalletService {
         Purpose.PurposeBuilder purpose = Purpose.builder()
                 .category(TransactionCategory.TRANSFER)
                 .note(note)
-                .description(TRANSFER_DESCRIPTION_FORMAT.formatted(sender.getUsername(), receiver, amount, paidIn));
+                .description(TRANSFER_DESCRIPTION_FORMAT.formatted(
+                        sender.getUsername(), receiver.getUsername(), amount, paidIn));
 
         Transaction withdrawal = charge(sender, from.getId(), amount, purpose
-                .counterparty(receiver)
+                .counterparty(receiver.getUsername())
                 .conversion(converted ? new Conversion(arriving, arrivesIn, rate, null) : null)
                 .build());
 
         if (withdrawal.getStatus() == TransactionStatus.SUCCEEDED) {
-            credit(into.getId(), arriving, purpose
+            credit(receiver, into.getId(), arriving, purpose
                     .counterparty(sender.getUsername())
                     .conversion(converted ? new Conversion(amount, paidIn, rate, null) : null)
                     .build());
@@ -601,7 +643,11 @@ public class WalletService {
 
     /** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */
     public boolean canReceive(Wallet wallet) {
-        return isActiveWallet(wallet) && wallet.getOwner().isActive();
+        return canReceive(wallet.getOwner(), wallet);
+    }
+
+    private boolean canReceive(User person, Wallet wallet) {
+        return isActiveWallet(wallet) && person.isActive() && isWalletOwnedByUser(person, wallet);
     }
 
     private static RejectedException cannotReceive(String field, User person) {

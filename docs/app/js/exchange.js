@@ -1,9 +1,9 @@
-// ExchangeService of the application: money between two wallets of one person.
+// ExchangeService of the application: money between two wallets that one person can use.
 
 import {
   charge, credit, decline, planOf, walletsOf,
-} from './store.js?v=2.31.1';
-import { quote } from './rates.js?v=2.31.1';
+} from './store.js?v=2.32.0';
+import { quote } from './rates.js?v=2.32.0';
 
 export function usableWallets(user) {
   return walletsOf(user.id).filter((wallet) => wallet.status === 'ACTIVE');
@@ -36,7 +36,7 @@ export function move(user, from, to, given) {
   const transaction = to.status === 'ACTIVE' ? charge(user, from.id, given.amount, leaving)
     : decline(user, from.id, given.amount, leaving, `${to.nickname} is frozen`);
   if (transaction.status === 'SUCCEEDED') {
-    credit(to.id, given.received, purpose(given, from, given.amount));
+    credit(user, to.id, given.received, purpose(given, from, given.amount));
   }
   return transaction;
 }

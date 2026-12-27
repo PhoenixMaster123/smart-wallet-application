@@ -75,7 +75,7 @@ public class ExchangeService {
         }
 
         Transaction paid = walletService.charge(user, from.getId(), quote.amount(), leaving(quote, to));
-        walletService.credit(to.getId(), quote.received(), arriving(quote, from));
+        walletService.credit(user, to.getId(), quote.received(), arriving(quote, from));
 
         return paid;
     }
@@ -96,7 +96,7 @@ public class ExchangeService {
                         "%s is frozen".formatted(to.getNickname()));
 
         if (paid.getStatus() == TransactionStatus.SUCCEEDED) {
-            walletService.credit(toId, quote.received(), arriving(quote, from));
+            walletService.credit(user, toId, quote.received(), arriving(quote, from));
         }
         return paid;
     }

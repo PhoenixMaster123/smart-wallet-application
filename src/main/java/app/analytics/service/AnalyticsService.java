@@ -146,15 +146,21 @@ public class AnalyticsService {
                 .toList();
     }
 
-    /** The same person or shop in everything else. Empty for a payment that has nobody on the other side. */
+    /**
+     * The same person or shop in everything else. Empty for a payment that has nobody on the other side.
+     * What somebody who shares a wallet with the user has sent to a person is between those two.
+     */
     public Optional<Dealings> dealingsAround(Transaction payment, String username) {
-        List<Transaction> all = getAllLike(payment, username);
+        boolean person = isTransfer(payment);
+        List<Transaction> all = person && payment.getMadeBy() != null ? List.of()
+                : getAllLike(payment, username).stream()
+                        .filter(other -> !person || other.getMadeBy() == null).toList();
         if (all.isEmpty()) {
             return Optional.empty();
         }
         List<Transaction> settled = settled(all);
 
-        return Optional.of(new Dealings(counterpartyOf(payment, username), isTransfer(payment),
+        return Optional.of(new Dealings(counterpartyOf(payment, username), person,
                 total(settled, TransactionType.WITHDRAWAL),
                 total(settled, TransactionType.DEPOSIT), settled.size(),
                 settled.stream().anyMatch(other -> !other.getCurrency().equals(ExchangeRates.EURO)),

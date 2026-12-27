@@ -3,6 +3,7 @@ package app.web.controller;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
 import app.group.service.SettlementService;
+import app.request.model.PaymentChoice;
 import app.request.model.PaymentRequest;
 import app.request.model.RequestEntry;
 import app.request.model.Split;
@@ -92,8 +93,7 @@ public class RequestController {
         modelAndView.setViewName("requests");
         modelAndView.addObject("toPay", toPay);
         modelAndView.addObject("choices", toPay.stream().collect(Collectors.toMap(
-                RequestEntry::id,
-                request -> requestService.getChoices(request.amount(), request.currency(), user.getWallets()))));
+                RequestEntry::id, request -> getChoices(request, user))));
         modelAndView.addObject("asked", open.get(false));
         modelAndView.addObject("answered", requestService.getAnswered(user.getId()));
         modelAndView.addObject("waiting", toPay.size());
@@ -102,6 +102,12 @@ public class RequestController {
         modelAndView.addObject("suggestions", recentPeople.around(user));
 
         return modelAndView;
+    }
+
+    /** What it would take from each of the wallets. If the two share one, the money may already go into that. */
+    private List<PaymentChoice> getChoices(RequestEntry request, User user) {
+        return requestService.getChoices(request.amount(), request.currency(), user.getWallets().stream()
+                .filter(wallet -> !wallet.getId().equals(request.wallet())).toList());
     }
 
     @PostMapping

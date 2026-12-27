@@ -52,7 +52,8 @@ public class PaymentLinkController {
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("payment-link");
-        modelAndView.addObject("currencies", user.getWallets().stream().map(Wallet::getCurrency).distinct().toList());
+        modelAndView.addObject("currencies",
+                user.getOwnWallets().stream().map(Wallet::getCurrency).distinct().toList());
         modelAndView.addObject("waiting", requestService.countToPay(user.getId()));
 
         // Without something that was typed it would not be the link that its owner wants

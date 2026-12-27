@@ -3,7 +3,7 @@
       th:replace="~{fragments/layout :: page('Statement', 'wallets', ~{::main})}">
 <body>
 <main class="main" id="main">
-    <div class="stack sheet" th:with="wallet=${statement.wallet}, months=${statement.months()}, month=${@format.month(statement.month)}">
+    <div class="stack sheet" th:with="wallet=${statement.wallet}, other=${wallet.getOther(me.id).orElse(null)}, months=${statement.months()}, month=${@format.month(statement.month)}">
         <div class="switches">
             <div class="filters">
                 <details class="menu" th:if="${wallets.size() > 1}">
@@ -35,6 +35,7 @@
                 <div>
                     <p><strong th:text="${me.displayName}">Viktor Todorov</strong> <span class="muted" th:unless="${me.displayName == me.username}" th:text="${me.username}">Vik1234</span></p>
                     <p class="muted" th:text="|${wallet.nickname}, ${@format.name(wallet.currency)}|">Vault Zero, Euro (EUR)</p>
+                    <p class="muted" th:if="${other != null}" th:text="|Shared with ${other.username}|">Shared with maria_k</p>
                 </div>
             </div>
 
@@ -53,7 +54,7 @@
                 <tbody role="rowgroup">
                     <tr role="row" th:each="row, place : ${rows}">
                         <td role="cell" th:text="${@format.dayAndMonth(row.createdOn.toLocalDate())}">1 Dec</td>
-                        <td role="cell"><strong th:text="${row.title}">Corner Market</strong> <span class="muted" th:text="${row.card ?: row.action} + ${row.note == null ? '' : ' “' + row.note + '”'}">Everyday •• 4821</span></td>
+                        <td role="cell"><strong th:text="${row.title}">Corner Market</strong> <span class="muted" th:text="${row.card ?: row.action} + ${row.by ?: ''} + ${row.note == null ? '' : ' “' + row.note + '”'}">Everyday •• 4821</span></td>
                         <td role="cell" class="num" th:classappend="${row.incoming} ? 'gain'" th:text="${(row.incoming ? '+' : '-') + @format.money(row.amount, row.currency)}">-€27.30</td>
                         <td role="cell" class="num" th:text="${@format.money(balances[place.index], row.currency)}">€684.92</td>
                     </tr>

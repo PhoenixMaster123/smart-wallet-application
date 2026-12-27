@@ -30,25 +30,28 @@ public class StatementService {
     /**
      * Only the balance of today is stored, so the one at the end of a month is that without what moved later.
      *
-     * @param month one that the wallet has not seen is replaced by the nearest that it has
+     * @param month one that they have not had the wallet in is replaced by the nearest that they have
      */
     @Transactional(readOnly = true)
     public MonthlyStatement getFor(User user, UUID walletId, YearMonth month) {
 
         Wallet wallet = walletService.getOwn(user, walletId);
-        YearMonth seen = seenBy(wallet, month);
-        LocalDateTime from = seen.atDay(1).atStartOfDay();
+        LocalDateTime since = wallet.getSince(user.getId());
+        YearMonth seen = seenSince(since, month);
+        LocalDateTime first = seen.atDay(1).atStartOfDay();
+        // They may have been in a shared wallet before, and left it for a while
+        LocalDateTime from = wallet.isShared() && since.isAfter(first) ? since : first;
         LocalDateTime next = seen.plusMonths(1).atDay(1).atStartOfDay();
         String id = walletId.toString();
 
         BigDecimal later = transactionRepository.sumSettledSince(user.getId(), id, next);
 
-        return new MonthlyStatement(wallet, seen, wallet.getBalance().subtract(later),
+        return new MonthlyStatement(wallet, since, seen, wallet.getBalance().subtract(later),
                 transactionRepository.findSettled(user.getId(), id, from, next));
     }
 
-    private static YearMonth seenBy(Wallet wallet, YearMonth month) {
-        YearMonth first = YearMonth.from(wallet.getCreatedOn());
+    private static YearMonth seenSince(LocalDateTime since, YearMonth month) {
+        YearMonth first = YearMonth.from(since);
         YearMonth last = YearMonth.now();
 
         if (month.isAfter(last)) {

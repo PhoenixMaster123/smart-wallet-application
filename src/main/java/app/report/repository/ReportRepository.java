@@ -39,6 +39,7 @@ public interface ReportRepository extends Repository<Transaction, UUID> {
             group by pocket.wallet.currency""")
     List<Held> sumPockets();
 
+    /** What is written down twice, because two people share the wallet, counts once. */
     @Query("""
             select new app.report.model.DayTotal(
                 cast(transaction.createdOn as LocalDate), transaction.type, transaction.status, transaction.category,
@@ -47,7 +48,7 @@ public interface ReportRepository extends Repository<Transaction, UUID> {
                 coalesce(sum(transaction.euros), 0),
                 coalesce(sum(case when transaction.euros is null then transaction.amount end), 0))
             from Transaction transaction
-            where transaction.createdOn >= :since
+            where transaction.createdOn >= :since and transaction.madeBy is null
             group by
                 cast(transaction.createdOn as LocalDate), transaction.type, transaction.status, transaction.category,
                 case when transaction.category is null then transaction.description else '' end,
