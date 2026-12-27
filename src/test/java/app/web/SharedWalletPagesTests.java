@@ -165,7 +165,7 @@ public class SharedWalletPagesTests extends SignedInPages {
                 "boris99 is invited and has not answered yet.", "For two",
                 // It does not count
                 "1 wallet open. Your Standard plan includes 1 wallet, and one for two people.")
-                .doesNotContain("Open a wallet for two");
+                .doesNotContain("Open a wallet for two", "Make it my main wallet");
         assertThat(html).contains("$0").containsOnlyOnce("badge-iris\">Main");
         assertThat(shared(anna).getNickname()).isEqualTo("Household");
         assertThat(html).doesNotContain("id=\"invite-" + shared(anna).getId());
@@ -390,6 +390,7 @@ public class SharedWalletPagesTests extends SignedInPages {
     void whenTheOtherOneHasSentOrMovedMoney_thenThePageOfThePaymentReadsWell() throws Exception {
         share();
         topUp(anna, "90");
+        send(anna, walletOf(anna).getId(), "clara_m", "4");
 
         send(boris, shared(anna).getId(), "clara_m", "3");
         assertThat(text(page("/transactions/" + activityOf(anna).get(0).getId(), anna)))

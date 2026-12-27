@@ -47,7 +47,8 @@ public abstract class CommittedChanges {
                     "exchange_order.owner_id", "recurring_payment.owner_id", "blocked_shop.owner_id",
                     "pocket_member.person_id", "card.owner_id"),
             List.of("transaction.owner_id", "budget.owner_id", "pocket.owner_id",
-                    "subscription.owner_id", "wallet.owner_id", "rate_alert.owner_id", "known_browser.owner_id"));
+                    "subscription.owner_id", "wallet.owner_id", "rate_alert.owner_id", "known_browser.owner_id",
+                    "category_rule.owner_id"));
 
     /** Nobody owns a group, and no other test uses one at the same time. */
     private static final List<String> GROUP_TABLES =

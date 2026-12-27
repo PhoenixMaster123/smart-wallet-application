@@ -1,6 +1,7 @@
 package app.wallet;
 
 import app.CommittedChanges;
+import app.analytics.service.CategoryService;
 import app.budget.service.BudgetService;
 import app.card.model.Card;
 import app.card.model.CardColour;
@@ -35,6 +36,7 @@ import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.user.service.AccountClosingService;
 import app.wallet.model.Wallet;
+import app.wallet.model.WalletStatus;
 import app.wallet.service.SharedWalletService;
 import app.web.dto.AskRequest;
 import app.web.dto.BudgetRequest;
@@ -58,6 +60,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
@@ -114,6 +117,9 @@ public class SharedWalletTests extends CommittedChanges {
 
     @Autowired
     private BudgetService budgetService;
+
+    @Autowired
+    private CategoryService categoryService;
 
     @Autowired
     private ReportService reportService;
@@ -487,7 +493,8 @@ public class SharedWalletTests extends CommittedChanges {
                     .category(TransactionCategory.GROCERIES).amount(new BigDecimal("20")).build());
         }
 
-        cardService.pay(emil, card(emil, household, "Groceries").getId(), Shop.CORNER_MARKET, new BigDecimal("18"));
+        UUID card = card(emil, household, "Groceries").getId();
+        cardService.pay(emil, card, Shop.CORNER_MARKET, new BigDecimal("18"));
 
         for (User person : List.of(dora, emil)) {
             assertThat(budgetService.getProgress(person.getId())).singleElement()
@@ -495,6 +502,12 @@ public class SharedWalletTests extends CommittedChanges {
             assertThat(newsOf(person)).extracting(Notification::getTitle)
                     .contains("You have used 90% of your budget for groceries");
         }
+
+        categoryService.changeAll(emil, activityOf(emil).get(0).getId(), TransactionCategory.RESTAURANTS);
+        cardService.pay(emil, card, Shop.CORNER_MARKET, new BigDecimal("1"));
+
+        assertThat(activityOf(emil).get(0).getChosenCategory()).isEqualTo(TransactionCategory.RESTAURANTS);
+        assertThat(activityOf(dora).get(0).getChosenCategory()).isNull();
     }
 
     @Test
@@ -520,6 +533,21 @@ public class SharedWalletTests extends CommittedChanges {
         assertThat(activityOf(emil)).extracting(transaction -> transaction.getAmount().toPlainString())
                 .containsExactly("5.00");
         assertThat(activityOf(dora)).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("For everybody it begins on the day they came, also when the one who has opened it is gone")
+    void whenSomebodyJoins_thenItBeginsForThemThen() {
+        join();
+        LocalDateTime opened = shared().getCreatedOn();
+        LocalDateTime joined = shared().getSince(emil.getId());
+
+        assertThat(joined).isAfter(opened);
+        assertThat(shared().getSince(dora.getId())).isEqualTo(opened);
+
+        leave(dora);
+
+        assertThat(shared().getSince(emil.getId())).isEqualTo(joined);
     }
 
     @Test
@@ -676,6 +704,7 @@ public class SharedWalletTests extends CommittedChanges {
         assertThat(reload(dora).getWallets()).hasSize(1);
         assertThat(balanceOf(dora)).isEqualByComparingTo("25.00");
         assertThat(shared().getOwner()).isNull();
+        assertThat(shared().getStatus()).isEqualTo(WalletStatus.INACTIVE);
         assertRejected(this::join, "This invitation is no longer open.");
         assertNotFound(() -> topUp(dora, "5"));
         assertThat(requestService.getAnswered(fay.getId())).hasSize(1);
@@ -932,7 +961,9 @@ public class SharedWalletTests extends CommittedChanges {
         waitForNotifications();
         sharedWalletService.withdraw(emil, household);
         assertThat(newsOf(fay)).hasSize(2).allSatisfy(news -> assertThat(news.getReadOn()).isNotNull());
-        assertThat(newsOf(emil).get(0).getKind()).isEqualTo(NotificationKind.WALLET_DECLINED);
+        assertThat(newsOf(emil)).extracting(Notification::getKind)
+                .containsExactly(NotificationKind.WALLET_DECLINED, NotificationKind.WALLET_LEFT,
+                        NotificationKind.WALLET_INVITATION);
     }
 
     @Test
