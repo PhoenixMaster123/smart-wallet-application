@@ -113,6 +113,16 @@ The look is defined in four stylesheets in `src/main/resources/static/css`:
 two panels next to each other, such as a form and the latest transfers. On a narrow
 screen the second one is below the first.
 
+The widths at which the layout changes are in `rem`, so they grow with the font size that
+somebody has chosen in the browser. Larger letters then get the layout of a smaller screen.
+The balance of a wallet or a pocket is as large as its card leaves room for. The page tells
+the stylesheet with `--length` how many characters it has, because "SEK 12,345.67" needs
+more room than "€12.50".
+
+A contrast theme of the system takes every background away. The block for it at the end of
+`shell.css` brings back what was drawn with one alone, such as charts, switches and the mark
+of what is chosen. Whatever is new and drawn like that belongs there as well.
+
 Somebody on a train can hide all amounts, with the eye beside the balance or in the menu.
 The browser keeps that in the cookie `amounts`, so the server never writes them into a page
 and none is visible for a moment. A new template has to use the right method for this:

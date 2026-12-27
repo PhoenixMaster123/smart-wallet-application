@@ -104,7 +104,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 1160px;
+  max-width: 72.5rem;
   padding: 22px 32px 18px 16px;
 }
 
@@ -118,7 +118,7 @@
 }
 
 .top .search {
-  width: min(280px, 34vw);
+  width: min(17.5rem, 34vw);
 }
 
 .search .icon {
@@ -185,7 +185,7 @@
   z-index: 20;
   top: calc(100% + 8px);
   right: 0;
-  width: 268px;
+  width: min(16.75rem, calc(100vw - 32px));
   max-height: calc(100dvh - 110px);
   padding: 8px;
   overflow-y: auto;
@@ -249,7 +249,7 @@
 /* Only there while JavaScript is off */
 .app > noscript {
   grid-area: alert;
-  max-width: 1160px;
+  max-width: 72.5rem;
   padding: 0 32px 20px 16px;
 }
 
@@ -259,7 +259,7 @@
   gap: 20px;
   align-content: start;
   width: 100%;
-  max-width: 1160px;
+  max-width: 72.5rem;
   min-width: 0;
   padding: 0 32px 40px 16px;
 }
@@ -275,10 +275,10 @@
   font-size: var(--text-s);
 }
 
-/* Columns that share a row until the narrower one would drop below 300px. */
+/* Columns that share a row as long as there is room enough for the narrower one. */
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(18.75rem, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -291,25 +291,25 @@
 
 .narrow {
   width: 100%;
-  max-width: 560px;
+  max-width: 35rem;
 }
 
 /* A form or a receipt as wide as it reads well, and beside it what helps with it. */
 .beside {
   display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 35rem) minmax(18.75rem, 1fr);
   gap: 20px;
   align-items: start;
 }
 
-@media (max-width: 1060px) {
+@media (max-width: 66.25rem) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /* On the home page, the people somebody pays come first on a phone. Here they are at the side. */
-@media (min-width: 1061px) {
+@media (min-width: 66.3125rem) {
   .columns:has(> .again) {
     grid-template-rows: auto 1fr;
   }
@@ -327,9 +327,9 @@
   }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 50rem) {
   .beside {
-    grid-template-columns: minmax(0, 560px);
+    grid-template-columns: minmax(0, 35rem);
   }
 }
 
@@ -337,13 +337,13 @@
    Up to this width the sidebar would take too much of it, also on a phone that
    is held sideways. The search goes when the title needs its place. */
 
-@media (max-width: 700px) {
+@media (max-width: 43.75rem) {
   .top .search {
     display: none;
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 60rem) {
   .app {
     --edge: clamp(16px, 3vw, 28px);
 
@@ -448,7 +448,7 @@
 .front-main,
 .front-foot {
   width: 100%;
-  max-width: 1240px;
+  max-width: 77.5rem;
   margin: 0 auto;
   padding-inline: clamp(20px, 5vw, 64px);
 }
@@ -569,6 +569,10 @@
   padding: 0;
 }
 
+:is(.front, .sign-side) :focus-visible {
+  outline-color: #fff;
+}
+
 .sign-side .front-mark {
   align-self: center;
   width: min(70%, 300px);
@@ -585,7 +589,7 @@
   display: grid;
   gap: 24px;
   width: 100%;
-  max-width: 400px;
+  max-width: 25rem;
   overflow-wrap: anywhere;
 }
 
@@ -593,7 +597,7 @@
   font-size: 1.875rem;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 50rem) {
   .front-main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -618,6 +622,85 @@
   .sign-main {
     align-content: start;
     padding-left: calc(20px + env(safe-area-inset-left));
+  }
+}
+
+/* ------------------------------------------------------- contrast themes
+   With one of those, the system chooses the colours of words and edges and
+   takes away every ground and shadow. What was drawn with them alone comes
+   back in the colours of the system. */
+
+@media (forced-colors: active) {
+  :is(.hero, .panel, .dialog, .menu-panel, .notice, .button, .capsule-tip) {
+    border: 1px solid;
+  }
+
+  .row:target {
+    outline: 1px solid Highlight;
+  }
+
+  /* What is chosen */
+  :is(.nav, .tabs, .segments) a[aria-current],
+  .person[aria-pressed="true"],
+  .chip-on,
+  .choice:has(:checked) {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  :is(.nav, .tabs) a[aria-current] .icon,
+  :is(.front, .sign-side) .brand-mark,
+  .plan-top li .icon {
+    color: inherit;
+  }
+
+  .switch > :is(input, span) {
+    border: 1px solid ButtonText;
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .switch > :is(input, span)::after {
+    background: ButtonText;
+  }
+
+  .switch > :checked,
+  .switch[aria-checked="true"] > span {
+    background: Highlight;
+  }
+
+  .switch > :checked::after,
+  .switch[aria-checked="true"] > span::after {
+    background: HighlightText;
+  }
+
+  /* Charts, and dots that say something */
+  .bar,
+  .level {
+    outline: 1px solid;
+  }
+
+  :is(.capsule-out, .capsule-none, .key span + span i),
+  .line::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  :is(.capsule-in, .key span:first-child i, .bar span, .level > span),
+  .line::after,
+  .row-unread .row-text a::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .capsule-in {
+    box-shadow: 0 0 0 var(--cut) Canvas;
+  }
+
+  /* A card has the colour of the real one */
+  :is(.paycard, .swatch) {
+    forced-color-adjust: none;
   }
 }
 

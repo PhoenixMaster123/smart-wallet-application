@@ -280,6 +280,24 @@ class PocketPagesTests extends SignedInPages {
     }
 
     @Test
+    @DisplayName("The page says how long an amount is: a long one has to be smaller to stay in its card")
+    void whenAnAmountIsLong_thenThePageSaysHowLong() throws Exception {
+        // Given
+        anna = switchTo(SubscriptionType.PREMIUM, anna);
+        UUID kronor = walletService.open(anna, "Kronor", Currency.getInstance("SEK")).getId();
+        walletService.topUp(anna, kronor, new BigDecimal("2000.00"));
+        anna = reload(anna);
+        send(moveIn(create(anna, "Gift"), "20"), anna);
+        send(post("/pockets").param("name", "Boat").param("wallet", kronor.toString()), anna);
+        send(moveIn(pocket(anna, "Boat"), "1234.56"), anna);
+
+        // Then
+        assertThat(page("/pockets", anna)).contains("--length: " + "€20.00".length(),
+                "--length: " + "SEK 1,234.56".length());
+        assertThat(page("/wallets", anna)).contains("--length: " + "SEK 765.44".length());
+    }
+
+    @Test
     void whenTheTargetIsReached_thenItSaysSo() throws Exception {
         send(newPocket(walletOf(anna), "Gift").param("targetAmount", "40"), anna);
         Pocket pocket = pocket(anna, "Gift");

@@ -26,7 +26,7 @@
                 <div class="pocket-text">
                     <h2 th:id="|name-${pocket.id}|" th:text="${pocket.name}">Holiday</h2>
                     <p class="muted small" th:if="${#lists.size(wallets) > 1}" th:text="|From ${wallet.nickname}|">From Vault Zero</p>
-                    <p class="wallet-balance num"><span th:text="${@format.major(pocket.balance, currency)}">€140</span><span class="minor" th:text="${@format.minor(pocket.balance, currency)}">.00</span></p>
+                    <p class="wallet-balance num" style="--length: 7" th:style="|--length: ${#strings.length(@format.money(pocket.balance, currency))}|"><span th:text="${@format.major(pocket.balance, currency)}">€140</span><span class="minor" th:text="${@format.minor(pocket.balance, currency)}">.00</span></p>
                     <p class="muted" th:if="${pocket.targetAmount != null}" th:text="|${pocket.percent}% of ${@format.money(pocket.targetAmount, currency)}|">23% of €600.00</p>
                     <p class="muted" th:if="${pocket.targetAmount == null and pocket.targetDate != null}" th:text="|Until ${@format.date(pocket.targetDate)}|">Until 1 Jun 2027</p>
                 </div>

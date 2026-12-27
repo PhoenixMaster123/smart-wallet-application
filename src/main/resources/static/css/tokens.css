@@ -73,6 +73,8 @@
   --iris-hover: #4a40b8;
   --iris-soft: #eceafb;
   --on-iris: #ffffff;
+  /* A soft button that lies on the canvas, where iris-soft would hardly be seen. */
+  --iris-lift: #ffffff;
 
   --gain: #0b7a5a;
   --gain-soft: #dff5ec;
@@ -121,7 +123,7 @@
   --round-l: 28px;
   --pill: 999px;
 
-  --side-width: 236px;
+  --side-width: 14.75rem;
   --tabs-height: 68px;
 }
 
@@ -146,6 +148,7 @@
     --iris-hover: #b9b3ff;
     --iris-soft: #2d2960;
     --on-iris: #15132f;
+    --iris-lift: #2d2960;
 
     --gain: #56d3ab;
     --gain-soft: #14392f;
