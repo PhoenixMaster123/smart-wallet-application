@@ -222,8 +222,9 @@ order as a payment does, cards first and wallets last. So money that is on its w
 arrives before, and the account stays open, or it is turned down.
 
 The name, the e-mail address, the picture, the country and the password are deleted, and
-so are cards, pockets, budgets, rate alerts, waiting exchanges, chosen categories,
-scheduled transfers, notifications, the second step of the login and the known browsers.
+so are cards, recurring payments, blocked shops, pockets, budgets, rate alerts, waiting
+exchanges, chosen categories, scheduled transfers, notifications, the second step of the
+login and the known browsers.
 What does not have to be locked first is deleted by its own package when it hears of
 `AccountClosed`. Open requests end, and so do transfers that others have scheduled to this
 account. They are told about it.
@@ -268,9 +269,21 @@ euros.
 Cards are made up: no card network is connected, and only the last four digits of a
 number exist. They can be tried out at the made-up shops in `app.card.model.Shop`.
 Each shop has a category, which is where the spending categories in analytics come
-from. A payment is declined if the card is frozen or used up, if it would go over
-the card's monthly limit, or if its wallet cannot pay. Declined payments stay in the
-activity with the reason.
+from. A payment is declined if the card is frozen or used up, if its owner has blocked the
+shop, if it would go over the card's monthly limit, or if its wallet cannot pay. Declined
+payments stay in the activity with the reason.
+
+A payment can repeat every week or every month, like a subscription (`RecurringPayment`).
+No real shop is there to charge the card again, so `RecurringPaymentJob` does that in its
+place, every hour and when the application starts. Every date counts once, also if the
+application was down that day. A payment that is declined is not tried again before the
+next date, and the owner gets a notification either way. The page with the cards lists
+these shops with the date of their next payment.
+
+A shop can be blocked there or on the page of one of its payments. After that, none of the
+owner's cards pays there. That stops the payments but not the contract, and the page says
+so: the shop stays on the list and is declined again on every date. A contract can be ended
+here only because the shops are made up.
 
 ## Pockets
 
@@ -281,8 +294,8 @@ and after such a move. In the activity it is a movement of its own, and analytic
 leave it out because nothing was spent.
 
 An amount can also go into a pocket by itself, every week or every month. A job does that
-soon after midnight, after the scheduled transfers and the plans, because what has to be
-paid comes first. Like a scheduled transfer, every date counts once, also if the
+soon after midnight, after the scheduled transfers, the plans and the recurring card
+payments, because what has to be paid comes first. Like a scheduled transfer, every date counts once, also if the
 application was down that day, and one that fails is in the activity with the reason and
 is not tried again. The page says when the target is reached at that pace. Once it is, by
 whatever way, nothing more goes in by itself, and its owner gets a notification. The last
@@ -399,7 +412,7 @@ Packages are organised by feature rather than by layer.
 | Package | Holds |
 | --- | --- |
 | `app.user`, `app.wallet`, `app.transaction`, `app.subscription` | Model, repository and service per feature |
-| `app.card` | Virtual cards that pay from a wallet |
+| `app.card` | Virtual cards that pay from a wallet, shops that charge them regularly, and shops that are blocked |
 | `app.pocket` | Money put aside from a wallet, by hand or regularly, with an optional target |
 | `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.schedule` | Transfers that are made later, once or again and again |

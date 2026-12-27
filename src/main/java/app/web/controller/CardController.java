@@ -3,10 +3,14 @@ package app.web.controller;
 import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.CardStatus;
+import app.card.model.RecurringPayment;
 import app.card.model.Shop;
+import app.card.service.BlockedShopService;
 import app.card.service.CardService;
+import app.card.service.RecurringPaymentService;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
+import app.schedule.model.Frequency;
 import app.security.UserData;
 import app.user.model.User;
 import app.user.service.UserService;
@@ -36,6 +40,8 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -48,15 +54,20 @@ public class CardController {
 
     private final UserService userService;
     private final CardService cardService;
+    private final RecurringPaymentService recurringService;
+    private final BlockedShopService blockedShopService;
     private final PocketService pocketService;
     private final DialogForms dialogForms;
     private final ViewFormat format;
 
     @Autowired
-    public CardController(UserService userService, CardService cardService, PocketService pocketService,
-                          DialogForms dialogForms, ViewFormat format) {
+    public CardController(UserService userService, CardService cardService,
+                          RecurringPaymentService recurringService, BlockedShopService blockedShopService,
+                          PocketService pocketService, DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.cardService = cardService;
+        this.recurringService = recurringService;
+        this.blockedShopService = blockedShopService;
         this.pocketService = pocketService;
         this.dialogForms = dialogForms;
         this.format = format;
@@ -68,6 +79,9 @@ public class CardController {
         List<Card> cards = cardService.getAll(user.getId());
         Map<UUID, BigDecimal> spentThisMonth = new HashMap<>(cardService.getSpentThisMonth(user.getId()));
         cards.forEach(card -> spentThisMonth.putIfAbsent(card.getId(), BigDecimal.ZERO));
+        List<RecurringPayment> recurring = recurringService.getAll(user.getId());
+        Set<Shop> blocked = blockedShopService.getAll(user.getId());
+        Set<Shop> charging = recurring.stream().map(RecurringPayment::getShop).collect(Collectors.toSet());
 
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("cards");
@@ -82,6 +96,15 @@ public class CardController {
         modelAndView.addObject("plan", user.getPlan());
         modelAndView.addObject("canCreate", cardService.canCreate(user));
         modelAndView.addObject("shops", Shop.values());
+        modelAndView.addObject("frequencies", Frequency.values());
+        modelAndView.addObject("recurring", recurring);
+        modelAndView.addObject("blocked", blocked);
+        modelAndView.addObject("otherBlocked", blocked.stream().filter(shop -> !charging.contains(shop)).toList());
+        modelAndView.addObject("chargedBy", recurring.stream().collect(Collectors.groupingBy(
+                payment -> payment.getCard().getId(),
+                Collectors.mapping(payment -> payment.getShop().getDisplayName(),
+                        Collectors.collectingAndThen(Collectors.toCollection(TreeSet::new),
+                                names -> String.join(", ", names))))));
         modelAndView.addObject("colours", CardColour.values());
         // Another one each time, so cards can be told apart without choosing
         modelAndView.addObject("nextColour", CardColour.values()[cards.size() % CardColour.values().length].name());
@@ -102,8 +125,8 @@ public class CardController {
                       BindingResult bindingResult, @AuthenticationPrincipal UserData userData,
                       RedirectAttributes redirectAttributes) {
         return dialogForms.submitAndLeave("pay-" + id, bindingResult, redirectAttributes, PAGE, () ->
-                "/transactions/" + cardService.pay(signedIn(userData), id,
-                        cardPaymentRequest.getShop(), cardPaymentRequest.getAmount()).getId());
+                "/transactions/" + recurringService.pay(signedIn(userData), id, cardPaymentRequest.getShop(),
+                        cardPaymentRequest.getAmount(), cardPaymentRequest.getFrequency()).getId());
     }
 
     @PatchMapping("/{id}/frozen")

@@ -3,8 +3,10 @@ package app.user;
 import app.CommittedChanges;
 import app.card.model.Card;
 import app.card.model.CardColour;
+import app.card.model.DuePayment;
 import app.card.model.Shop;
 import app.card.service.CardService;
+import app.card.service.RecurringPaymentService;
 import app.exception.RejectedException;
 import app.exchange.model.ExchangeOrder;
 import app.exchange.repository.ExchangeOrderRepository;
@@ -54,6 +56,9 @@ class AccountClosingTests extends CommittedChanges {
 
     @Autowired
     private CardService cardService;
+
+    @Autowired
+    private RecurringPaymentService recurringService;
 
     @Autowired
     private PocketService pocketService;
@@ -163,6 +168,26 @@ class AccountClosingTests extends CommittedChanges {
 
         assertThat(results.get(0)).isTrue();
         assertThat(isClosed(dora)).isTrue();
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("A shop that charges the card by itself at that moment gets an answer as well")
+    void whenAShopChargesACardAtTheSameMoment_thenBothGetAnAnswer() throws Exception {
+        Card card = cardService.create(dora, CardRequest.builder().name("Everyday").wallet(walletOf(dora))
+                .colour(CardColour.IRIS).build());
+        walletService.topUp(dora, walletOf(dora), BigDecimal.ONE);
+        recurringService.pay(dora, card.getId(), Shop.MAGPIE_MUSIC, BigDecimal.ONE, Frequency.WEEKLY);
+        spendEverything(dora);
+        LocalDate next = LocalDate.now().plusWeeks(1);
+        DuePayment due = recurringService.findDue(next).get(0);
+
+        assertThat(atOnce(List.of(() -> close(dora), () -> {
+            recurringService.payNext(due, next);
+            return true;
+        }))).containsOnly(true);
+
+        assertThat(isClosed(dora)).isTrue();
+        assertThat(recurringService.getAll(dora.getId())).isEmpty();
     }
 
     @RepeatedTest(5)

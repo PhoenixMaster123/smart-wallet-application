@@ -5,6 +5,7 @@ import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
+import app.card.service.RecurringPaymentService;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
@@ -61,6 +62,9 @@ public class HiddenAmountsTests extends SignedInPages {
     private CardService cardService;
 
     @Autowired
+    private RecurringPaymentService recurringService;
+
+    @Autowired
     private PocketService pocketService;
 
     @Autowired
@@ -96,6 +100,7 @@ public class HiddenAmountsTests extends SignedInPages {
                 .name("Everyday").wallet(walletOf(anna).getId()).colour(CardColour.IRIS).build());
         cardService.setLimit(anna, card.getId(), new BigDecimal("300"));
         cardService.pay(anna, card.getId(), Shop.CORNER_MARKET, new BigDecimal("41.17"));
+        recurringService.pay(anna, card.getId(), Shop.MAGPIE_MUSIC, new BigDecimal("9.99"), Frequency.MONTHLY);
         Pocket pocket = pocketService.create(anna, PocketRequest.builder().name("Holiday")
                 .wallet(walletOf(anna).getId()).targetAmount(new BigDecimal("600"))
                 .targetDate(LocalDate.now().plusMonths(6)).build());
@@ -180,8 +185,8 @@ public class HiddenAmountsTests extends SignedInPages {
     @Test
     @DisplayName("A payment, a statement and the reports hide theirs too")
     void whenAmountsAreHidden_thenThePagesOfOneThingHaveNone() throws Exception {
-        for (TransactionCategory category : List.of(TransactionCategory.GROCERIES, TransactionCategory.POCKET,
-                TransactionCategory.SUBSCRIPTION, TransactionCategory.TRANSFER)) {
+        for (TransactionCategory category : List.of(TransactionCategory.GROCERIES, TransactionCategory.ENTERTAINMENT,
+                TransactionCategory.POCKET, TransactionCategory.SUBSCRIPTION, TransactionCategory.TRANSFER)) {
             assertThat(amountsIn(hidden("/transactions/" + latest(category), UserRole.USER))).as(category.name())
                     .isEmpty();
         }

@@ -1,5 +1,6 @@
 package app.web;
 
+import app.card.model.Shop;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -111,6 +112,17 @@ class DemoUTest {
 
         assertThat(used).as("The rates in docs/app/js/rates.js").isEqualTo(expected);
         assertThat(demo).contains("RATES_DATE = '" + configured.getProperty("exchange.date"));
+    }
+
+    @Test
+    @DisplayName("has the shops of the application, in the same order")
+    void hasTheSameShops() throws IOException {
+        String demo = read(DEMO.resolve("js/cards.js"));
+
+        assertThat(Pattern.compile("name: '([^']+)', category: '([A-Z]+)'").matcher(demo).results()
+                .map(shop -> shop.group(1) + ", " + shop.group(2)))
+                .containsExactlyElementsOf(Stream.of(Shop.values())
+                        .map(shop -> shop.getDisplayName() + ", " + shop.getCategory()).toList());
     }
 
     @Test
