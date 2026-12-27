@@ -1,19 +1,25 @@
 package app.pocket.service;
 
+import app.event.SharedMoneyUsed;
 import app.event.TargetReached;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
 import app.pocket.model.Pocket;
+import app.pocket.model.PocketMember;
+import app.pocket.model.SharedPocket;
+import app.pocket.repository.PocketMemberRepository;
 import app.pocket.repository.PocketRepository;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
+import app.transaction.model.TransactionStatus;
 import app.user.model.User;
 import app.utils.ComingDays;
 import app.wallet.model.Wallet;
 import app.wallet.service.WalletService;
 import app.web.dto.PocketRequest;
+import app.web.dto.TransferRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -31,20 +37,24 @@ import java.util.function.Predicate;
 /**
  * Moves money between a wallet and the pockets that belong to it. The pocket is
  * locked first and its wallet second, always, so two moves never block each other
- * and what is in both together never changes.
+ * and what is in both together never changes. What others have added to a pocket
+ * goes back to them, see {@link SharedPocketService}.
  */
 @Service
 public class PocketService {
 
     private final PocketRepository pocketRepository;
+    private final PocketMemberRepository memberRepository;
     private final WalletService walletService;
     private final ExchangeRates exchangeRates;
     private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
-    public PocketService(PocketRepository pocketRepository, WalletService walletService,
-                         ExchangeRates exchangeRates, ApplicationEventPublisher eventPublisher) {
+    public PocketService(PocketRepository pocketRepository, PocketMemberRepository memberRepository,
+                         WalletService walletService, ExchangeRates exchangeRates,
+                         ApplicationEventPublisher eventPublisher) {
         this.pocketRepository = pocketRepository;
+        this.memberRepository = memberRepository;
         this.walletService = walletService;
         this.exchangeRates = exchangeRates;
         this.eventPublisher = eventPublisher;
@@ -144,7 +154,9 @@ public class PocketService {
         }
 
         returnMoney(pocket, amount);
-        pocket.setBalance(pocket.getBalance().subtract(amount));
+        List<PocketMember> used = withMembers(pocket).takeOut(amount);
+        memberRepository.saveAll(used);
+        used.forEach(member -> eventPublisher.publishEvent(new SharedMoneyUsed(member, amount)));
 
         return pocketRepository.save(pocket);
     }
@@ -208,19 +220,38 @@ public class PocketService {
         save(pocket);
     }
 
-    /** Removes the pocket and returns what is in it to its wallet. The result tells how much that was. */
+    /**
+     * Removes the pocket. What is in it goes back to its wallet, and from there to those who have added it.
+     *
+     * @return the pocket as it was, so it tells how much that is
+     */
     @Transactional
-    public Pocket close(User user, UUID pocketId) {
+    public SharedPocket close(User user, UUID pocketId) {
 
         Pocket pocket = lockOwn(user, pocketId);
+        SharedPocket shared = withMembers(pocket);
 
-        if (pocket.getBalance().signum() > 0) {
-            returnMoney(pocket, pocket.getBalance());
-        }
+        returnMoney(pocket, pocket.getBalance(), shared.getOwed());
         stopCollecting(pocket, walletService.lockOwn(user, pocket.getWallet().getId()));
+        memberRepository.deleteAll(shared.members());
         pocketRepository.delete(pocket);
 
-        return pocket;
+        return shared;
+    }
+
+    /** Sends somebody who saves in the pocket as well what is left of theirs. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void giveBack(PocketMember member) {
+
+        Pocket pocket = member.getPocket();
+        BigDecimal amount = member.getRemaining();
+
+        if (member.hasMoney()) {
+            returnMoney(pocket, amount, List.of(member));
+            pocket.setBalance(pocket.getBalance().subtract(amount));
+            pocketRepository.save(pocket);
+            member.takeBack();
+        }
     }
 
     /**
@@ -232,7 +263,9 @@ public class PocketService {
     public List<Pocket> closeAllOf(UUID ownerId) {
 
         List<Pocket> pockets = pocketRepository.lockAllByOwnerId(ownerId);
-        pocketRepository.deleteAll(pockets.stream().filter(Predicate.not(Pocket::hasMoney)).toList());
+        List<Pocket> empty = pockets.stream().filter(Predicate.not(Pocket::hasMoney)).toList();
+        memberRepository.deleteAll(memberRepository.lockAllIn(empty.stream().map(Pocket::getId).toList()));
+        pocketRepository.deleteAll(empty);
 
         return pockets.stream().filter(Pocket::hasMoney).toList();
     }
@@ -246,6 +279,59 @@ public class PocketService {
     private void returnMoney(Pocket pocket, BigDecimal amount) {
         Wallet wallet = lockWalletOf(pocket);
         walletService.credit(wallet.getId(), amount, purpose(pocket, "From pocket %s"));
+    }
+
+    /**
+     * It is not sent from the pocket itself, so that the wallet and its statement explain where it has gone.
+     *
+     * @param amount what leaves the pocket
+     * @param owed   those who get their part of that
+     */
+    private void returnMoney(Pocket pocket, BigDecimal amount, List<PocketMember> owed) {
+
+        List<User> people = owed.stream().map(PocketMember::getPerson).toList();
+        walletService.lockToPay(pocket.getWallet(), people).stream().findFirst().ifPresent(person -> {
+            throw cannotGetItBack(person);
+        });
+
+        if (amount.signum() > 0) {
+            returnMoney(pocket, amount);
+        }
+        owed.forEach(this::sendBack);
+    }
+
+    private void sendBack(PocketMember member) {
+
+        Pocket pocket = member.getPocket();
+        User person = member.getPerson();
+        Transaction payment;
+
+        try {
+            payment = walletService.transfer(pocket.getOwner(), TransferRequest.builder()
+                    .walletId(pocket.getWallet().getId())
+                    .recipientUsername(person.getUsername())
+                    .amount(member.getRemaining())
+                    .note("From %s".formatted(pocket.getName()))
+                    .build());
+        } catch (RejectedException e) {
+            // Less than a cent in the currency of their wallet
+            throw cannotGetItBack(person);
+        }
+
+        if (payment.getStatus() != TransactionStatus.SUCCEEDED) {
+            throw new IllegalStateException("The money of %s could not be sent: %s".formatted(
+                    person.getId(), payment.getFailureReason()));
+        }
+    }
+
+    private static RejectedException cannotGetItBack(User person) {
+        return new RejectedException(("%s cannot get their money back at the moment, so nothing has changed. "
+                + "Try it again later, or take it out and settle it with them.").formatted(person.getUsername()));
+    }
+
+    /** With the pocket locked, nobody can join, leave or add anything. */
+    private SharedPocket withMembers(Pocket pocket) {
+        return new SharedPocket(pocket, memberRepository.findAllIn(List.of(pocket.getId())));
     }
 
     /** The pocket, locked until the transaction ends. One of somebody else is not found. */

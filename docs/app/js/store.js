@@ -8,15 +8,15 @@
 // application would.
 
 import {
-  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_REQUESTS,
-  SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.29.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.29.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.29.0';
+  SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_MEMBERS,
+  SEED_REQUESTS, SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
+} from './seed.js?v=2.30.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.30.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.30.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v17';
+const KEY = 'smart-wallet-demo-v18';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -43,6 +43,8 @@ function freshState() {
     recurring: structuredClone(SEED_RECURRING),
     blockedShops: [],
     pockets: structuredClone(SEED_POCKETS),
+    // Who saves in the pockets of others, or is invited to
+    members: structuredClone(SEED_MEMBERS),
     requests: structuredClone(SEED_REQUESTS),
     budgets: structuredClone(SEED_BUDGETS),
     schedules: structuredClone(SEED_SCHEDULES),
@@ -754,8 +756,20 @@ function round(n) {
 }
 
 /** Whoever is deactivated could not get at the money. The sender is not told which of the two it is. */
-function canReceive(wallet) {
+export function canReceive(wallet) {
   return wallet.status === 'ACTIVE' && ownerOf(wallet).active;
+}
+
+/** Where money in this currency arrives: in a wallet that has it as well if there is one, otherwise in the main one. */
+function receivingWallet(recipient, currency) {
+  const usable = walletsOf(recipient.id).filter(canReceive);
+  return usable.find((wallet) => wallet.currency === currency) ?? usable[0];
+}
+
+/** Whether an amount can arrive at somebody, and is worth at least a cent there. */
+export function canBeSent(recipient, amount, currency) {
+  const into = receivingWallet(recipient, currency);
+  return Boolean(into) && convert(amount, currency, into.currency) > 0;
 }
 
 /**
@@ -772,8 +786,7 @@ export function transfer(sender, walletId, recipientUsername, amount, note = nul
   }
 
   const wallet = ownWallet(sender, walletId);
-  const usable = walletsOf(recipient.id).filter(canReceive);
-  const recipientWallet = usable.find((w) => w.currency === wallet.currency) ?? usable[0];
+  const recipientWallet = receivingWallet(recipient, wallet.currency);
   if (!recipientWallet) {
     return { error: recipient.closedOn ? closedAccount(recipient) : `${recipientUsername} cannot receive money at the moment.` };
   }

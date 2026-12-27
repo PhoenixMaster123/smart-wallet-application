@@ -18,7 +18,9 @@ import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
 import app.pocket.model.Pocket;
+import app.pocket.model.SharedPocket;
 import app.pocket.service.PocketService;
+import app.pocket.service.SharedPocketService;
 import app.request.service.PaymentRequestService;
 import app.schedule.model.Frequency;
 import app.schedule.model.ScheduledTransfer;
@@ -33,6 +35,7 @@ import app.user.model.UserRole;
 import app.wallet.model.Wallet;
 import app.web.dto.AskRequest;
 import app.web.dto.CardRequest;
+import app.web.dto.ContributionRequest;
 import app.web.dto.EditProfileRequest;
 import app.web.dto.PocketRequest;
 import app.web.dto.ScheduleRequest;
@@ -80,6 +83,9 @@ class ClosingPagesTests extends LoginPages {
 
     @Autowired
     private PocketService pocketService;
+
+    @Autowired
+    private SharedPocketService sharedPocketService;
 
     @Autowired
     private CardService cardService;
@@ -161,6 +167,24 @@ class ClosingPagesTests extends LoginPages {
         }
     }
 
+    /** Boris has made it, and both of them have added €5.00. */
+    private Pocket saveTogether() {
+        Pocket pocket = pocketService.create(boris, PocketRequest.builder().name("Bicycle")
+                .wallet(walletOf(boris).getId()).build());
+        pocketService.moveIn(boris, pocket.getId(), new BigDecimal("5"));
+        sharedPocketService.invite(boris, pocket.getId(), "anna2026");
+        sharedPocketService.join(anna, pocket.getId());
+        sharedPocketService.add(anna, pocket.getId(), ContributionRequest.builder()
+                .amount(new BigDecimal("5")).wallet(walletOf(anna).getId()).build());
+        forget();
+        return pocket;
+    }
+
+    private SharedPocket shared(User owner, Pocket pocket) {
+        forget();
+        return sharedPocketService.getShared(pocketService.getAll(owner.getId())).get(pocket.getId());
+    }
+
     private ScheduledTransfer schedule(User from, User to, String amount) {
         ScheduledTransfer transfer = scheduleService.create(from, ScheduleRequest.builder().wallet(walletOf(from).getId())
                 .username(to.getUsername()).amount(new BigDecimal(amount)).frequency(Frequency.MONTHLY)
@@ -211,6 +235,16 @@ class ClosingPagesTests extends LoginPages {
 
         assertThat(page(PAGE, session)).contains(FORM, "Your password", "anna2026")
                 .doesNotContain("Vault Zero", "Still has", "plan ends");
+    }
+
+    @Test
+    @DisplayName("Money in a pocket of somebody else does not keep anybody here, but the page says that it stays there")
+    void whenThereIsMoneyInAPocketOfSomebodyElse_thenThePageSaysWhatHappensToIt() throws Exception {
+        saveTogether();
+        spendEverything(anna);
+
+        assertThat(page(PAGE, session)).contains(FORM, "The €5.00 of yours in Bicycle stays there. If you want it back, "
+                + "ask boris99 to remove you from the pocket first.");
     }
 
     @Test
@@ -366,6 +400,81 @@ class ClosingPagesTests extends LoginPages {
         assertThat(tables).allSatisfy(table -> assertThat(countOf(table)).as(table).isZero());
         assertThat(transactionService.getAllByUserId(anna.getId())).hasSize(1);
         assertThat(page("/transactions", boris)).contains("anna2026", "€20.00");
+    }
+
+    @Test
+    @DisplayName("What somebody has added to a pocket is its owner's when they have left. The list still adds up")
+    void whenTheySavedWithOthers_thenTheirPartStaysWithTheOwner() throws Exception {
+        Pocket bicycle = saveTogether();
+        spendEverything(anna);
+
+        closeAccount();
+
+        SharedPocket shared = shared(boris, bicycle);
+        assertThat(shared.pocket().getBalance()).isEqualByComparingTo("10.00");
+        assertThat(shared.getOfOwner()).isEqualByComparingTo("10.00");
+        assertThat(shared.getAddedByOwner()).isEqualByComparingTo("5.00");
+        assertThat(page("/pockets", boris).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " "))
+                .contains("You €5.00", "anna2026 Has left €5.00", "€10.00 goes back to Vault Zero.");
+
+        pocketService.close(boris, bicycle.getId());
+        assertThat(walletOf(reload(boris)).getBalance()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    void whenTheyOnlyHadAnInvitation_orAddedNothing_thenNothingOfThemStays() throws Exception {
+        Pocket bicycle = pocketService.create(boris, PocketRequest.builder().name("Bicycle")
+                .wallet(walletOf(boris).getId()).build());
+        Pocket tent = pocketService.create(boris, PocketRequest.builder().name("Tent")
+                .wallet(walletOf(boris).getId()).build());
+        sharedPocketService.invite(boris, bicycle.getId(), "anna2026");
+        sharedPocketService.invite(boris, tent.getId(), "anna2026");
+        sharedPocketService.join(anna, tent.getId());
+        spendEverything(anna);
+
+        closeAccount();
+
+        assertThat(shared(boris, bicycle).members()).isEmpty();
+        assertThat(shared(boris, tent).members()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Whoever has made a pocket has to give the others their money back before they leave")
+    void whenOthersHaveMoneyInTheirPocket_thenTheAccountStays() throws Exception {
+        Pocket bicycle = saveTogether();
+        MockHttpSession ofBoris = logIn(boris);
+        spendEverything(boris);
+
+        assertThat(submitAndFollow(close(PASSWORD), ofBoris))
+                .contains("Your account is still open", "Bicycle", "Still has €10.00.");
+
+        assertThat(reload(boris).isClosed()).isFalse();
+        assertThat(shared(boris, bicycle).members()).hasSize(1);
+    }
+
+    @Test
+    void whenTheOthersHaveTheirMoneyBack_thenTheOwnerCanLeave() throws Exception {
+        Pocket bicycle = saveTogether();
+        MockHttpSession ofBoris = logIn(boris);
+        pocketService.close(boris, bicycle.getId());
+        spendEverything(boris);
+        submit(close(PASSWORD), ofBoris).andExpect(redirectedUrl("/login"));
+
+        assertThat(walletOf(reload(anna)).getBalance()).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    void whenTheirOwnPocketIsEmpty_thenItGoesWithThem_whoeverSavedInIt() throws Exception {
+        createPocket("Holiday", "0");
+        Pocket holiday = pocketService.getAll(anna.getId()).get(0);
+        sharedPocketService.invite(anna, holiday.getId(), "boris99");
+        sharedPocketService.join(boris, holiday.getId());
+        spendEverything(anna);
+
+        closeAccount();
+
+        assertThat(pocketService.getAll(anna.getId())).isEmpty();
+        assertThat(page("/pockets", boris)).doesNotContain("Pockets of others");
     }
 
     @Test

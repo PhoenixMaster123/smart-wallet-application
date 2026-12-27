@@ -1,12 +1,15 @@
 // PocketService of the application: money put aside from a wallet.
 
 import {
-  charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.29.0';
-import { inEuro } from './rates.js?v=2.29.0';
-import { reachProblem } from './dates.js?v=2.29.0';
-import { exact } from './format.js?v=2.29.0';
-import { tell } from './notifications.js?v=2.29.0';
+  canBeSent, charge, credit, localIso, nowIso, persist, rows, transfer, uuid, walletsOf,
+} from './store.js?v=2.30.0';
+import {
+  hasMoney, membersOf, ofOwner, owedBy, ownerOf, personOf, takeFrom,
+} from './pocket-members.js?v=2.30.0';
+import { inEuro } from './rates.js?v=2.30.0';
+import { reachProblem } from './dates.js?v=2.30.0';
+import { exact } from './format.js?v=2.30.0';
+import { tell } from './notifications.js?v=2.30.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -171,7 +174,12 @@ export function takeOut(user, pocketId, amount) {
   if (frozen(wallet)) {
     return { error: frozen(wallet) };
   }
-  pocket.balance = (cents(pocket.balance) - cents(amount)) / 100;
+  // That theirs is used is news for the others
+  takeFrom(pocket, amount).forEach((member) => tell(member.personId, 'POCKET_USED', `${member.id}-${nowIso()}`, {
+    title: `${user.username} has taken ${exact(amount, wallet.currency)} out of ${pocket.name}`,
+    detail: `${exact(member.remaining, wallet.currency)} of yours is still in it.`,
+    link: 'pockets.html',
+  }));
   credit(wallet.id, amount, purpose(pocket, 'From'));
   return { pocket, wallet };
 }
@@ -218,18 +226,60 @@ export function roundUp(user, payment) {
   });
 }
 
-/** Removes the pocket and returns what is in it to its wallet. */
+/**
+ * Money leaves a pocket for its wallet, and goes on from there to those who have
+ * added it. So the wallet and its statement explain where it has gone. Returns
+ * why that is not possible, or null.
+ */
+function returnMoney(pocket, amount, owed) {
+  const wallet = walletOf(pocket);
+  const without = owed.find((member) => !canBeSent(personOf(member), member.remaining, wallet.currency));
+  if (without) {
+    return `${personOf(without).username} cannot get their money back at the moment, so nothing has changed. `
+      + 'Try it again later, or take it out and settle it with them.';
+  }
+  if (amount > 0) {
+    if (frozen(wallet)) {
+      return frozen(wallet);
+    }
+    credit(wallet.id, amount, purpose(pocket, 'From'));
+  }
+  owed.forEach((member) => transfer(ownerOf(pocket), wallet.id, personOf(member).username, member.remaining, `From ${pocket.name}`));
+  return null;
+}
+
+/** Sends somebody who saves in the pocket as well what is left of theirs. Returns why that is not possible, or null. */
+export function giveBack(member) {
+  const pocket = rows('pockets').find(({ id }) => id === member.pocketId);
+  const amount = member.remaining;
+  const error = hasMoney(member) ? returnMoney(pocket, amount, [member]) : null;
+  if (error === null) {
+    pocket.balance = (cents(pocket.balance) - cents(amount)) / 100;
+    member.added = (cents(member.added) - cents(amount)) / 100;
+    member.remaining = 0;
+  }
+  return error;
+}
+
+/** What goes back to whom when it is closed: to its wallet, and to everybody who still has something in it. */
+export function partsOf(pocket) {
+  return [
+    { to: walletOf(pocket).nickname, amount: ofOwner(pocket) },
+    ...owedBy(pocket).map((member) => ({ to: personOf(member).username, amount: member.remaining })),
+  ].filter(({ amount }) => amount > 0);
+}
+
+/** Removes the pocket. What is in it goes back to where it came from. */
 export function closePocket(user, pocketId) {
   const pocket = ownPocket(user, pocketId);
   const wallet = walletOf(pocket);
-  const returned = pocket.balance;
-  if (returned > 0) {
-    const { error } = takeOut(user, pocketId, returned);
-    if (error) {
-      return { error };
-    }
+  const returned = partsOf(pocket);
+  const error = returnMoney(pocket, pocket.balance, owedBy(pocket));
+  if (error) {
+    return { error };
   }
   setRoundUps(user, pocketId, false);
+  membersOf(pocket).forEach((member) => rows('members').splice(rows('members').indexOf(member), 1));
   rows('pockets').splice(rows('pockets').indexOf(pocket), 1);
   persist();
   return { pocket, wallet, returned };

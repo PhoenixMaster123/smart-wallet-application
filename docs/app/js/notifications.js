@@ -4,11 +4,11 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.29.0';
-import { SEEN_UNTIL } from './seed.js?v=2.29.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.29.0';
-import { date, exact, rateText } from './format.js?v=2.29.0';
-import { FREQUENCIES } from './schedules.js?v=2.29.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.30.0';
+import { SEEN_UNTIL } from './seed.js?v=2.30.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.30.0';
+import { date, exact, rateText } from './format.js?v=2.30.0';
+import { FREQUENCIES } from './schedules.js?v=2.30.0';
 
 const SHOWN = 50;
 
@@ -30,6 +30,11 @@ const KINDS = {
   PLAN_UNPAID: { icon: 'crown', warning: true },
   SAVING_FAILED: { icon: 'piggy-bank', warning: true },
   TARGET_REACHED: { icon: 'piggy-bank' },
+  POCKET_INVITATION: { icon: 'users' },
+  POCKET_JOINED: { icon: 'users' },
+  POCKET_DECLINED: { icon: 'users' },
+  POCKET_LEFT: { icon: 'users' },
+  POCKET_USED: { icon: 'users' },
   RATE_REACHED: { icon: 'bell-ring' },
   EXCHANGE_DONE: { icon: 'repeat' },
   EXCHANGE_FAILED: { icon: 'repeat', warning: true },
@@ -39,6 +44,9 @@ const KINDS = {
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
 const quote = (note) => (note ? `“${note}”` : null);
 const paymentPage = ({ id }) => `transaction.html?id=${encodeURIComponent(id)}`;
+
+/** Where somebody who is invited to a pocket can join it. */
+export const invitationLink = ({ id }) => `pockets.html#${id}`;
 
 /** Everybody is told once about the same thing. */
 export function tell(ownerId, kind, about, { title, detail, link, createdOn = nowIso() }) {
@@ -137,6 +145,16 @@ function tellAboutRequest(request) {
   }
 }
 
+function tellAboutInvitation(member) {
+  const pocket = rows('pockets').find(({ id }) => id === member.pocketId);
+  tell(member.personId, 'POCKET_INVITATION', `${member.id}-${member.invitedOn}`, {
+    title: `${userById(pocket.ownerId).username} invites you to save for ${pocket.name}`,
+    detail: 'Join, or decline the invitation.',
+    link: invitationLink(member),
+    createdOn: member.invitedOn,
+  });
+}
+
 /** KnownBrowsers.loggedIn: all of them are new, but the first one that somebody uses is no news. */
 function tellAboutDevices({ id: ownerId, devices = [] }) {
   devices.forEach(({ id, browser, since }) => tell(ownerId, 'NEW_BROWSER', id, {
@@ -155,6 +173,7 @@ export function tellNews() {
     tellAboutPayment(payments[news.payments]);
   }
   rows('requests').forEach(tellAboutRequest);
+  rows('members').filter(({ status }) => status === 'INVITED').forEach(tellAboutInvitation);
   rows('users').forEach(tellAboutDevices);
   persist();
 }
@@ -185,6 +204,14 @@ export function markAsRead(user, notificationId) {
   notification.readOn ??= nowIso();
   persist();
   return notification.link;
+}
+
+/** NotificationRepository.markAsRead: everything about one thing that needs no answer any more. */
+export function markLinkAsRead(ownerId, link) {
+  rows('news').told.filter((notification) => notification.ownerId === ownerId && notification.link === link)
+    .forEach((notification) => {
+      notification.readOn ??= nowIso();
+    });
 }
 
 export function markAllAsRead(user) {
