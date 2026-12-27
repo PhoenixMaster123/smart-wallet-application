@@ -1,7 +1,9 @@
 // ExchangeService of the application: money between two wallets of one person.
 
-import { charge, credit, planOf, walletsOf } from './store.js?v=2.26.1';
-import { quote } from './rates.js?v=2.26.1';
+import {
+  charge, credit, decline, planOf, walletsOf,
+} from './store.js?v=2.27.0';
+import { quote } from './rates.js?v=2.27.0';
 
 export function usableWallets(user) {
   return walletsOf(user.id).filter((wallet) => wallet.status === 'ACTIVE');
@@ -18,6 +20,27 @@ export function quoteFor(user, fromId, toId, amount) {
   return { ...quote(planOf(user.id).exchangeFee, amount, from.currency, to.currency), tooMuch: amount > from.balance };
 }
 
+/** One side of the exchange, with what happened on the other one. */
+function purpose({ amount, received, converted, from, to, rate, fee }, other, otherAmount) {
+  return {
+    description: `${converted ? 'Exchange' : 'Move'} ${amount.toFixed(2)} ${from} to ${received.toFixed(2)} ${to}`,
+    category: converted ? 'EXCHANGE' : 'OWN_WALLETS',
+    counterparty: other.nickname,
+    conversion: converted ? { amount: otherAmount, currency: other.currency, rate, fee } : null,
+  };
+}
+
+/** Moves what was quoted, or records why that is not possible. Nothing may leave the one wallet that cannot arrive in the other. */
+export function move(user, from, to, given) {
+  const leaving = purpose(given, to, given.received);
+  const transaction = to.status === 'ACTIVE' ? charge(user, from.id, given.amount, leaving)
+    : decline(user, from.id, given.amount, leaving, `${to.nickname} is frozen`);
+  if (transaction.status === 'SUCCEEDED') {
+    credit(to.id, given.received, purpose(given, from, given.amount));
+  }
+  return transaction;
+}
+
 export function exchange(user, fromId, toId, amount) {
   const given = quoteFor(user, fromId, toId, amount);
   if (!given) {
@@ -30,17 +53,5 @@ export function exchange(user, fromId, toId, amount) {
   if (given.received === 0) {
     return { field: 'amount', error: 'This is too little to exchange' };
   }
-
-  // Each side keeps what the other one was.
-  const purpose = (other, otherAmount) => ({
-    description: `${given.converted ? 'Exchange' : 'Move'} ${amount.toFixed(2)} ${from.currency} to ${given.received.toFixed(2)} ${to.currency}`,
-    category: given.converted ? 'EXCHANGE' : 'OWN_WALLETS',
-    counterparty: other.nickname,
-    conversion: given.converted
-      ? { amount: otherAmount, currency: other.currency, rate: given.rate, fee: given.fee } : null,
-  });
-
-  const transaction = charge(user, from.id, amount, purpose(to, given.received));
-  credit(to.id, given.received, purpose(from, amount));
-  return { transaction };
+  return { transaction: move(user, from, to, given) };
 }

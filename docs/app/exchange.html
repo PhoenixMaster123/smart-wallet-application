@@ -8,25 +8,27 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.26.1"></script>
+  <script src="js/theme.js?v=2.27.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.26.1">
-  <link rel="stylesheet" href="css/base.css?v=2.26.1">
-  <link rel="stylesheet" href="css/components.css?v=2.26.1">
-  <link rel="stylesheet" href="css/shell.css?v=2.26.1">
+  <link rel="stylesheet" href="css/tokens.css?v=2.27.0">
+  <link rel="stylesheet" href="css/base.css?v=2.27.0">
+  <link rel="stylesheet" href="css/components.css?v=2.27.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.27.0">
 <script type="module" blocking="render">
   import {
     walletsOf, planOf, walletLimitLabel, canOpenWallet, exchangeFeeLabel, currentUser, refresh,
-  } from './js/store.js?v=2.26.1';
+  } from './js/store.js?v=2.27.0';
   import {
-    page, html, icon, iconAvatar, empty, walletOptions, dialog, amountField, amountProblem, toAmount, onSubmit, open,
-  } from './js/ui.js?v=2.26.1';
-  import { exact, date, dayAndMonth, rateText, rateNumber, change } from './js/format.js?v=2.26.1';
-  import { RATES_DATE, currencyName, ratesOf, rateOf } from './js/rates.js?v=2.26.1';
-  import { rateChart } from './js/rate-history.js?v=2.26.1';
-  import { alertsOf, createAlert, deleteAlert, reachAlerts, rateProblem } from './js/rate-alerts.js?v=2.26.1';
-  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.26.1';
+    page, html, icon, iconAvatar, empty, walletOptions, dialog, amountField, smallAmountField, amountProblem, toAmount,
+    onSubmit, open,
+  } from './js/ui.js?v=2.27.0';
+  import { money, exact, date, dayAndMonth, rateText, rateNumber, change } from './js/format.js?v=2.27.0';
+  import { RATES_DATE, currencyName, ratesOf, rateOf } from './js/rates.js?v=2.27.0';
+  import { rateChart } from './js/rate-history.js?v=2.27.0';
+  import { alertsOf, createAlert, deleteAlert, reachAlerts, rateProblem } from './js/rate-alerts.js?v=2.27.0';
+  import { ordersOf, createOrder, cancelOrder, carryOutOrders } from './js/exchange-orders.js?v=2.27.0';
+  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.27.0';
 
   /** How many days the chart can look back. */
   const LOOK_BACKS = [30, 90];
@@ -54,7 +56,9 @@
         </dl>`}
       ${ready && quote.tooMuch && html`<p class="error">There is not that much in this wallet.</p>`}
       <button class="button button-wide" type="submit">${ready ? `${quote.converted ? 'Exchange' : 'Move'} ${exact(quote.amount, quote.from)}` : 'Exchange'}</button>
-      ${quote.converted && html`<p class="hint">European Central Bank rates of ${date(RATES_DATE)}</p>`}`;
+      ${quote.converted && html`
+        <button class="button button-soft button-wide" type="button" data-open="exchange-order">Wait for a better rate</button>
+        <p class="hint">European Central Bank rates of ${date(RATES_DATE)}</p>`}`;
   }
 
   function chartPanel({ from, to }, chosen) {
@@ -93,6 +97,39 @@
       </section>`;
   }
 
+  function orderRow({ id, from, to, amount, target }) {
+    const what = `${money(amount, from.currency)} to ${to.nickname}`;
+    const frozen = [from, to].find(({ status }) => status !== 'ACTIVE');
+    return html`
+      <div class="row">
+        ${iconAvatar('repeat')}
+        <span class="row-text">
+          <strong>${what}</strong>
+          <span>When 1 ${from.currency} = ${target} ${to.currency}, now ${rateNumber(rateOf(from.currency, to.currency))}</span>
+          ${frozen && html`<span>${frozen.nickname} is frozen.</span>`}
+          ${!frozen && from.balance < amount && html`<span>There is not enough in ${from.nickname} yet.</span>`}
+        </span>
+        <form data-do="cancel"><input type="hidden" name="order" value="${id}"><button class="button button-soft button-small" type="submit" aria-label="Cancel the exchange of ${what}">Cancel</button></form>
+      </div>`;
+  }
+
+  function ordersPanel(orders) {
+    return html`
+      <section class="panel">
+        <h2>Waiting for a better rate</h2>
+        <div class="rows after">${orders.map(orderRow)}</div>
+      </section>`;
+  }
+
+  /** Something that the application does by itself. */
+  function patiencePanel() {
+    return html`
+      <section class="panel">
+        <p class="muted">The rates in this demo never change. See what happens when they do:</p>
+        <form class="after" data-do="reach"><button class="button button-soft button-small" type="submit">Let them get there</button></form>
+      </section>`;
+  }
+
   function alertRow({ id, from, to, target, rising }) {
     const wanted = `1 ${from} = ${target} ${to}`;
     return html`
@@ -111,20 +148,21 @@
           ${pair && html`<button class="button button-soft button-small" type="button" data-open="rate-alert">Add an alert</button>`}
         </div>
         ${alerts.length === 0 ? html`<p class="muted">Get a notification when 1 ${pair.from} is worth what you want.</p>` : html`
-          <div class="rows">${alerts.map(alertRow)}</div>
-          <p class="hint after">The rates in this demo never change. See what happens when they do:</p>
-          <form class="after" data-do="reach"><button class="button button-soft button-small" type="submit">Let them get there</button></form>`}
+          <div class="rows">${alerts.map(alertRow)}</div>`}
       </section>`;
   }
 
-  /** What the rate was before, and what the user wants to be told about. */
+  /** What the rate was before, and what is to happen when it gets somewhere. */
   function ratesPart(user, chosen) {
     const quote = quoteFor(user, chosen.from, chosen.to, 0);
     const pair = quote?.converted ? quote : null;
     const alerts = alertsOf(user);
+    const orders = ordersOf(user);
     return html`
       ${pair && chartPanel(pair, chosen)}
+      ${orders.length > 0 && ordersPanel(orders)}
       ${(pair || alerts.length > 0) && alertsPanel(alerts, pair)}
+      ${orders.length + alerts.length > 0 && patiencePanel()}
       ${pair && dialog('rate-alert', 'New rate alert', html`
         <form class="form" data-do="watch" novalidate>
           <input type="hidden" name="from" value="${pair.from}">
@@ -132,6 +170,15 @@
           ${amountField('rate-alert', 'rate', `${pair.to} for 1 ${pair.from}`)}
           <p class="hint">It is ${rateNumber(pair.rate)} now. You get one notification when it is there.</p>
           <button class="button button-wide" type="submit">Add alert</button>
+        </form>`)}
+      ${pair && dialog('exchange-order', 'Wait for a better rate', html`
+        <form class="form" data-do="wait" novalidate>
+          <input type="hidden" name="from" value="${chosen.from}">
+          <input type="hidden" name="to" value="${chosen.to}">
+          ${amountField('exchange-order', 'rate', `${pair.to} for 1 ${pair.from}`)}
+          ${smallAmountField('exchange-order', 'amount', `Amount in ${pair.from}`, amountProblem(chosen.amount) ? '' : chosen.amount.replace(',', '.'))}
+          <p class="hint">It is ${rateNumber(pair.rate)} now. As soon as it is good enough, the money is exchanged by itself, for the usual fee. Until then it stays in ${walletsOf(user.id).find(({ id }) => id === chosen.from).nickname}. If there is too little left by then, nothing is exchanged. You get a notification either way.</p>
+          <button class="button button-wide" type="submit">Exchange at this rate</button>
         </form>`)}`;
   }
 
@@ -232,14 +279,27 @@
       deleteAlert(currentUser(), alert);
       refresh('The alert is deleted.');
     },
+    wait({ from, to, amount, rate }) {
+      const [rateError, amountError] = [rateProblem(rate), amountProblem(amount)];
+      if (rateError || amountError) {
+        return { ...(rateError && { rate: rateError }), ...(amountError && { amount: amountError }) };
+      }
+      const { order, field, error } = createOrder(currentUser(), from, to, toAmount(amount), toAmount(rate));
+      return error ? { [field]: error } : refresh(`${money(order.amount, order.from.currency)} will be exchanged when 1 ${order.from.currency} = ${order.target} ${order.to.currency}.`);
+    },
+    cancel({ order }) {
+      const { amount, from } = cancelOrder(currentUser(), order);
+      refresh(`${money(amount, from.currency)} will not be exchanged.`);
+    },
     reach() {
       reachAlerts(currentUser());
+      carryOutOrders(currentUser());
       refresh('It got there. The bell has a notification for you.');
     },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.26.1" defer></script>
+<script src="js/app.js?v=2.27.0" defer></script>
 </body>
 </html>

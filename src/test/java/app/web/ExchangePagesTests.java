@@ -254,7 +254,7 @@ public class ExchangePagesTests extends SignedInPages {
     @Test
     @DisplayName("If the rates never change there is nothing to wait for, but earlier alerts can still be deleted")
     void whenLiveRatesAreOff_thenNoAlertsAreOffered() throws Exception {
-        assertThat(page("/exchange", anna)).doesNotContain("Rate alerts", "Add an alert");
+        assertThat(page("/exchange", anna)).doesNotContain("Rate alerts", "Add an alert", "Wait for a better rate");
 
         alertService.create(anna, EUR, USD, new BigDecimal("1.1"));
         alertService.create(boris, USD, EUR, new BigDecimal("0.9"));

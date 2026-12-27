@@ -3,6 +3,7 @@ package app.user.service;
 import app.card.service.CardService;
 import app.event.AccountClosed;
 import app.exception.RejectedException;
+import app.exchange.service.ExchangeOrderService;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
 import app.request.service.PaymentRequestService;
@@ -35,6 +36,7 @@ public class AccountClosingService {
     private final PocketService pocketService;
     private final PaymentRequestService requestService;
     private final ScheduledTransferService scheduleService;
+    private final ExchangeOrderService orderService;
     private final SubscriptionService subscriptionService;
     private final WalletService walletService;
     private final PasswordEncoder passwordEncoder;
@@ -43,15 +45,16 @@ public class AccountClosingService {
     @Autowired
     public AccountClosingService(UserService userService, UserRepository userRepository, CardService cardService,
                                  PocketService pocketService, PaymentRequestService requestService,
-                                 ScheduledTransferService scheduleService, SubscriptionService subscriptionService,
-                                 WalletService walletService, PasswordEncoder passwordEncoder,
-                                 ApplicationEventPublisher eventPublisher) {
+                                 ScheduledTransferService scheduleService, ExchangeOrderService orderService,
+                                 SubscriptionService subscriptionService, WalletService walletService,
+                                 PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.cardService = cardService;
         this.pocketService = pocketService;
         this.requestService = requestService;
         this.scheduleService = scheduleService;
+        this.orderService = orderService;
         this.subscriptionService = subscriptionService;
         this.walletService = walletService;
         this.passwordEncoder = passwordEncoder;
@@ -80,6 +83,7 @@ public class AccountClosingService {
         List<Pocket> pockets = pocketService.closeAllOf(id);
         requestService.endAllOf(id);
         scheduleService.endAllOf(id);
+        orderService.cancelAllOf(id);
         subscriptionService.endFor(leaving);
         List<Wallet> wallets = walletService.closeAllOf(leaving);
         // Two who leave at the same moment would otherwise both count on the other one

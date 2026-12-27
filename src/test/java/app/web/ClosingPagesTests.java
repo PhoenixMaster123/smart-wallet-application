@@ -7,7 +7,9 @@ import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
 import app.event.ScheduleEnded;
+import app.exchange.model.ExchangeOrder;
 import app.exchange.model.RateAlert;
+import app.exchange.repository.ExchangeOrderRepository;
 import app.exchange.repository.RateAlertRepository;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
@@ -90,6 +92,9 @@ class ClosingPagesTests extends LoginPages {
 
     @Autowired
     private RateAlertRepository alertRepository;
+
+    @Autowired
+    private ExchangeOrderRepository orderRepository;
 
     @Autowired
     private BudgetRepository budgetRepository;
@@ -330,14 +335,16 @@ class ClosingPagesTests extends LoginPages {
         alertRepository.save(RateAlert.builder().owner(anna).fromCurrency(Currency.getInstance("EUR"))
                 .toCurrency(Currency.getInstance("USD")).target(BigDecimal.TEN).rising(true)
                 .createdOn(LocalDateTime.now()).build());
+        orderRepository.save(ExchangeOrder.builder().owner(anna).fromWallet(walletOf(anna)).toWallet(walletOf(anna))
+                .amount(BigDecimal.TEN).target(BigDecimal.TEN).createdOn(LocalDateTime.now()).build());
         Transaction payment = pay(anna, boris, "20");
         submit(put("/transactions/" + payment.getId() + "/category").param("category", "SHOPPING")
                 .param("all", "true"), session);
         notificationRepository.save(Notification.builder().owner(anna).kind(NotificationKind.MONEY_RECEIVED)
                 .title("boris99 sent you €1.00").link("/home").createdOn(LocalDateTime.now()).build());
         schedule(anna, boris, "5");
-        List<String> tables = List.of("card", "pocket", "budget", "rate_alert", "category_rule", "notification",
-                "two_step", "known_browser", "scheduled_transfer");
+        List<String> tables = List.of("card", "pocket", "budget", "rate_alert", "exchange_order", "category_rule",
+                "notification", "two_step", "known_browser", "scheduled_transfer");
         assertThat(tables).allSatisfy(table -> assertThat(countOf(table)).as(table).isEqualTo(1));
 
         closeAccount();
