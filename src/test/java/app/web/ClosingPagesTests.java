@@ -4,7 +4,10 @@ import app.budget.model.Budget;
 import app.budget.repository.BudgetRepository;
 import app.card.model.Card;
 import app.card.model.CardColour;
+import app.card.model.RecurringPayment;
 import app.card.model.Shop;
+import app.card.repository.RecurringPaymentRepository;
+import app.card.service.BlockedShopService;
 import app.card.service.CardService;
 import app.event.ScheduleEnded;
 import app.exchange.model.ExchangeOrder;
@@ -80,6 +83,12 @@ class ClosingPagesTests extends LoginPages {
 
     @Autowired
     private CardService cardService;
+
+    @Autowired
+    private RecurringPaymentRepository recurringRepository;
+
+    @Autowired
+    private BlockedShopService blockedShopService;
 
     @Autowired
     private PaymentRequestService requestService;
@@ -327,8 +336,12 @@ class ClosingPagesTests extends LoginPages {
     @Test
     void whenItIsClosed_thenEverythingThatBelongedToItIsGone_butThePayments() throws Exception {
         turnOnTwoStep(anna);
-        cardService.create(anna, CardRequest.builder().name("Everyday").wallet(walletOf(anna).getId())
+        Card card = cardService.create(anna, CardRequest.builder().name("Everyday").wallet(walletOf(anna).getId())
                 .colour(CardColour.IRIS).build());
+        recurringRepository.save(RecurringPayment.builder().owner(anna).card(card).shop(Shop.MAGPIE_MUSIC)
+                .amount(BigDecimal.TEN).frequency(Frequency.MONTHLY).firstDay(LocalDate.now())
+                .nextDate(LocalDate.now().plusMonths(1)).createdOn(LocalDateTime.now()).build());
+        blockedShopService.setBlocked(anna, Shop.CORNER_MARKET, true);
         createPocket("Holiday", "0");
         budgetRepository.save(Budget.builder().owner(anna).amount(BigDecimal.TEN)
                 .createdOn(LocalDateTime.now()).build());
@@ -344,7 +357,8 @@ class ClosingPagesTests extends LoginPages {
                 .title("boris99 sent you €1.00").link("/home").createdOn(LocalDateTime.now()).build());
         schedule(anna, boris, "5");
         List<String> tables = List.of("card", "pocket", "budget", "rate_alert", "exchange_order", "category_rule",
-                "notification", "two_step", "known_browser", "scheduled_transfer");
+                "notification", "two_step", "known_browser", "scheduled_transfer", "recurring_payment",
+                "blocked_shop");
         assertThat(tables).allSatisfy(table -> assertThat(countOf(table)).as(table).isEqualTo(1));
 
         closeAccount();

@@ -58,6 +58,7 @@
             </dl>
             <p class="hint after" th:if="${dealings.mixed}">In euros, at the rates of those days.</p>
             <p class="muted after" th:if="${others.empty}">This is the first one.</p>
+            <p class="after" th:each="payment : ${recurring}"><span th:text="|${@format.money(payment.amount, payment.card.wallet.currency)} ${#strings.toLowerCase(payment.frequency.label)} with ${payment.card.name} •• ${payment.card.lastFour}, ${payment.getObstacle(blocked) == null ? 'next' : 'will be declined'} on ${@format.date(payment.nextDate)}.|">€9.99 every month with Everyday •• 0421, next on 31 Jan 2027.</span> <a th:href="@{/cards#recurring}">Manage</a></p>
             <!--/* Who it was with is in the heading, so a row begins with its day. */-->
             <div class="rows after" th:unless="${others.empty}">
                 <a class="row row-plain" th:each="row : ${others}" th:classappend="${row.failed} ? 'row-failed'" th:href="@{/transactions/{id}(id=${row.id})}">
@@ -71,6 +72,13 @@
                     </span>
                 </a>
             </div>
+            <th:block th:if="${shop != null}" th:with="isBlocked=${blocked.contains(shop)}">
+                <p class="hint after" th:if="${isBlocked}">This shop is blocked. That stops its payments, not a contract with it.</p>
+                <form class="after" th:action="@{/transactions/{id}/shop(id=${movement.id})}" th:method="patch">
+                    <input type="hidden" name="blocked" th:value="${!isBlocked}">
+                    <button class="button button-soft button-small" type="submit" th:text="${isBlocked} ? 'Unblock this shop' : 'Block this shop'">Block this shop</button>
+                </form>
+            </th:block>
         </section>
     </div>
 

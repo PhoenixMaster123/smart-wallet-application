@@ -2,11 +2,11 @@
 
 import {
   charge, credit, localIso, nowIso, persist, rows, uuid, walletsOf,
-} from './store.js?v=2.28.0';
-import { inEuro } from './rates.js?v=2.28.0';
-import { reachProblem } from './dates.js?v=2.28.0';
-import { exact } from './format.js?v=2.28.0';
-import { tell } from './notifications.js?v=2.28.0';
+} from './store.js?v=2.29.0';
+import { inEuro } from './rates.js?v=2.29.0';
+import { reachProblem } from './dates.js?v=2.29.0';
+import { exact } from './format.js?v=2.29.0';
+import { tell } from './notifications.js?v=2.29.0';
 
 const cents = (amount) => Math.round(amount * 100);
 

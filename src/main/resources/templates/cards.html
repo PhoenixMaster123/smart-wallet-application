@@ -51,10 +51,12 @@
                         <select class="input" name="shop" th:id="|${pay}-shop|" th:aria-describedby="|${pay}-shop-error|"
                                 th:aria-invalid="${rejected.has(pay, 'shop')} ? 'true'">
                             <option th:each="shop : ${shops}" th:value="${shop.name()}" th:selected="${shop.name() == rejected.value(pay, 'shop', 'CORNER_MARKET')}"
-                                    th:text="|${shop.displayName} (${#strings.toLowerCase(shop.category.label)})|">Corner Market (groceries)</option>
+                                    th:text="|${shop.displayName} (${#strings.toLowerCase(shop.category.label)}${blocked.contains(shop) ? ', blocked' : ''})|">Corner Market (groceries)</option>
                         </select>
                         <p class="error" th:id="|${pay}-shop-error|" th:if="${rejected.has(pay, 'shop')}" th:text="${rejected.error(pay, 'shop')}">Choose a shop</p>
                     </div>
+                    <div th:replace="~{fragments/forms :: frequency(${pay}, ${frequencies}, 'ONCE')}"></div>
+                    <p class="hint">If it repeats, the shop charges the card by itself from then on, like for a subscription.</p>
                     <p class="hint" th:if="${frozen or used}" th:text="${used} ? 'This card was already used, so it will decline the payment.' : 'This card is frozen, so it will decline the payment.'">This card is frozen, so it will decline the payment.</p>
                     <p class="hint" th:if="${!frozen and !used and collecting.containsKey(card.wallet.id)}" th:with="into=${collecting.get(card.wallet.id)}"
                        th:text="|${into.roundUpTimes == 1 ? 'What' : into.roundUpTimes + ' times what'} is missing to the next whole amount goes into ${into.name}.|">What is missing to the next whole amount goes into Holiday.</p>
@@ -77,6 +79,7 @@
             <dialog class="dialog" th:id="${delete}" th:aria-labelledby="|${delete}-title|">
                 <div th:replace="~{fragments/forms :: dialog-head(${delete}, |Delete ${card.name}?|)}"></div>
                 <p class="muted">The card stops working at once and cannot be brought back. What it has paid stays in your activity.</p>
+                <p class="muted after" th:if="${chargedBy.containsKey(card.id)}" th:text="|Shops that charge it regularly get nothing more: ${chargedBy.get(card.id)}.|">Shops that charge it regularly get nothing more: Magpie Music.</p>
                 <form th:action="@{/cards/{id}(id=${card.id})}" th:method="delete">
                     <button class="button button-danger button-wide" type="submit">Delete card</button>
                 </form>
@@ -112,6 +115,62 @@
             </dialog>
         </section>
     </div>
+
+    <section class="panel" id="recurring" aria-labelledby="recurring-title" th:unless="${recurring.empty}">
+        <div class="panel-head"><h2 id="recurring-title">Recurring payments</h2></div>
+        <p class="muted">These shops charge your cards by themselves. Blocking a shop stops its payments, not your contract with it.</p>
+        <div class="rows after">
+            <div class="row row-ask" th:each="payment : ${recurring}"
+                 th:with="shop=${payment.shop}, isBlocked=${blocked.contains(payment.shop)}, obstacle=${payment.getObstacle(blocked)}, last=${payment.lastPayment}, failed=${last.status.name() == 'FAILED'}">
+                <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon(${shop.category.icon})}"></svg></span>
+                <span class="row-text">
+                    <strong th:text="${shop.displayName}">Magpie Music</strong>
+                    <span th:text="|${payment.frequency.label}, ${obstacle == null ? 'next' : 'will be declined'} on ${@format.date(payment.nextDate)} with ${payment.card.name} •• ${payment.card.lastFour}|">Every month, next on 31 Jan 2027 with Everyday •• 0421</span>
+                    <a th:href="@{/transactions/{id}(id=${last.id})}" th:classappend="${failed} ? 'loss'"
+                       th:text="|Last one ${failed ? 'declined' : 'paid'} on ${@format.date(last.createdOn)}${failed ? ': ' + last.failureReason : ''}|">Last one paid on 31 Dec 2026</a>
+                </span>
+                <span class="row-end">
+                    <strong class="num" th:text="${@format.money(payment.amount, payment.card.wallet.currency)}">€9.99</strong>
+                    <span th:if="${obstacle != null}" th:text="${obstacle}">Blocked</span>
+                </span>
+                <div class="row-actions">
+                    <form th:action="@{/cards/shops/{shop}(shop=${shop.name()})}" th:method="patch">
+                        <input type="hidden" name="blocked" th:value="${!isBlocked}">
+                        <button class="button button-soft button-small" type="submit" th:aria-label="|${isBlocked ? 'Unblock' : 'Block'} ${shop.displayName}|" th:text="${isBlocked} ? 'Unblock' : 'Block'">Block</button>
+                    </form>
+                    <button class="button button-soft button-small" type="button" th:data-open="|end-${payment.id}|" th:aria-label="|End contract with ${shop.displayName}|">End contract</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="blocked-title" th:unless="${otherBlocked.empty}">
+        <div class="panel-head"><h2 id="blocked-title" th:text="${blocked.size() > otherBlocked.size()} ? 'Other blocked shops' : 'Blocked shops'">Blocked shops</h2></div>
+        <div class="rows">
+            <div class="row row-ask" th:each="shop : ${otherBlocked}">
+                <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon('ban')}"></svg></span>
+                <span class="row-text">
+                    <strong th:text="${shop.displayName}">Corner Market</strong>
+                    <span>Your cards decline what it charges</span>
+                </span>
+                <div class="row-actions">
+                    <form th:action="@{/cards/shops/{shop}(shop=${shop.name()})}" th:method="patch">
+                        <input type="hidden" name="blocked" value="false">
+                        <button class="button button-soft button-small" type="submit" th:aria-label="|Unblock ${shop.displayName}|">Unblock</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <dialog class="dialog" th:each="payment : ${recurring}" th:with="end=|end-${payment.id}|" th:id="${end}" th:aria-labelledby="|${end}-title|">
+        <div th:replace="~{fragments/forms :: dialog-head(${end}, |End the contract with ${payment.shop.displayName}?|)}"></div>
+        <p class="muted" th:text="|It will not charge ${payment.card.name} anymore. What it has charged stays in your activity.|">It will not charge Everyday anymore. What it has charged stays in your activity.</p>
+        <p class="muted after">That is possible here because the shops are made up. A real contract only ends at the shop.</p>
+        <form th:action="@{/cards/recurring/{id}(id=${payment.id})}" th:method="delete">
+            <button class="button button-danger button-wide" type="submit">End contract</button>
+        </form>
+    </dialog>
 </main>
 </body>
 </html>

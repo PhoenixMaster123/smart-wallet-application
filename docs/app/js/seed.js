@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.28.0';
-import { convert, quote, rateOf } from './rates.js?v=2.28.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.29.0';
+import { convert, quote, rateOf } from './rates.js?v=2.29.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -265,6 +265,7 @@ const SEED_LEDGER = [
   { daysAgo: 22, hour: 20, minute: 14, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 33.20 },
   { daysAgo: 21, hour: 17, minute: 22, kind: 'PAYMENT', card: '4821', shop: 'Corner Market', category: 'GROCERIES', amount: 31.85 },
   { daysAgo: 20, hour: 0, minute: 10, kind: 'RENEWAL', from: 'ivan123', type: 'PREMIUM', period: 'MONTHLY' },
+  { daysAgo: 19, hour: 21, minute: 10, kind: 'PAYMENT', card: '4821', shop: 'Magpie Music', category: 'ENTERTAINMENT', amount: 9.99 },
   { daysAgo: 18, hour: 14, minute: 48, kind: 'TRANSFER', from: 'admin', to: 'example', amount: 27.50, note: 'Books' },
   { daysAgo: 17, hour: 0, minute: 10, kind: 'RENEWAL', from: 'example', type: 'PREMIUM', period: 'MONTHLY' },
   { daysAgo: 15, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 58.90, note: 'Birthday present for Mum', scheduled: true },
@@ -275,6 +276,7 @@ const SEED_LEDGER = [
   { daysAgo: 10, hour: 0, minute: 10, kind: 'RENEWAL', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
   { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill', scheduled: true, chosenCategory: 'BILLS' },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
+  { daysAgo: 5, hour: 0, minute: 12, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00, recurring: 'WEEKLY' },
   { daysAgo: 5, hour: 18, minute: 3, kind: 'TRANSFER', from: 'example', to: 'admin', amount: 47.60 },
   { daysAgo: 4, hour: 21, minute: 12, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 24.00, currency: 'USD', note: 'Museum tickets' },
   { daysAgo: 3, hour: 11, minute: 39, kind: 'TRANSFER', from: 'Vik1234', to: 'example', amount: 15.00, note: 'Taxi' },
@@ -351,6 +353,7 @@ function buildRegistry() {
         category: event.category,
         counterparty: event.shop,
         card: { id, name, lastFour },
+        recurring: event.recurring,
       }, event.declined);
 
       const pocket = pockets.find((own) => own.id === wallet.roundUpsInto);
@@ -481,6 +484,27 @@ export const SEED_SCHEDULES = [
     paymentId: paid ? SEED_TRANSACTIONS.find((t) => t.ownerId === owner.id && t.counterparty === to
       && t.amount === transfer.amount && t.createdOn.startsWith(firstDay)).id : null,
     createdOn: localIso(at(30 - index, 9, 0)),
+  };
+});
+
+// Shops that charge a card by themselves. What they have been paid is in the
+// ledger as well, the first time by hand.
+export const SEED_RECURRING = [
+  { shop: 'MAGPIE_MUSIC', name: 'Magpie Music', amount: 9.99, frequency: 'MONTHLY', first: at(19, 21, 10), last: at(19, 21, 10) },
+  { shop: 'CITY_TRAM', name: 'City Tram', amount: 12.00, frequency: 'WEEKLY', first: at(12, 8, 5), last: at(5, 0, 12) },
+].map(({ shop, name, amount, frequency, first, last }, index) => {
+  const card = SEED_CARDS.find(({ lastFour }) => lastFour === '4821');
+  return {
+    id: `5eed0000-0000-4000-c000-${String(index + 1).padStart(12, '0')}`,
+    ownerId: card.ownerId,
+    cardId: card.id,
+    shop,
+    amount,
+    frequency,
+    firstDay: dayOf(first),
+    nextDate: nextAfter(frequency, dayOf(first), dayOf(last)),
+    paymentId: SEED_TRANSACTIONS.find((t) => t.counterparty === name && t.createdOn === localIso(last)).id,
+    createdOn: localIso(first),
   };
 });
 

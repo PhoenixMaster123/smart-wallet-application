@@ -44,7 +44,7 @@ public abstract class CommittedChanges {
     /** What points to the things of somebody else has to go first. */
     private static final List<List<String>> TABLES = List.of(
             List.of("payment_request.requester_id", "scheduled_transfer.owner_id", "notification.owner_id",
-                    "exchange_order.owner_id"),
+                    "exchange_order.owner_id", "recurring_payment.owner_id", "blocked_shop.owner_id"),
             List.of("transaction.owner_id", "budget.owner_id", "card.owner_id", "pocket.owner_id",
                     "subscription.owner_id", "wallet.owner_id", "rate_alert.owner_id", "known_browser.owner_id"));
 

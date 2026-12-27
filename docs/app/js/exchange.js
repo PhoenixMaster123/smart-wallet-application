@@ -2,8 +2,8 @@
 
 import {
   charge, credit, decline, planOf, walletsOf,
-} from './store.js?v=2.28.0';
-import { quote } from './rates.js?v=2.28.0';
+} from './store.js?v=2.29.0';
+import { quote } from './rates.js?v=2.29.0';
 
 export function usableWallets(user) {
   return walletsOf(user.id).filter((wallet) => wallet.status === 'ACTIVE');
