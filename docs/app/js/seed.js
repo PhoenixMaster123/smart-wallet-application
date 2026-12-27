@@ -9,8 +9,8 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.29.0';
-import { convert, quote, rateOf } from './rates.js?v=2.29.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.30.0';
+import { convert, quote, rateOf } from './rates.js?v=2.30.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -226,6 +226,40 @@ const BASE_POCKETS = [
     targetDate: null,
     createdOn: localIso(at(24, 9, 30)),
   },
+  {
+    id: 'd2a3c4d5-9ea6-4fb7-98c9-2a3b4c5d6e7f',
+    ownerId: '9c8d7e6f-5a4b-3c2d-1e0f-9a8b7c6d5e4f',
+    walletId: '8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d',
+    name: 'Weekend in the mountains',
+    balance: 0.00,
+    targetAmount: 240.00,
+    targetDate: daysAhead(48).slice(0, 10),
+    createdOn: localIso(at(9, 19, 10)),
+  },
+];
+
+// One who saves with the example already, and one who would like the example to
+const BASE_MEMBERS = [
+  {
+    id: 'e1b2c3d4-0fa7-4b18-a9d0-3b4c5d6e7f80',
+    pocketId: 'd0e1a2b3-7c84-4d95-b6a7-08192a3b4c5d',
+    personId: '3f76daea-f0ea-4654-be8c-905c31ff7eb8',
+    status: 'JOINED',
+    added: 0.00,
+    remaining: 0.00,
+    createdOn: localIso(at(28, 17, 40)),
+    invitedOn: localIso(at(28, 17, 40)),
+  },
+  {
+    id: 'e2c3d4e5-10b8-4c29-bae1-4c5d6e7f8091',
+    pocketId: 'd2a3c4d5-9ea6-4fb7-98c9-2a3b4c5d6e7f',
+    personId: 'a4f1c9e2-3b7d-4c81-9f26-5d8e0a1b7c34',
+    status: 'INVITED',
+    added: 0.00,
+    remaining: 0.00,
+    createdOn: localIso(at(1, 18, 5)),
+    invitedOn: localIso(at(1, 18, 5)),
+  },
 ];
 
 /**
@@ -237,7 +271,9 @@ const BASE_POCKETS = [
  * one as well, between the two wallets of the same person. A payment is what a
  * card has bought: a withdrawal alone, because the shops are made up. A pocket
  * takes its money from the wallet it belongs to. From ROUND_UPS on, the card
- * payments from that wallet are rounded up into the pocket.
+ * payments from that wallet are rounded up into the pocket. A SHARE comes from
+ * somebody who saves in it as well: they send it to the owner, and it goes on
+ * into the pocket.
  */
 const SEED_LEDGER = [
   { daysAgo: 56, hour: 9, minute: 12, kind: 'TOP_UP', to: 'example', amount: 250.00 },
@@ -259,6 +295,7 @@ const SEED_LEDGER = [
   { daysAgo: 34, hour: 12, minute: 9, kind: 'TRANSFER', from: 'ivan123', to: 'example', amount: 45.00 },
   { daysAgo: 33, hour: 15, minute: 26, kind: 'TRANSFER', from: 'admin', to: 'ivan123', amount: 90.00 },
   { daysAgo: 30, hour: 9, minute: 51, kind: 'TRANSFER', from: 'example', to: 'Vik1234', amount: 12.75 },
+  { daysAgo: 27, hour: 18, minute: 22, kind: 'SHARE', from: 'Vik1234', pocket: 'Holiday', amount: 30.00 },
   { daysAgo: 26, hour: 17, minute: 33, kind: 'TOP_UP', to: 'example', amount: 210.00 },
   { daysAgo: 25, hour: 20, minute: 15, kind: 'PAYMENT', card: '0937', shop: 'Paper & Pen', category: 'SHOPPING', amount: 39.90 },
   { daysAgo: 24, hour: 9, minute: 35, kind: 'POCKET', pocket: 'Rainy day', amount: 25.00 },
@@ -274,6 +311,7 @@ const SEED_LEDGER = [
   { daysAgo: 11, hour: 10, minute: 42, kind: 'TOP_UP', to: 'example', amount: 120.00 },
   { daysAgo: 11, hour: 10, minute: 50, kind: 'POCKET', pocket: 'Holiday', amount: 60.00 },
   { daysAgo: 10, hour: 0, minute: 10, kind: 'RENEWAL', from: 'admin', type: 'ULTIMATE', period: 'MONTHLY' },
+  { daysAgo: 9, hour: 19, minute: 15, kind: 'POCKET', pocket: 'Weekend in the mountains', amount: 60.00 },
   { daysAgo: 8, hour: 0, minute: 5, kind: 'TRANSFER', from: 'example', to: 'ivan123', amount: 21.30, note: 'Phone bill', scheduled: true, chosenCategory: 'BILLS' },
   { daysAgo: 6, hour: 19, minute: 40, kind: 'PAYMENT', card: '4821', shop: 'Noodle House', category: 'RESTAURANTS', amount: 27.50 },
   { daysAgo: 5, hour: 0, minute: 12, kind: 'PAYMENT', card: '4821', shop: 'City Tram', category: 'TRANSPORT', amount: 12.00, recurring: 'WEEKLY' },
@@ -298,6 +336,7 @@ function seedId(index) {
 function buildRegistry() {
   const wallets = structuredClone(BASE_WALLETS);
   const pockets = structuredClone(BASE_POCKETS);
+  const members = structuredClone(BASE_MEMBERS);
   const transactions = [];
 
   const walletFor = (username, currency = 'EUR') => {
@@ -326,6 +365,12 @@ function buildRegistry() {
       createdOn: localIso(moment),
       balanceLeft: wallet.balance,
     });
+  };
+
+  const intoPocket = (pocket, moment, amount) => {
+    record(wallets.find((wallet) => wallet.id === pocket.walletId), moment, 'WITHDRAWAL', amount,
+      { description: `To pocket ${pocket.name}`, category: 'POCKET', counterparty: pocket.name });
+    pocket.balance = round(pocket.balance + amount);
   };
 
   for (const event of SEED_LEDGER) {
@@ -378,10 +423,27 @@ function buildRegistry() {
     }
 
     if (event.kind === 'POCKET') {
+      intoPocket(pockets.find(({ name }) => name === event.pocket), moment, event.amount);
+      continue;
+    }
+
+    if (event.kind === 'SHARE') {
       const pocket = pockets.find(({ name }) => name === event.pocket);
-      record(wallets.find((wallet) => wallet.id === pocket.walletId), moment, 'WITHDRAWAL', event.amount,
-        { description: `To pocket ${pocket.name}`, category: 'POCKET', counterparty: pocket.name });
-      pocket.balance = round(pocket.balance + event.amount);
+      const [person, owner] = [({ username }) => username === event.from, ({ id }) => id === pocket.ownerId]
+        .map((wanted) => SEED_USERS.find(wanted));
+      const purpose = {
+        description: `Transfer ${person.username} <> ${owner.username} (${event.amount.toFixed(2)} EUR)`,
+        category: 'TRANSFER',
+        note: `For ${pocket.name}`,
+      };
+      record(walletFor(person.username), moment, 'WITHDRAWAL', event.amount, { ...purpose, counterparty: owner.username });
+      record(wallets.find((wallet) => wallet.id === pocket.walletId), moment, 'DEPOSIT', event.amount,
+        { ...purpose, counterparty: person.username });
+      intoPocket(pocket, moment, event.amount);
+
+      const member = members.find(({ pocketId, personId }) => pocketId === pocket.id && personId === person.id);
+      member.added = round(member.added + event.amount);
+      member.remaining = round(member.remaining + event.amount);
       continue;
     }
 
@@ -415,7 +477,7 @@ function buildRegistry() {
       { ...purpose, counterparty: event.from, conversion: conversion(event.amount, currency) });
   }
 
-  return { wallets, transactions, pockets };
+  return { wallets, transactions, pockets, members };
 }
 
 const registry = buildRegistry();
@@ -425,6 +487,8 @@ export const SEED_WALLETS = registry.wallets;
 export const SEED_TRANSACTIONS = registry.transactions;
 
 export const SEED_POCKETS = registry.pockets;
+
+export const SEED_MEMBERS = registry.members;
 
 // In the order they were made. The paid ones are transfers in the ledger, too.
 const SEED_ASKED = [
