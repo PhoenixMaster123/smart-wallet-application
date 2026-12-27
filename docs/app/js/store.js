@@ -9,14 +9,15 @@
 
 import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_MEMBERS,
-  SEED_REQUESTS, SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.30.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.30.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.30.0';
+  SEED_REQUESTS, SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SEED_GROUPS, SEED_GROUP_MEMBERS, SEED_BILLS,
+  SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
+} from './seed.js?v=2.31.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.31.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.31.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v18';
+const KEY = 'smart-wallet-demo-v19';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -46,6 +47,10 @@ function freshState() {
     // Who saves in the pockets of others, or is invited to
     members: structuredClone(SEED_MEMBERS),
     requests: structuredClone(SEED_REQUESTS),
+    // Groups that share their bills, who is in them or invited to, and who has paid what for whom
+    groups: structuredClone(SEED_GROUPS),
+    groupMembers: structuredClone(SEED_GROUP_MEMBERS),
+    bills: structuredClone(SEED_BILLS),
     budgets: structuredClone(SEED_BUDGETS),
     schedules: structuredClone(SEED_SCHEDULES),
     // Which exchange rates somebody waits for
@@ -761,7 +766,7 @@ export function canReceive(wallet) {
 }
 
 /** Where money in this currency arrives: in a wallet that has it as well if there is one, otherwise in the main one. */
-function receivingWallet(recipient, currency) {
+export function receivingWallet(recipient, currency) {
   const usable = walletsOf(recipient.id).filter(canReceive);
   return usable.find((wallet) => wallet.currency === currency) ?? usable[0];
 }
