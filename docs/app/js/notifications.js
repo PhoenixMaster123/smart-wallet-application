@@ -4,11 +4,11 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.31.1';
-import { SEEN_UNTIL } from './seed.js?v=2.31.1';
-import { budgetChanges, nameOf } from './budgets.js?v=2.31.1';
-import { date, exact, rateText } from './format.js?v=2.31.1';
-import { FREQUENCIES } from './schedules.js?v=2.31.1';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.32.0';
+import { SEEN_UNTIL } from './seed.js?v=2.32.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.32.0';
+import { date, exact, rateText } from './format.js?v=2.32.0';
+import { FREQUENCIES } from './schedules.js?v=2.32.0';
 
 const SHOWN = 50;
 
@@ -41,6 +41,11 @@ const KINDS = {
   GROUP_BILL: { icon: 'receipt-text' },
   GROUP_BILL_REMOVED: { icon: 'receipt-text' },
   GROUP_SETTLED: { icon: 'circle-check' },
+  WALLET_INVITATION: { icon: 'users' },
+  WALLET_JOINED: { icon: 'users' },
+  WALLET_DECLINED: { icon: 'users' },
+  WALLET_LEFT: { icon: 'users' },
+  WALLET_USED: { icon: 'wallet' },
   RATE_REACHED: { icon: 'bell-ring' },
   EXCHANGE_DONE: { icon: 'repeat' },
   EXCHANGE_FAILED: { icon: 'repeat', warning: true },
@@ -48,6 +53,7 @@ const KINDS = {
 };
 
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
+const walletById = (walletId) => rows('wallets').find(({ id }) => id === walletId);
 const quote = (note) => (note ? `“${note}”` : null);
 const paymentPage = ({ id }) => `transaction.html?id=${encodeURIComponent(id)}`;
 
@@ -57,6 +63,9 @@ export const invitationLink = ({ id }) => `pockets.html#${id}`;
 /** The same for a group that shares its bills, and the page of the group. */
 export const groupInvitationLink = ({ id }) => `groups.html#${id}`;
 export const groupPage = ({ groupId }) => `group.html?id=${encodeURIComponent(groupId)}`;
+
+/** And for a wallet of two people. */
+export const walletInvitationLink = ({ id }) => `wallets.html#${id}`;
 
 /** Everybody is told once about the same thing. */
 export function tell(ownerId, kind, about, { title, detail, link, createdOn = nowIso() }) {
@@ -87,7 +96,41 @@ function tellAboutBudgets(payment) {
   }
 }
 
+/** WalletNotifier.describe: what the other one has done with the wallet that they share. */
+function describeUse({ type, category, madeBy, counterparty, amount, currency }, wallet) {
+  const paid = exact(amount, currency);
+  const own = madeBy === counterparty;
+  if (type === 'DEPOSIT') {
+    return category === 'TOP_UP' || own ? `${madeBy} added ${paid} to ${wallet}` : `${counterparty} sent ${paid} to ${wallet}`;
+  }
+  if (own) {
+    return `${madeBy} took ${paid} out of ${wallet}`;
+  }
+  if (category === 'SUBSCRIPTION') {
+    return `${madeBy} paid ${paid} for a plan`;
+  }
+  return category === 'TRANSFER' ? `${madeBy} sent ${paid} to ${counterparty}` : `${madeBy} paid ${paid} at ${counterparty}`;
+}
+
+/** What comes from the reader or goes to them is in another wallet of theirs as well, so they know about it. */
+function tellAboutUse(payment) {
+  const { ownerId, type, madeBy, counterparty, note, createdOn } = payment;
+  if (userById(ownerId).username !== counterparty) {
+    const wallet = walletById(type === 'DEPOSIT' ? payment.receiver : payment.sender).nickname;
+    const details = [type === 'WITHDRAWAL' && madeBy !== counterparty && `From ${wallet}.`, quote(note)].filter(Boolean);
+    tell(ownerId, 'WALLET_USED', payment.id,
+      { title: describeUse(payment, wallet), detail: details.join(' ') || null, link: paymentPage(payment), createdOn });
+  }
+  if (type === 'WITHDRAWAL') {
+    tellAboutBudgets(payment);
+  }
+}
+
 function tellAboutPayment(payment) {
+  if (payment.madeBy) {
+    tellAboutUse(payment);
+    return;
+  }
   const { ownerId, counterparty, note, createdOn } = payment;
   const amount = exact(payment.amount, payment.currency);
   const succeeded = payment.status === 'SUCCEEDED';
@@ -137,7 +180,7 @@ function tellAboutPayment(payment) {
 
 function tellAboutRequest(request) {
   const [requester, payer] = [request.requesterId, request.payerId].map(userById);
-  const amount = exact(request.amount, rows('wallets').find(({ id }) => id === request.walletId).currency);
+  const amount = exact(request.amount, walletById(request.walletId).currency);
   const link = `requests.html#${request.id}`;
   const detail = quote(request.note);
 
@@ -171,6 +214,15 @@ function tellAboutGroupInvitation(member) {
     detail: 'Join it to share bills, or decline the invitation.',
     link: groupInvitationLink(member),
     createdOn: member.createdOn,
+  });
+}
+
+function tellAboutWalletInvitation(wallet) {
+  tell(wallet.invitedId, 'WALLET_INVITATION', `${wallet.id}-${wallet.invitedOn}`, {
+    title: `${userById(wallet.ownerId).username} invites you to share ${wallet.nickname}`,
+    detail: 'Both of you can use the money in it. Join, or decline the invitation.',
+    link: walletInvitationLink(wallet),
+    createdOn: wallet.invitedOn,
   });
 }
 
@@ -226,6 +278,7 @@ export function tellNews() {
   rows('requests').forEach(tellAboutRequest);
   rows('members').filter(({ status }) => status === 'INVITED').forEach(tellAboutInvitation);
   rows('groupMembers').filter(({ joinedOn }) => !joinedOn).forEach(tellAboutGroupInvitation);
+  rows('wallets').filter(({ invitedId }) => invitedId).forEach(tellAboutWalletInvitation);
   rows('bills').forEach(tellAboutBill);
   rows('users').forEach(tellAboutDevices);
   persist();

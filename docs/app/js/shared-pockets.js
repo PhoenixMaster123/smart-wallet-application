@@ -3,14 +3,14 @@
 // they get back what is left of it when the pocket is closed.
 
 import {
-  canReceive, charge, nowIso, payInto, persist, personNamed, rows, uuid,
-} from './store.js?v=2.31.1';
+  canReceive, charge, nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
+} from './store.js?v=2.32.0';
 import {
   hasMoney, isGone, isInvited, isJoined, membersOf, ownerOf, personOf,
-} from './pocket-members.js?v=2.31.1';
-import { giveBack, pocketsOf, purpose, putIn, walletOf } from './pockets.js?v=2.31.1';
-import { invitationLink, markLinkAsRead, tell } from './notifications.js?v=2.31.1';
-import { exact } from './format.js?v=2.31.1';
+} from './pocket-members.js?v=2.32.0';
+import { giveBack, pocketsOf, purpose, putIn, walletOf } from './pockets.js?v=2.32.0';
+import { invitationLink, markLinkAsRead, tell } from './notifications.js?v=2.32.0';
+import { exact } from './format.js?v=2.32.0';
 
 const PEOPLE_PER_POCKET = 10;
 
@@ -160,7 +160,11 @@ export function contribute(person, pocketId, { amount, wallet }) {
   if (!isOpen(pocket)) {
     return { error: `Nothing can be added to ${pocket.name} at the moment.` };
   }
-  const payment = payInto(walletOf(pocket), amount, person, wallet, `For ${pocket.name}`);
+  if (walletsOf(person.id).find(({ id }) => id === wallet).sharedOn) {
+    // What is left of it goes back to this person, not to both
+    return { field: 'wallet', error: 'What you save is yours alone. Choose a wallet of your own.' };
+  }
+  const payment = payInto(ownerOf(pocket), walletOf(pocket), amount, person, wallet, `For ${pocket.name}`);
   if (payment.error) {
     return payment;
   }

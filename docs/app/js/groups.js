@@ -2,12 +2,12 @@
 // them. Nobody can owe anything before they have joined, and nobody can leave
 // before they are even. The last one takes the group with them.
 
-import { nowIso, persist, personNamed, rows, uuid } from './store.js?v=2.31.1';
-import { billsIn, groupById, inIt, ownState, personById, settle, stateOf } from './group-book.js?v=2.31.1';
-import { debtsOf } from './debts.js?v=2.31.1';
-import { endRequestsOf } from './settling.js?v=2.31.1';
-import { namesIn } from './requests.js?v=2.31.1';
-import { groupInvitationLink, groupPage, markLinkAsRead, tell } from './notifications.js?v=2.31.1';
+import { nowIso, persist, personNamed, rows, uuid } from './store.js?v=2.32.0';
+import { billsIn, groupById, inIt, ownState, personById, settle, stateOf } from './group-book.js?v=2.32.0';
+import { debtsOf } from './debts.js?v=2.32.0';
+import { endRequestsOf } from './settling.js?v=2.32.0';
+import { namesIn } from './requests.js?v=2.32.0';
+import { groupInvitationLink, groupPage, markLinkAsRead, tell } from './notifications.js?v=2.32.0';
 
 const PEOPLE_PER_GROUP = 15;
 
