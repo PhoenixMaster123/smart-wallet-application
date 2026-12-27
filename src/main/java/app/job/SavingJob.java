@@ -26,7 +26,7 @@ public class SavingJob {
 
     /** As often as the others, and after them: what has to be paid comes before what is put aside. */
     @EventListener(ApplicationReadyEvent.class)
-    @Order(3)
+    @Order(4)
     @Scheduled(cron = "0 15 * * * *")
     public void runToday() {
         run(LocalDate.now());

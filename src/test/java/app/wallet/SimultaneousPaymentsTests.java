@@ -6,6 +6,7 @@ import app.budget.service.BudgetService;
 import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
+import app.card.service.BlockedShopService;
 import app.card.service.CardService;
 import app.exchange.model.ExchangeOrder;
 import app.exchange.repository.ExchangeOrderRepository;
@@ -72,6 +73,9 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
 
     @Autowired
     private CardService cardService;
+
+    @Autowired
+    private BlockedShopService blockedShopService;
 
     @Autowired
     private PocketService pocketService;
@@ -261,6 +265,34 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
 
         assertThat(results).filteredOn(result -> result.getStatus() == TransactionStatus.SUCCEEDED).hasSize(3);
         assertThat(balanceOf(dora)).isEqualByComparingTo("11.00");
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("Once a shop is blocked, no payment that was on its way gets through anymore")
+    void whenAShopIsBlockedWhileACardPays_thenNothingIsPaidAfterwards() throws Exception {
+        Card card = createCard("Everyday", false);
+        List<Callable<BigDecimal>> actions = new ArrayList<>(Collections.nCopies(6,
+                () -> pay(card, "1.00").getAmount()));
+        actions.add(3, () -> {
+            blockedShopService.setBlocked(dora, Shop.CORNER_MARKET, true);
+            return balanceOf(dora);
+        });
+
+        BigDecimal whenItWasBlocked = atOnce(actions).get(3);
+
+        assertThat(balanceOf(dora)).isEqualByComparingTo(whenItWasBlocked);
+    }
+
+    @RepeatedTest(3)
+    @DisplayName("Pressed four times at once, with no card left to lock: the shop is blocked once")
+    void whenAShopIsBlockedTogether_thenItIsBlockedOnce() throws Exception {
+        assertThat(atOnce(Collections.nCopies(4, () -> {
+            blockedShopService.setBlocked(dora, Shop.CORNER_MARKET, true);
+            return true;
+        }))).containsOnly(true);
+
+        assertThat(blockedShopService.getAll(dora.getId())).containsExactly(Shop.CORNER_MARKET);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from blocked_shop", Integer.class)).isEqualTo(1);
     }
 
     @Test

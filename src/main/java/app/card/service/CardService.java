@@ -3,7 +3,9 @@ package app.card.service;
 import app.card.model.Card;
 import app.card.model.CardStatus;
 import app.card.model.Shop;
+import app.card.repository.BlockedShopRepository;
 import app.card.repository.CardRepository;
+import app.card.repository.RecurringPaymentRepository;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.pocket.model.Pocket;
@@ -37,19 +39,25 @@ public class CardService {
 
     private static final String FROZEN_CARD_FAILURE_REASON = "Card is frozen";
     private static final String USED_CARD_FAILURE_REASON = "Card was already used";
+    private static final String BLOCKED_SHOP_FAILURE_REASON = "Shop is blocked";
     private static final String MONTHLY_LIMIT_FAILURE_REASON = "Over the monthly limit";
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final CardRepository cardRepository;
+    private final RecurringPaymentRepository recurringRepository;
+    private final BlockedShopRepository blockedShopRepository;
     private final WalletService walletService;
     private final TransactionService transactionService;
     private final PocketService pocketService;
 
     @Autowired
-    public CardService(CardRepository cardRepository, WalletService walletService,
+    public CardService(CardRepository cardRepository, RecurringPaymentRepository recurringRepository,
+                       BlockedShopRepository blockedShopRepository, WalletService walletService,
                        TransactionService transactionService, PocketService pocketService) {
         this.cardRepository = cardRepository;
+        this.recurringRepository = recurringRepository;
+        this.blockedShopRepository = blockedShopRepository;
         this.walletService = walletService;
         this.transactionService = transactionService;
         this.pocketService = pocketService;
@@ -125,10 +133,12 @@ public class CardService {
         return cardRepository.save(card);
     }
 
+    /** Shops that charge it regularly get nothing more. */
     @Transactional
     public Card delete(User user, UUID cardId) {
 
         Card card = lockOwn(user, cardId);
+        recurringRepository.deleteAll(recurringRepository.lockAllByCardId(cardId));
         cardRepository.delete(card);
 
         return card;
@@ -137,7 +147,12 @@ public class CardService {
     /** For somebody who leaves. Payments keep the name of the card they were made with. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteAllOf(UUID ownerId) {
-        cardRepository.deleteAll(cardRepository.lockAllByOwnerId(ownerId));
+
+        List<Card> cards = cardRepository.lockAllByOwnerId(ownerId);
+        recurringRepository.deleteAll(recurringRepository.lockAllByOwnerId(ownerId));
+        blockedShopRepository.deleteAllByOwnerId(ownerId);
+
+        cardRepository.deleteAll(cards);
     }
 
     /** Pays from the wallet of the card, rounded up if a pocket collects the change, or records why it declined. */
@@ -154,14 +169,15 @@ public class CardService {
                 .card(new CardUsed(card.getId(), card.getName(), card.getLastFour()))
                 .build();
 
-        String reason = reasonToDecline(card, amount);
+        String reason = reasonToDecline(card, shop, amount);
         if (reason != null) {
             return walletService.decline(user, card.getWallet().getId(), amount, purpose, reason);
         }
 
         // Before the wallet, like every move between the two
         Optional<Pocket> pocket = pocketService.lockForRoundUps(card.getWallet());
-        Transaction payment = walletService.charge(user, card.getWallet().getId(), amount, purpose);
+        // A shop can also charge a card when nobody is there
+        Transaction payment = walletService.chargeUnattended(user, card.getWallet().getId(), amount, purpose);
 
         if (payment.getStatus() == TransactionStatus.SUCCEEDED) {
             pocket.ifPresent(into -> pocketService.roundUp(payment, into));
@@ -175,12 +191,15 @@ public class CardService {
         return payment;
     }
 
-    private String reasonToDecline(Card card, BigDecimal amount) {
+    private String reasonToDecline(Card card, Shop shop, BigDecimal amount) {
         if (card.getStatus() == CardStatus.USED) {
             return USED_CARD_FAILURE_REASON;
         }
         if (card.getStatus() == CardStatus.FROZEN) {
             return FROZEN_CARD_FAILURE_REASON;
+        }
+        if (blockedShopRepository.existsByOwnerIdAndShop(card.getOwner().getId(), shop)) {
+            return BLOCKED_SHOP_FAILURE_REASON;
         }
         if (card.getMonthlyLimit() == null) {
             return null;

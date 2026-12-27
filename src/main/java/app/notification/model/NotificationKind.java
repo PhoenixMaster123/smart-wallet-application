@@ -11,6 +11,7 @@ public enum NotificationKind {
     REQUEST_RECEIVED("hand-coins"),
     REQUEST_DECLINED("hand-coins"),
     CARD_DECLINED("credit-card"),
+    SHOP_CHARGED("calendar-sync"),
     BUDGET_CLOSE("gauge"),
     BUDGET_REACHED("gauge"),
     SCHEDULE_PAID("calendar-clock"),
