@@ -2,9 +2,9 @@
 // limit of attempts. The codes are real ones, so an authenticator app shows the
 // same. Only the key is not a secret: every account of the demo has this one.
 
-import { logOutElsewhere } from './devices.js?v=2.26.0';
-import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.26.0';
-import { html } from './ui.js?v=2.26.0';
+import { logOutElsewhere } from './devices.js?v=2.26.1';
+import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.26.1';
+import { html } from './ui.js?v=2.26.1';
 
 export const KEY = 'SMARTWALLETDEMOKEYNOTASECRETHERE';
 
