@@ -1,13 +1,13 @@
 // GroupBillService of the application: what the people of a group have paid for
 // each other.
 
-import { nowIso, persist, rows, transactionById } from './store.js?v=2.31.0';
-import { billsIn, inIt, ownState, personById, write } from './group-book.js?v=2.31.0';
-import { NOT_IN_IT } from './groups.js?v=2.31.0';
-import { latestBills } from './activity.js?v=2.31.0';
-import { groupPage, involvedIn, tell } from './notifications.js?v=2.31.0';
-import { divide } from './split.js?v=2.31.0';
-import { exact } from './format.js?v=2.31.0';
+import { nowIso, persist, rows, transactionById } from './store.js?v=2.31.1';
+import { billsIn, inIt, ownState, personById, write } from './group-book.js?v=2.31.1';
+import { NOT_IN_IT } from './groups.js?v=2.31.1';
+import { latestBills } from './activity.js?v=2.31.1';
+import { groupPage, involvedIn, tell } from './notifications.js?v=2.31.1';
+import { divide } from './split.js?v=2.31.1';
+import { exact } from './format.js?v=2.31.1';
 
 const BILLS_PER_PAGE = 20;
 

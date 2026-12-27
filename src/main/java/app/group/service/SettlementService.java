@@ -190,21 +190,32 @@ public class SettlementService {
         return settlementRepository.findGroupIdOf(requestId);
     }
 
-    /** Pays a request that somebody was sent from a group. */
+    /** Pays a request that somebody was sent from a group, as long as they still owe that much there. */
     @Transactional
     public Transaction payRequest(User payer, UUID groupId, UUID requestId, PayRequest form) {
 
         Optional<GroupState> state = ledger.lock(groupId);
-        Transaction payment = requestService.pay(payer, requestId, form);
+        requestService.lockToPay(payer, requestId);
 
         // Nobody leaves the group without ending such a request, and nobody ends one of a group that is gone
         SettlementRequest asked = settlementRepository.findByRequestId(requestId).orElseThrow();
-        GroupPerson debtor = state.orElseThrow().of(payer.getId());
-        GroupPerson creditor = state.orElseThrow().of(asked.getRequest().getRequester().getId());
-        ledger.settle(asked.getGroup(), new Debt<>(debtor, creditor, asked.getAmount()), BillKind.PAID, payer.getId(),
-                payment.getId());
+        Debt<GroupPerson> debt = requireOwed(state.orElseThrow(), payer.getId(), asked);
+        Transaction payment = requestService.pay(payer, requestId, form);
+        ledger.settle(asked.getGroup(), debt, BillKind.PAID, payer.getId(), payment.getId());
 
         return payment;
+    }
+
+    /** Somebody could have deleted the bill since then. If more has come up, the rest is left. */
+    private static Debt<GroupPerson> requireOwed(GroupState state, UUID debtor, SettlementRequest asked) {
+
+        UUID creditor = asked.getRequest().getRequester().getId();
+
+        return state.getDebts().stream()
+                .filter(debt -> debt.from().id().equals(debtor) && debt.to().id().equals(creditor))
+                .filter(debt -> debt.amount().compareTo(asked.getAmount()) >= 0)
+                .map(debt -> new Debt<>(debt.from(), debt.to(), asked.getAmount()))
+                .findFirst().orElseThrow(() -> haveChanged(state));
     }
 
     /** For somebody who leaves: they no longer pay what they are asked for there, and get nothing any more. */
@@ -230,9 +241,12 @@ public class SettlementService {
         return state.getDebts().stream()
                 .filter(debt -> debt.from().member().equals(from) && debt.to().member().equals(to))
                 .filter(debt -> form.getAmount() != null && debt.amount().compareTo(form.getAmount()) == 0)
-                .findFirst()
-                .orElseThrow(() -> new RejectedException("The amounts in %s have changed. Look at them again."
-                        .formatted(state.group().getName())));
+                .findFirst().orElseThrow(() -> haveChanged(state));
+    }
+
+    private static RejectedException haveChanged(GroupState state) {
+        return new RejectedException(
+                "The amounts in %s have changed. Look at them again.".formatted(state.group().getName()));
     }
 
     private Wallet getWallet(User owner, SettleRequest form) {
