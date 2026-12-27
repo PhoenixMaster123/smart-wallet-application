@@ -49,6 +49,10 @@ public abstract class CommittedChanges {
             List.of("transaction.owner_id", "budget.owner_id", "card.owner_id", "pocket.owner_id",
                     "subscription.owner_id", "wallet.owner_id", "rate_alert.owner_id", "known_browser.owner_id"));
 
+    /** Nobody owns a group, and no other test uses one at the same time. */
+    private static final List<String> GROUP_TABLES =
+            List.of("settlement_request", "bill_share", "group_bill", "group_member", "bill_group");
+
     @Autowired
     protected UserService userService;
 
@@ -77,6 +81,7 @@ public abstract class CommittedChanges {
     @AfterEach
     void cleanUp() {
         waitForNotifications();
+        GROUP_TABLES.forEach(table -> jdbcTemplate.update("delete from " + table));
         for (List<String> tables : TABLES) {
             for (User user : users) {
                 tables.forEach(column -> deleteRowsOf(user, column));

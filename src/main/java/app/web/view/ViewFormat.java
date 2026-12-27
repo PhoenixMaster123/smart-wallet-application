@@ -244,6 +244,15 @@ public class ViewFormat {
         return day.format(DATE);
     }
 
+    public String shortDate(LocalDateTime moment) {
+        return shortDate(moment.toLocalDate(), LocalDate.now());
+    }
+
+    /** "24 Dec", or "24 Dec 2025" if that is not this year. */
+    public String shortDate(LocalDate day, LocalDate today) {
+        return day.getYear() == today.getYear() ? dayAndMonth(day) : date(day);
+    }
+
     /** "24 Dec", where the year is clear. */
     public String dayAndMonth(LocalDate day) {
         return day.format(DAY_AND_MONTH);

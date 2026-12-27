@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:replace="~{fragments/layout :: page('Groups', 'transfers', ~{::main})}">
+<body>
+<main class="main" id="main">
+    <th:block th:replace="~{fragments/forms :: notices}"></th:block>
+
+    <nav th:replace="~{fragments/parts :: payment-tabs('groups', ${waiting})}"></nav>
+
+    <section class="panel" aria-labelledby="invitations" th:unless="${invitations.empty}">
+        <div class="panel-head"><h2 id="invitations">Invitations</h2></div>
+        <div class="rows">
+            <div class="row row-ask" th:each="invitation : ${invitations}" th:id="${invitation.id}" th:with="group=${invitation.group}">
+                <span th:replace="~{fragments/parts :: avatar(${group.name}, null)}"></span>
+                <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="|${invitation.invitedBy.username} invites you to share bills.|">maria_k invites you to share bills.</span></span>
+                <div class="row-actions">
+                    <form th:action="@{/groups/{id}/membership(id=${group.id})}" th:method="put">
+                        <button class="button button-small" type="submit" th:aria-label="|Join ${group.name}|">Join</button>
+                    </form>
+                    <form th:action="@{/groups/{id}/invitation(id=${group.id})}" th:method="delete">
+                        <button class="button button-soft button-small" type="submit" th:aria-label="|Decline the invitation to ${group.name}|">Decline</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <p class="hint">Everybody in it sees the payments, who takes part in them and who owes how much.</p>
+    </section>
+
+    <section class="panel" th:if="${groups.empty}">
+        <div class="empty">
+            <svg th:replace="~{fragments/parts :: icon('users')}"></svg>
+            <h2>No groups yet</h2>
+            <p>A flat, a journey, a dinner: everybody adds what they have paid, and the group works out who owes whom how much.</p>
+            <button class="button" type="button" data-open="new-group">New group</button>
+        </div>
+    </section>
+
+    <th:block th:unless="${groups.empty}">
+        <div class="button-row">
+            <button class="button" type="button" data-open="new-group">New group</button>
+        </div>
+        <section class="panel" aria-labelledby="your-groups">
+            <div class="panel-head"><h2 id="your-groups">Your groups</h2></div>
+            <div class="rows">
+                <a class="row" th:each="group : ${groups}" th:href="@{/groups/{id}(id=${group.id})}">
+                    <span th:replace="~{fragments/parts :: avatar(${group.name}, null)}"></span>
+                    <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="${group.people == 1} ? '1 person' : |${group.people} people|">3 people</span></span>
+                    <span class="row-end">
+                        <strong class="num" th:unless="${group.even}" th:classappend="${group.owing} ? '' : 'gain'" th:text="${@format.money(group.balance.abs(), group.currency)}">€20.00</strong>
+                        <span th:text="${group.even} ? 'You are even' : (${group.owing} ? 'You owe' : 'You get back')">You get back</span>
+                    </span>
+                </a>
+            </div>
+        </section>
+    </th:block>
+
+    <dialog class="dialog" id="new-group" aria-labelledby="new-group-title" th:data-open-now="${rejected.isFor('new-group')} ? 'true'">
+        <div th:replace="~{fragments/forms :: dialog-head('new-group', 'New group')}"></div>
+        <form class="form" method="post" th:action="@{/groups}" novalidate>
+            <div th:replace="~{fragments/forms :: text('new-group', 'name', 'Name', '', 'Flat, Vienna, dinner', 30)}"></div>
+            <div class="field">
+                <label for="new-group-currency">Currency of its bills</label>
+                <select class="input" id="new-group-currency" name="currency" aria-describedby="new-group-currency-error"
+                        th:aria-invalid="${rejected.has('new-group', 'currency')} ? 'true'">
+                    <option th:each="currency : ${currencies}" th:value="${@format.code(currency)}" th:text="${@format.name(currency)}"
+                            th:selected="${@format.code(currency) == rejected.value('new-group', 'currency', @format.code(ownCurrency))}">Euro (EUR)</option>
+                </select>
+                <p class="error" id="new-group-currency-error" th:if="${rejected.has('new-group', 'currency')}" th:text="${rejected.error('new-group', 'currency')}">Choose one from the list</p>
+            </div>
+            <div class="field">
+                <label for="new-group-people">With (optional)</label>
+                <input class="input" type="text" id="new-group-people" name="people" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas"
+                       th:value="${rejected.value('new-group', 'people', '')}" th:aria-invalid="${rejected.has('new-group', 'people')} ? 'true'" aria-describedby="new-group-people-error">
+                <p class="error" id="new-group-people-error" th:if="${rejected.has('new-group', 'people')}" th:text="${rejected.error('new-group', 'people')}">Nobody here is called ivan. Check the spelling.</p>
+                <div class="people" role="group" aria-label="People you exchanged money with lately" th:unless="${suggestions.empty}">
+                    <button class="person" type="button" aria-pressed="false" th:each="name : ${suggestions}" data-add="new-group-people" th:value="${name}"><span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span><span th:text="${name}">ivan123</span></button>
+                </div>
+            </div>
+            <p class="hint">They get an invitation. Nobody owes anything before they have joined.</p>
+            <button class="button button-wide" type="submit">Create group</button>
+        </form>
+    </dialog>
+</main>
+</body>
+</html>

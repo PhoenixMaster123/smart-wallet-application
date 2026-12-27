@@ -382,7 +382,15 @@
   text-decoration: none;
 }
 
-a.row:hover {
+/* One that opens a dialog with the rest of it */
+button.row {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+:is(a, button).row:hover {
   background: var(--inset);
 }
 
@@ -412,7 +420,13 @@ a.row:hover {
 }
 
 /* A row that leads nowhere is the only place for what it says. */
-.row:not(a) .row-text > :not(strong) {
+.row:not(a, button) .row-text > :not(strong) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Half of a rate says nothing, and neither does half of who pays whom. */
+:is(.rates, .row-whole) .row-text strong {
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -517,17 +531,17 @@ a.row:hover {
 
 /* On a small phone, an amount beside a text that is there in full would press it together. */
 @container (width < 20rem) {
-  .row:not(a):has(> .row-end) {
+  .row:not(a, button):has(> .row-end) {
     row-gap: 6px;
   }
 
-  .row:not(a):has(> .row-end) > .row-text,
-  .row:not(a) > .row-end {
+  .row:not(a, button):has(> .row-end) > .row-text,
+  .row:not(a, button) > .row-end {
     grid-column: 2 / -1;
     text-align: left;
   }
 
-  .row:not(a) > .row-end + .row-actions {
+  .row:not(a, button) > .row-end + .row-actions {
     margin-top: 6px;
   }
 }
@@ -831,6 +845,26 @@ a.row:hover {
 
 .segments > :hover {
   color: var(--ink);
+}
+
+/* Closer together on a phone, so that four of them fit without scrolling */
+@media (max-width: 26.25rem) {
+  .segments {
+    justify-self: stretch;
+  }
+
+  .segments > * {
+    flex: 1 0 auto;
+    padding-inline: clamp(4px, 2.6vw, 12px);
+    text-align: center;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .segments > * {
+    padding: 9px 7px;
+    font-size: var(--text-s);
+  }
 }
 
 .segments > :is([aria-current], [aria-pressed="true"]) {
@@ -1185,11 +1219,6 @@ summary.chip .icon {
    and with the space above it the page does not move. */
 .rates {
   scroll-margin-top: 140px;
-}
-
-/* Half of a rate says nothing. */
-.rates .row-text strong {
-  white-space: normal;
 }
 
 .rate {
@@ -1888,7 +1917,8 @@ html:not(.can-share) [data-share] {
   gap: 8px;
 }
 
-.swatches legend {
+.swatches legend,
+.choices legend {
   margin-bottom: 6px;
   padding: 0;
 }

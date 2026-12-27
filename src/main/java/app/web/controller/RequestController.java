@@ -2,11 +2,13 @@ package app.web.controller;
 
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
+import app.group.service.SettlementService;
 import app.request.model.PaymentRequest;
 import app.request.model.RequestEntry;
 import app.request.model.Split;
 import app.request.service.PaymentRequestService;
 import app.security.UserData;
+import app.transaction.model.Transaction;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
 import app.user.service.UserService;
@@ -57,6 +59,7 @@ public class RequestController {
     private final WalletService walletService;
     private final TransactionService transactionService;
     private final PaymentRequestService requestService;
+    private final SettlementService settlementService;
     private final ExchangeRates exchangeRates;
     private final RecentPeople recentPeople;
     private final DialogForms dialogForms;
@@ -65,12 +68,13 @@ public class RequestController {
     @Autowired
     public RequestController(UserService userService, WalletService walletService,
                              TransactionService transactionService, PaymentRequestService requestService,
-                             ExchangeRates exchangeRates, RecentPeople recentPeople, DialogForms dialogForms,
-                             ViewFormat format) {
+                             SettlementService settlementService, ExchangeRates exchangeRates,
+                             RecentPeople recentPeople, DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.walletService = walletService;
         this.transactionService = transactionService;
         this.requestService = requestService;
+        this.settlementService = settlementService;
         this.exchangeRates = exchangeRates;
         this.recentPeople = recentPeople;
         this.dialogForms = dialogForms;
@@ -114,7 +118,14 @@ public class RequestController {
     public String pay(@PathVariable UUID id, @Valid PayRequest payRequest, BindingResult bindingResult,
                       @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submitAndLeave("pay-" + id, bindingResult, redirectAttributes, PAGE, () ->
-                "/transactions/" + requestService.pay(signedIn(userData), id, payRequest).getId());
+                "/transactions/" + pay(signedIn(userData), id, payRequest).getId());
+    }
+
+    /** What somebody owes in a group is settled there with the payment. */
+    private Transaction pay(User payer, UUID id, PayRequest payRequest) {
+        return settlementService.getGroupOf(id)
+                .map(group -> settlementService.payRequest(payer, group, id, payRequest))
+                .orElseGet(() -> requestService.pay(payer, id, payRequest));
     }
 
     @PatchMapping("/{id}/declined")

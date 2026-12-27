@@ -1,7 +1,7 @@
 package app.pocket.service;
 
+import app.event.InvitationOutcome;
 import app.event.PocketInvitationEnded;
-import app.event.PocketInvitationEnded.Outcome;
 import app.event.PocketInvitationSent;
 import app.event.PocketMemberLeft;
 import app.exception.NotFoundException;
@@ -141,7 +141,7 @@ public class SharedPocketService {
 
         if (member.isInvited()) {
             member.setStatus(MemberStatus.JOINED);
-            eventPublisher.publishEvent(new PocketInvitationEnded(member, Outcome.JOINED));
+            eventPublisher.publishEvent(new PocketInvitationEnded(member, InvitationOutcome.JOINED));
         }
         return memberRepository.save(member);
     }
@@ -152,7 +152,7 @@ public class SharedPocketService {
         PocketMember member = lockMember(pocketId, person).filter(PocketMember::isInvited)
                 .orElseThrow(SharedPocketService::noInvitation);
         end(member);
-        eventPublisher.publishEvent(new PocketInvitationEnded(member, Outcome.DECLINED));
+        eventPublisher.publishEvent(new PocketInvitationEnded(member, InvitationOutcome.DECLINED));
 
         return member;
     }
@@ -183,7 +183,7 @@ public class SharedPocketService {
         PocketMember before = member.toBuilder().build();
 
         if (member.isInvited()) {
-            eventPublisher.publishEvent(new PocketInvitationEnded(member, Outcome.WITHDRAWN));
+            eventPublisher.publishEvent(new PocketInvitationEnded(member, InvitationOutcome.WITHDRAWN));
         } else {
             pocketService.giveBack(member);
         }
