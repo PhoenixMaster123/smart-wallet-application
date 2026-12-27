@@ -23,6 +23,8 @@ public enum NotificationKind {
     SAVING_FAILED("piggy-bank"),
     TARGET_REACHED("piggy-bank"),
     RATE_REACHED("bell-ring"),
+    EXCHANGE_DONE("repeat"),
+    EXCHANGE_FAILED("repeat"),
     NEW_BROWSER("shield-check");
 
     /** A symbol in images/icons.svg. */
@@ -31,6 +33,6 @@ public enum NotificationKind {
     /** Something did not work, or money is running out. */
     public boolean isWarning() {
         return this == CARD_DECLINED || this == BUDGET_REACHED || this == SCHEDULE_FAILED || this == PLAN_UNPAID
-                || this == SAVING_FAILED;
+                || this == SAVING_FAILED || this == EXCHANGE_FAILED;
     }
 }

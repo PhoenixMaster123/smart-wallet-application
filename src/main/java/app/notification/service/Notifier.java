@@ -7,6 +7,7 @@ import app.budget.service.BudgetService;
 import app.device.model.KnownBrowser;
 import app.device.repository.KnownBrowserRepository;
 import app.event.NewBrowserUsed;
+import app.event.OrderedExchangeMade;
 import app.event.PlanDue;
 import app.event.PlanEnded;
 import app.event.PlanRenewed;
@@ -31,6 +32,7 @@ import app.subscription.model.NextPayment;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
 import app.subscription.service.PlanRenewalService;
+import app.transaction.model.Conversion;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
@@ -145,6 +147,27 @@ public class Notifier {
         tell(movement, NotificationKind.SAVING_FAILED,
                 "%s could not be put into %s".formatted(amountOf(movement), movement.getCounterparty()),
                 movement.getFailureReason());
+    }
+
+    @Async
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(OrderedExchangeMade event) {
+
+        Transaction payment = transactionService.getById(event.transactionId());
+        Conversion got = payment.getConversion();
+
+        if (payment.getStatus() == TransactionStatus.SUCCEEDED) {
+            tell(payment, NotificationKind.EXCHANGE_DONE,
+                    "%s was exchanged for %s".formatted(
+                            amountOf(payment), format.exact(got.amount(), got.currency())),
+                    "The rate got to %s.".formatted(
+                            format.rate(got.rate(), payment.getCurrency(), got.currency())));
+        } else {
+            tell(payment, NotificationKind.EXCHANGE_FAILED,
+                    "%s could not be exchanged for %s".formatted(amountOf(payment), got.currency()),
+                    "%s. It is not tried again.".formatted(payment.getFailureReason()));
+        }
     }
 
     @Async

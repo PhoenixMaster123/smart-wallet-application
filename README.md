@@ -222,10 +222,11 @@ order as a payment does, cards first and wallets last. So money that is on its w
 arrives before, and the account stays open, or it is turned down.
 
 The name, the e-mail address, the picture, the country and the password are deleted, and
-so are cards, pockets, budgets, rate alerts, chosen categories, scheduled transfers,
-notifications, the second step of the login and the known browsers. Each package deletes
-what it keeps when it hears of `AccountClosed`. Open requests end, and so do transfers that
-others have scheduled to this account. They are told about it.
+so are cards, pockets, budgets, rate alerts, waiting exchanges, chosen categories,
+scheduled transfers, notifications, the second step of the login and the known browsers.
+What does not have to be locked first is deleted by its own package when it hears of
+`AccountClosed`. Open requests end, and so do transfers that others have scheduled to this
+account. They are told about it.
 
 Payments stay, because the other side needs them, too. The username stays with them, so
 nobody else can register it and be taken for its owner.
@@ -245,8 +246,14 @@ from a second file of the bank, which is only loaded when there are new rates an
 kept in memory. Without it the page has no chart, and everything else works. People
 can also ask to be told when a rate gets somewhere. `ExchangeRatesJob` looks for
 those alerts after it has loaded the rates. Telling somebody and deleting their alert
-is one transaction, so everybody is told once. With `exchange.live=false` the page
-offers no alerts, because the rates never change.
+is one transaction, so everybody is told once.
+
+An exchange can wait for a better rate, too (`ExchangeOrder`). The same job makes it at the
+first rate that is good enough, with the rate and the fee of that moment. The money is
+not set aside: it stays in its wallet and can be spent until then. If there is too little
+of it or a wallet is frozen, the activity shows the exchange as failed with the reason, and
+it is not tried again. With `exchange.live=false` the page offers neither alerts nor
+waiting, because the rates never change.
 
 Every payment is stored with what it was worth in euros at that time, so budgets,
 analytics and reports do not change with the rates. A price that the page has
@@ -394,7 +401,7 @@ Packages are organised by feature rather than by layer.
 | `app.pocket` | Money put aside from a wallet, by hand or regularly, with an optional target |
 | `app.request` | Asking other users for money, alone or as shares of a bill |
 | `app.schedule` | Transfers that are made later, once or again and again |
-| `app.exchange` | Exchange rates, how they have moved, alerts, and moving money between a user's own wallets |
+| `app.exchange` | Exchange rates, how they have moved, alerts, and moving money between a user's own wallets, at once or at a better rate |
 | `app.analytics` | Reads transactions back as a spending summary or a monthly statement |
 | `app.budget` | The most to spend in a month, compared with that summary |
 | `app.report` | Totals over everybody, for administrators |

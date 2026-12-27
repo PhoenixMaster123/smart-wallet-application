@@ -3,6 +3,7 @@ package app.job;
 import app.exchange.DailyRatesUTest;
 import app.exchange.ExchangeRatesUTest;
 import app.exchange.client.EuropeanCentralBankClient;
+import app.exchange.service.ExchangeOrderService;
 import app.exchange.service.ExchangeRates;
 import app.exchange.service.RateAlertService;
 import app.exchange.service.RateHistory;
@@ -39,6 +40,9 @@ public class ExchangeRatesJobUTest {
     @Mock
     private RateAlertService alertService;
 
+    @Mock
+    private ExchangeOrderService orderService;
+
     private final ExchangeRates exchangeRates = ExchangeRatesUTest.rates();
 
     private final RateHistory history = new RateHistory(exchangeRates);
@@ -47,7 +51,7 @@ public class ExchangeRatesJobUTest {
 
     @BeforeEach
     void setUp() {
-        job = new ExchangeRatesJob(centralBank, exchangeRates, history, alertService);
+        job = new ExchangeRatesJob(centralBank, exchangeRates, history, alertService, orderService);
     }
 
     private static byte[] ratesOf(LocalDate day) {
@@ -111,5 +115,20 @@ public class ExchangeRatesJobUTest {
 
         verify(alertService).tell(broken);
         verify(alertService).tell(fine);
+    }
+
+    @Test
+    @DisplayName("Something unexpected with one waiting exchange does not keep the others from being made")
+    void whenOneExchangeBreaks_thenTheOthersAreMade() {
+        UUID broken = UUID.randomUUID();
+        UUID fine = UUID.randomUUID();
+        when(centralBank.getDailyRates()).thenThrow(new IllegalStateException("Read timed out"));
+        when(orderService.getReached()).thenReturn(List.of(broken, fine));
+        doThrow(new IllegalStateException("The database is away")).when(orderService).carryOut(broken);
+
+        assertThatCode(job::update).doesNotThrowAnyException();
+
+        verify(orderService).carryOut(broken);
+        verify(orderService).carryOut(fine);
     }
 }

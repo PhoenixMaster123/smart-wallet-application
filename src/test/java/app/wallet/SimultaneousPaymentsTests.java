@@ -7,6 +7,9 @@ import app.card.model.Card;
 import app.card.model.CardColour;
 import app.card.model.Shop;
 import app.card.service.CardService;
+import app.exchange.model.ExchangeOrder;
+import app.exchange.repository.ExchangeOrderRepository;
+import app.exchange.service.ExchangeOrderService;
 import app.exchange.service.ExchangeService;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
@@ -24,6 +27,7 @@ import app.wallet.model.Wallet;
 import app.web.dto.AskRequest;
 import app.web.dto.BudgetRequest;
 import app.web.dto.CardRequest;
+import app.web.dto.ExchangeOrderRequest;
 import app.web.dto.ExchangeRequest;
 import app.web.dto.PayRequest;
 import app.web.dto.PocketRequest;
@@ -31,10 +35,12 @@ import app.web.dto.TransferRequest;
 import app.web.dto.UpgradeRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -57,6 +63,12 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
 
     @Autowired
     private ExchangeService exchangeService;
+
+    @Autowired
+    private ExchangeOrderService orderService;
+
+    @Autowired
+    private ExchangeOrderRepository orderRepository;
 
     @Autowired
     private CardService cardService;
@@ -169,6 +181,63 @@ public class SimultaneousPaymentsTests extends CommittedChanges {
         assertThat(atOnce(exchanges)).hasSize(8);
         assertThat(balanceOf(walletOf(dora))).isEqualByComparingTo("19.44");
         assertThat(balanceOf(dollars.getId())).isEqualByComparingTo("20.48");
+    }
+
+    /** The rate of 1.0695 dollars is good enough already. */
+    private UUID reachedOrder(Wallet dollars) {
+        return orderRepository.save(ExchangeOrder.builder().owner(dora)
+                .fromWallet(walletRepository.findById(walletOf(dora)).orElseThrow()).toWallet(dollars)
+                .amount(new BigDecimal("5.00")).target(new BigDecimal("1.05")).createdOn(LocalDateTime.now())
+                .build()).getId();
+    }
+
+    private Callable<Boolean> carryOut(UUID order) {
+        return () -> {
+            orderService.carryOut(order);
+            return true;
+        };
+    }
+
+    @Test
+    @DisplayName("Two applications can find the same waiting exchange at the same moment. It is made once")
+    void whenAWaitingExchangeIsMadeTogether_thenTheMoneyIsExchangedOnce() throws Exception {
+        Wallet dollars = openDollars();
+        UUID order = reachedOrder(dollars);
+        assertThat(orderService.getReached()).contains(order);
+
+        assertThat(atOnce(Collections.nCopies(4, carryOut(order)))).containsOnly(true);
+
+        assertThat(balanceOf(walletOf(dora))).isEqualByComparingTo("15.00");
+        assertThat(balanceOf(dollars.getId())).isEqualByComparingTo("5.31");
+        assertThat(orderService.getReached()).doesNotContain(order);
+    }
+
+    @RepeatedTest(3)
+    @DisplayName("One that is cancelled at the very moment the rate is there is either made or cancelled")
+    void whenAWaitingExchangeIsMadeAndCancelledTogether_thenOnlyOneOfThemHappens() throws Exception {
+        Wallet dollars = openDollars();
+        UUID order = reachedOrder(dollars);
+
+        boolean cancelled = atOnce(List.of(carryOut(order), orNull(() -> orderService.cancel(dora, order) != null)))
+                .get(1) != null;
+
+        assertThat(balanceOf(walletOf(dora))).isEqualByComparingTo(cancelled ? "20.00" : "15.00");
+        assertThat(balanceOf(dollars.getId())).isEqualByComparingTo(cancelled ? "0.00" : "5.31");
+        assertThat(orderService.getWaiting(dora.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A form that arrives four times at once lets one exchange wait")
+    void whenTheSameExchangeIsToWaitTogether_thenItWaitsOnce() throws Exception {
+        Wallet dollars = openDollars();
+        ExchangeOrderRequest form = ExchangeOrderRequest.builder().from(walletOf(dora)).to(dollars.getId())
+                .amount(new BigDecimal("5.00")).rate(new BigDecimal("1.2")).build();
+        User user = userService.getById(dora.getId());
+
+        assertThat(atOnce(Collections.nCopies(4, orNull(() -> orderService.create(user, form)))))
+                .filteredOn(Objects::nonNull).hasSize(1);
+
+        assertThat(orderService.getWaiting(dora.getId())).hasSize(1);
     }
 
     @Test

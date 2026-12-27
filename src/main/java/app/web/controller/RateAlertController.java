@@ -21,9 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.Optional;
 import java.util.UUID;
 
 /** Alerts are set on the exchange page, for the currencies of the two wallets that are chosen there. */
@@ -53,8 +51,9 @@ public class RateAlertController {
                          RedirectAttributes redirectAttributes) {
         UUID from = rateAlertRequest.getFrom();
         UUID to = rateAlertRequest.getTo();
+        String page = ExchangeController.addressWith(from, to, days);
 
-        return dialogForms.submit("rate-alert", bindingResult, redirectAttributes, pageWith(from, to, days), () -> {
+        return dialogForms.submit("rate-alert", bindingResult, redirectAttributes, page, () -> {
             if (from == null || to == null) {
                 throw new RejectedException("Choose two wallets first.");
             }
@@ -71,19 +70,10 @@ public class RateAlertController {
     public String delete(@PathVariable UUID id, @RequestParam(required = false) UUID from,
                          @RequestParam(required = false) UUID to, @RequestParam(required = false) String days,
                          @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, pageWith(from, to, days), () -> {
+        return dialogForms.press(redirectAttributes, ExchangeController.addressWith(from, to, days), () -> {
             alertService.delete(userData.getUserId(), id);
 
             return "The alert is deleted.";
         });
-    }
-
-    /** The page as it was before, with the same wallets and the same chart. */
-    private static String pageWith(UUID from, UUID to, String days) {
-        return UriComponentsBuilder.fromPath("/exchange")
-                .queryParamIfPresent("from", Optional.ofNullable(from))
-                .queryParamIfPresent("to", Optional.ofNullable(to))
-                .queryParamIfPresent("days", Optional.ofNullable(days))
-                .toUriString();
     }
 }

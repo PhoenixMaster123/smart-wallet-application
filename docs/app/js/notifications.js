@@ -4,10 +4,10 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.26.1';
-import { SEEN_UNTIL } from './seed.js?v=2.26.1';
-import { budgetChanges, nameOf } from './budgets.js?v=2.26.1';
-import { date, exact } from './format.js?v=2.26.1';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.27.0';
+import { SEEN_UNTIL } from './seed.js?v=2.27.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.27.0';
+import { date, exact, rateText } from './format.js?v=2.27.0';
 
 const SHOWN = 50;
 
@@ -29,6 +29,8 @@ const KINDS = {
   SAVING_FAILED: { icon: 'piggy-bank', warning: true },
   TARGET_REACHED: { icon: 'piggy-bank' },
   RATE_REACHED: { icon: 'bell-ring' },
+  EXCHANGE_DONE: { icon: 'repeat' },
+  EXCHANGE_FAILED: { icon: 'repeat', warning: true },
   NEW_BROWSER: { icon: 'shield-check' },
 };
 
@@ -87,6 +89,15 @@ function tellAboutPayment(payment) {
   }
   if (payment.unsaved) {
     about('SAVING_FAILED', `${amount} could not be put into ${counterparty}`, payment.failureReason);
+  }
+  if (payment.awaited) {
+    const { conversion: got, currency } = payment;
+    if (succeeded) {
+      about('EXCHANGE_DONE', `${amount} was exchanged for ${exact(got.amount, got.currency)}`,
+        `The rate got to ${rateText(got.rate, currency, got.currency)}.`);
+    } else {
+      about('EXCHANGE_FAILED', `${amount} could not be exchanged for ${got.currency}`, `${payment.failureReason}. It is not tried again.`);
+    }
   }
   if (payment.renewed) {
     const { type, until } = payment.renewed;
