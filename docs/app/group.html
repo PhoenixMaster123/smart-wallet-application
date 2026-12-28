@@ -8,36 +8,37 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
 <script type="module" blocking="render">
-  import { currentUser, leaveNotice, otherUsers, refresh, walletsOf } from './js/store.js?v=2.32.0';
+  import { currentUser, leaveNotice, otherUsers, refresh, walletsOf } from './js/store.js?v=2.33.0';
   import {
     page, html, icon, avatar, iconAvatar, dialog, textField, personField, nameProblem, walletOptions, paymentTabs, accountsHint,
     empty, problemWith, onSubmit, open,
-  } from './js/ui.js?v=2.32.0';
-  import { money, exact, major, minor, shortDate, dateTime } from './js/format.js?v=2.32.0';
-  import { peopleAround } from './js/activity.js?v=2.32.0';
-  import { countToPay } from './js/requests.js?v=2.32.0';
-  import { BILL_KINDS, inIt, ownState, personById } from './js/group-book.js?v=2.32.0';
-  import { inviteToGroup, leaveGroup, renameGroup, withdrawInvitation } from './js/groups.js?v=2.32.0';
-  import { canRemove, isSettlement, pageOf, removeBill, shareOf, titleOf } from './js/group-bills.js?v=2.32.0';
-  import { askForDebt, markAsPaid, openDebts, payDebt } from './js/settling.js?v=2.32.0';
+  } from './js/ui.js?v=2.33.0';
+  import { money, exact, major, minor, shortDate, dateTime, walletText } from './js/format.js?v=2.33.0';
+  import { peopleAround } from './js/activity.js?v=2.33.0';
+  import { countToPay } from './js/requests.js?v=2.33.0';
+  import { BILL_KINDS, inIt, ownState, personById } from './js/group-book.js?v=2.33.0';
+  import { inviteToGroup, leaveGroup, renameGroup, withdrawInvitation } from './js/groups.js?v=2.33.0';
+  import { canRemove, isSettlement, pageOf, removeBill, shareOf, titleOf } from './js/group-bills.js?v=2.33.0';
+  import { askForDebt, markAsPaid, openDebts, payDebt } from './js/settling.js?v=2.33.0';
+  import { t } from './js/texts.js?v=2.33.0';
 
   const wanted = new URLSearchParams(window.location.search);
   const groupId = wanted.get('id');
   const address = (page) => `group.html?id=${encodeURIComponent(groupId)}&page=${page}`;
-  const title = (user) => (user && ownState(user, groupId)?.group.name) ?? 'Group';
+  const title = (user) => (user && ownState(user, groupId)?.group.name) ?? t('Group');
 
   /** What stands before an amount, for the reader or for somebody else. */
   const balanceText = (balance, reader) => (reader
-    ? (balance === 0 ? 'Are even' : balance < 0 ? 'Owe' : 'Get back')
-    : (balance === 0 ? 'Is even' : balance < 0 ? 'Owes' : 'Gets back'));
+    ? (balance === 0 ? t('Are even') : balance < 0 ? t('Owe') : t('Get back'))
+    : (balance === 0 ? t('Is even') : balance < 0 ? t('Owes') : t('Gets back')));
 
   function overview({ name, currency }, { balance }) {
     const amount = Math.abs(balance);
@@ -45,11 +46,11 @@
       <section class="panel wallet" aria-labelledby="balance">
         <div class="pocket">
           <div class="pocket-text">
-            <h2 id="balance">${balance === 0 ? 'You are even' : balance < 0 ? 'You owe' : 'You get back'}</h2>
+            <h2 id="balance">${balance === 0 ? t('You are even') : balance < 0 ? t('You owe') : t('You get back')}</h2>
             ${balance !== 0 && html`<p class="wallet-balance num" style="--length: ${money(amount, currency).length}"><span>${major(amount, currency)}</span><span class="minor">${minor(amount, currency)}</span></p>`}
           </div>
           <details class="menu">
-            <summary class="icon-button" aria-label="More for ${name}">${icon('ellipsis')}</summary>
+            <summary class="icon-button" aria-label="${t('More for %s', name)}">${icon('ellipsis')}</summary>
             <div class="menu-panel">
               <button type="button" data-open="rename">${icon('pencil')}Rename</button>
               <button type="button" data-open="leave">${icon('log-out')}Leave</button>
@@ -65,17 +66,18 @@
 
   function debtRow({ from, to, amount, toPay, toGet, asked, askedFor, choices }, currency) {
     const actions = (toPay && choices.length > 0 && html`
-              <button class="button button-small" type="button" data-open="pay-${to.member}" aria-label="Pay ${to.username}">Pay</button>`)
+              <button class="button button-small" type="button" data-open="pay-${to.member}" aria-label="${t('person|Pay %s', to.username)}">Pay</button>`)
       || (toGet && html`
-              ${!askedFor && html`<button class="button button-small" type="button" data-open="ask-${from.member}" aria-label="Request it from ${from.username}">Request</button>`}
-              <button class="button button-soft button-small" type="button" data-open="settled-${from.member}" aria-label="Mark what ${from.username} owes as paid">Mark as paid</button>`);
+              ${!askedFor && html`<button class="button button-small" type="button" data-open="ask-${from.member}" aria-label="${t('Request it from %s', from.username)}">Request</button>`}
+              <button class="button button-soft button-small" type="button" data-open="settled-${from.member}" aria-label="${t('Mark what %s owes as paid', from.username)}">Mark as paid</button>`);
     return html`
           <div class="row row-ask row-whole">
             ${avatar(toPay ? to.username : from.username)}
             <span class="row-text">
-              <strong>${toPay ? `You pay ${to.username}` : `${from.username} pays ${toGet ? 'you' : to.username}`}</strong>
-              ${asked && html`<span>Asked${!askedFor && ` for ${money(asked.amount, currency)}`} on ${shortDate(asked.askedOn)}</span>`}
-              ${toPay && choices.length === 0 && html`<span>${to.username} cannot receive money at the moment.</span>`}
+              <strong>${toPay ? t('You pay %s', to.username) : toGet ? t('%s pays you', from.username) : t('%s pays %s', from.username, to.username)}</strong>
+              ${asked && html`<span>${askedFor ? t('Asked on %s', shortDate(asked.askedOn))
+                : t('Asked for %s on %s', money(asked.amount, currency), shortDate(asked.askedOn))}</span>`}
+              ${toPay && choices.length === 0 && html`<span>${t('%s cannot receive money at the moment.', to.username)}</span>`}
             </span>
             <span class="row-end"><strong class="num">${money(amount, currency)}</strong></span>
             ${actions && html`<div class="row-actions">${actions}</div>`}
@@ -88,7 +90,7 @@
           <li>
             ${avatar(username)}
             <span class="row-text">
-              <strong>${reader ? 'You' : username}</strong>
+              <strong>${reader ? t('You') : username}</strong>
               <span>${balanceText(balance, reader)}</span>
             </span>
             ${balance !== 0 && html`<strong class="num">${money(Math.abs(balance), currency)}</strong>`}
@@ -99,7 +101,7 @@
           <li>
             ${avatar(username)}
             <span class="row-text"><strong>${username}</strong><span>Invited</span></span>
-            <button class="icon-button" type="button" data-open="withdraw-${member}" aria-label="Withdraw the invitation to ${username}">${icon('x')}</button>
+            <button class="icon-button" type="button" data-open="withdraw-${member}" aria-label="${t('Withdraw the invitation to %s', username)}">${icon('x')}</button>
           </li>`;
 
   function billRow(bill, user, currency) {
@@ -111,11 +113,11 @@
               ${isSettlement(bill) ? iconAvatar(symbol) : avatar(payer)}
               <span class="row-text">
                 <strong>${titleOf(bill, user)}</strong>
-                <span>${isSettlement(bill) ? label : `${bill.payerId === user.id ? 'You' : payer} paid`}, ${shortDate(bill.paidOn)}</span>
+                <span>${isSettlement(bill) ? label : bill.payerId === user.id ? t('You paid') : t('%s paid', payer)}, ${shortDate(bill.paidOn)}</span>
               </span>
               <span class="row-end">
                 <strong class="num">${money(bill.amount, currency)}</strong>
-                ${!isSettlement(bill) && html`<span>${share === null ? 'Without you' : `Your share ${money(share, currency)}`}</span>`}
+                ${!isSettlement(bill) && html`<span>${share === null ? t('Without you') : t('Your share %s', money(share, currency))}</span>`}
               </span>
             </button>`;
   }
@@ -123,15 +125,15 @@
   function billDialog(bill, state, user) {
     const { currency } = state.group;
     const settles = isSettlement(bill);
-    const nameOf = (personId) => (personId === user.id ? 'You' : personById(personId).username);
+    const nameOf = (personId) => (personId === user.id ? t('You') : personById(personId).username);
     return dialog(`bill-${bill.id}`, titleOf(bill, user), html`
       <div class="outcome">
         <p class="outcome-amount num">${money(bill.amount, currency)}</p>
-        ${bill.kind === 'WRITTEN_OFF' && html`<p class="muted">${personById(bill.adderId).username} has closed the account, so nobody can settle this any more.</p>`}
+        ${bill.kind === 'WRITTEN_OFF' && html`<p class="muted">${t('%s has closed the account, so nobody can settle this any more.', personById(bill.adderId).username)}</p>`}
       </div>
       <dl class="facts">
         ${!settles && html`<div><dt>Paid by</dt><dd>${nameOf(bill.payerId)}</dd></div>`}
-        ${(bill.kind === 'CASH' || (!settles && bill.adderId !== bill.payerId)) && html`<div><dt>${settles ? 'Marked as paid by' : 'Added by'}</dt><dd>${nameOf(bill.adderId)}</dd></div>`}
+        ${(bill.kind === 'CASH' || (!settles && bill.adderId !== bill.payerId)) && html`<div><dt>${settles ? t('Marked as paid by') : t('Added by')}</dt><dd>${nameOf(bill.adderId)}</dd></div>`}
         <div><dt>Date</dt><dd>${dateTime(bill.paidOn)}</dd></div>
         ${bill.payerId === user.id && bill.transactionId && html`<div><dt>Payment</dt><dd><a href="transaction.html?id=${encodeURIComponent(bill.transactionId)}">See it in your activity</a></dd></div>`}
       </dl>
@@ -145,30 +147,29 @@
       ${canRemove(state, bill, user) && html`
         <form class="after" data-do="remove">
           <input type="hidden" name="bill" value="${bill.id}">
-          <button class="button button-soft button-wide" type="submit">${settles ? 'Remove this payment' : `Remove ${bill.description}`}</button>
+          <button class="button button-soft button-wide" type="submit">${settles ? t('Remove this payment') : t('Remove %s', bill.description)}</button>
         </form>`}`);
   }
 
   /** From any wallet, or into any: with another currency it says what that takes, or what arrives. */
-  function moneyDialog(kind, { debt, member, name, heading, label, button, remark, hint = null }, group, wallets) {
-    const amount = exact(debt.amount, group.currency);
+  function moneyDialog(kind, { debt, member, heading, label, button, priced, hint = null }, group, wallets) {
     const id = `${kind}-${member}`;
     const amountIn = (wallet) => debt.choices.find((choice) => choice.wallet === wallet).amount;
-    return dialog(id, `${heading} ${name}`, html`
+    return dialog(id, heading, html`
       <form class="form" data-do="${kind}" novalidate>
         <input type="hidden" name="member" value="${member}">
         <div class="outcome">
-          <p class="outcome-amount num">${amount}</p>
-          <p class="muted">For ${group.name}</p>
+          <p class="outcome-amount num">${exact(debt.amount, group.currency)}</p>
+          <p class="muted">${t('For %s', group.name)}</p>
         </div>
         <div class="field">
           <label for="${id}-wallet">${label}</label>
           <select class="input" id="${id}-wallet" name="wallet">${walletOptions(wallets, debt.choices.find(({ suggested }) => suggested)?.wallet.id,
-            (wallet) => (wallet.currency === group.currency && amountIn(wallet) === debt.amount ? null
-              : `, ${remark} ${exact(amountIn(wallet), wallet.currency)}`))}</select>
+            (wallet) => (wallet.currency === group.currency && amountIn(wallet) === debt.amount ? walletText(wallet)
+              : t(priced, walletText(wallet), exact(amountIn(wallet), wallet.currency))))}</select>
         </div>
         ${hint}
-        <button class="button button-wide" type="submit">${button} ${amount}</button>
+        <button class="button button-wide" type="submit">${button}</button>
       </form>`);
   }
 
@@ -177,12 +178,12 @@
     const amount = exact(debt.amount, group.currency);
     return html`
       ${toPay && choices.length > 0 && moneyDialog('pay',
-        { debt, member: to.member, name: to.username, heading: 'Pay', label: 'From', button: 'Pay', remark: 'you pay' }, group, wallets)}
+        { debt, member: to.member, heading: t('person|Pay %s', to.username), label: t('From'), button: t('Pay %s', amount), priced: '%s, you pay %s' }, group, wallets)}
       ${toGet && !askedFor && moneyDialog('ask', {
-        debt, member: from.member, name: from.username, heading: 'Request it from', label: 'Into', button: 'Request', remark: 'you get',
-        hint: asked && html`<p class="hint">It replaces your request for ${money(asked.amount, group.currency)}.</p>`,
+        debt, member: from.member, heading: t('Request it from %s', from.username), label: t('Into'), button: t('Request %s', amount), priced: '%s, you get %s',
+        hint: asked && html`<p class="hint">${t('It replaces your request for %s.', money(asked.amount, group.currency))}</p>`,
       }, group, wallets)}
-      ${toGet && dialog(`settled-${from.member}`, `Has ${from.username} paid you ${amount}?`, html`
+      ${toGet && dialog(`settled-${from.member}`, t('Has %s paid you %s?', from.username, amount), html`
         <p class="muted">Then mark it as paid, for example if you got it in cash. No money moves here.</p>
         <form data-do="settled">
           <input type="hidden" name="member" value="${from.member}">
@@ -192,13 +193,13 @@
 
   function leaveText(balance, currency, alone) {
     if (balance < 0) {
-      return `You still owe ${money(-balance, currency)}. Settle it first, then you can leave.`;
+      return t('You still owe %s. Settle it first, then you can leave.', money(-balance, currency));
     }
     if (balance > 0) {
-      return `You still get ${money(balance, currency)} back. When it is settled, you can leave.`;
+      return t('You still get %s back. When it is settled, you can leave.', money(balance, currency));
     }
-    return alone ? 'You are the only one in it, so it is deleted with all its payments.'
-      : 'You no longer see its payments then. What you had to do with stays in it for the others.';
+    return alone ? t('You are the only one in it, so it is deleted with all its payments.')
+      : t('You no longer see its payments then. What you had to do with stays in it for the others.');
   }
 
   page(title(currentUser()), 'transfers', (user) => {
@@ -206,7 +207,7 @@
 
     // A group of others is as good as none, as in the application.
     if (!state) {
-      return html`<section class="panel">${empty('users', 'There is nothing here', 'The address may be mistyped, or what it pointed to is gone.',
+      return html`<section class="panel">${empty('users', t('There is nothing here'), t('The address may be mistyped, or what it pointed to is gone.'),
         html`<a class="button" href="groups.html">See your groups</a>`)}</section>`;
     }
 
@@ -245,7 +246,7 @@
           ${pages > 1 && html`
             <nav class="pages" aria-label="Pages">
               ${current > 1 && html`<a class="button button-soft button-small" href="${address(current - 1)}">Newer</a>`}
-              <span class="muted">Page ${current} of ${pages}</span>
+              <span class="muted">${t('Page %s of %s', current, pages)}</span>
               ${current < pages && html`<a class="button button-soft button-small" href="${address(current + 1)}">Older</a>`}
             </nav>`}
         </section>
@@ -253,21 +254,21 @@
 
       ${bills.map((bill) => billDialog(bill, state, user))}
       ${debts.map((debt) => debtDialogs(debt, group, wallets))}
-      ${dialog('invite', `Invite somebody to ${group.name}`, html`
+      ${dialog('invite', t('Invite somebody to %s', group.name), html`
         <form class="form" data-do="invite" novalidate>
-          ${personField('invite', 'username', 'Who shares bills with you?', peopleAround(user), accountsHint(otherUsers(user.id)))}
+          ${personField('invite', 'username', t('Who shares bills with you?'), peopleAround(user), accountsHint(otherUsers(user.id)))}
           <p class="hint">Once they have joined, they see all payments in the group, also earlier ones.</p>
           <button class="button button-wide" type="submit">Invite</button>
         </form>`)}
-      ${dialog('rename', `Rename ${group.name}`, html`
+      ${dialog('rename', t('Rename %s', group.name), html`
         <form class="form" data-do="rename" novalidate>
-          ${textField('rename', 'name', 'Name', group.name, 'Flat, Vienna, dinner', 30)}
+          ${textField('rename', 'name', t('Name'), group.name, t('Flat, Vienna, dinner'), 30)}
           <button class="button button-wide" type="submit">Save changes</button>
         </form>`)}
-      ${dialog('leave', `Leave ${group.name}?`, html`
+      ${dialog('leave', t('Leave %s?', group.name), html`
         <p class="muted">${leaveText(own.balance, currency, alone)}</p>
-        ${own.balance === 0 && html`<form data-do="leave"><button class="button button-danger button-wide" type="submit">${alone ? 'Leave and delete it' : 'Leave group'}</button></form>`}`)}
-      ${invited.map(({ member, username }) => dialog(`withdraw-${member}`, `Withdraw the invitation to ${username}?`, html`
+        ${own.balance === 0 && html`<form data-do="leave"><button class="button button-danger button-wide" type="submit">${alone ? t('Leave and delete it') : t('Leave group')}</button></form>`}`)}
+      ${invited.map(({ member, username }) => dialog(`withdraw-${member}`, t('Withdraw the invitation to %s?', username), html`
         <p class="muted">They can no longer join then, until somebody invites them again.</p>
         <form data-do="withdraw"><input type="hidden" name="member" value="${member}"><button class="button button-wide button-danger" type="submit">Withdraw invitation</button></form>`))}`;
   });
@@ -283,7 +284,7 @@
   onSubmit({
     pay({ member, wallet }) {
       if (!wallet) {
-        return { wallet: 'Choose a wallet' };
+        return { wallet: t('Choose a wallet') };
       }
       const { transaction, field, error } = payDebt(currentUser(), groupId, member, wallet);
       if (error) {
@@ -292,34 +293,34 @@
       return open(`transaction.html?id=${encodeURIComponent(transaction.id)}`);
     },
     ask: ({ member, wallet }) => (wallet ? answered(askForDebt(currentUser(), groupId, member, wallet),
-      ({ request }) => `You requested ${money(request.amount, request.currency)} from ${request.person}.`) : { wallet: 'Choose a wallet' }),
+      ({ request }) => t('You requested %s from %s.', money(request.amount, request.currency), request.person)) : { wallet: t('Choose a wallet') }),
     settled: ({ member }) => answered(markAsPaid(currentUser(), groupId, member),
-      ({ group, debt }) => `${money(debt.amount, group.currency)} from ${debt.from.username} is marked as paid.`),
+      ({ group, debt }) => t('%s from %s is marked as paid.', money(debt.amount, group.currency), debt.from.username)),
     remove: ({ bill: billId }) => answered(removeBill(currentUser(), groupId, billId),
-      ({ bill }) => (bill.kind === 'CASH' ? 'This is no longer marked as paid.' : `${bill.description} is removed.`)),
+      ({ bill }) => (bill.kind === 'CASH' ? t('This is no longer marked as paid.') : t('%s is removed.', bill.description))),
     invite({ username }) {
-      return username === '' ? { username: 'Enter the username of the person you want to invite' }
-        : answered(inviteToGroup(currentUser(), groupId, username), ({ user, group }) => `${user.username} is invited to ${group.name}.`);
+      return username === '' ? { username: t('Enter the username of the person you want to invite') }
+        : answered(inviteToGroup(currentUser(), groupId, username), ({ user, group }) => t('%s is invited to %s.', user.username, group.name));
     },
     withdraw: ({ member }) => answered(withdrawInvitation(currentUser(), groupId, member),
-      ({ user }) => `The invitation to ${user.username} is withdrawn.`),
+      ({ user }) => t('The invitation to %s is withdrawn.', user.username)),
     rename({ name }) {
-      const problem = nameProblem(name, 'Give the group a name');
+      const problem = nameProblem(name, t('Give the group a name'));
       return problem ? { name: problem }
-        : answered(renameGroup(currentUser(), groupId, name), ({ group }) => `The group is called ${group.name} now.`);
+        : answered(renameGroup(currentUser(), groupId, name), ({ group }) => t('The group is called %s now.', group.name));
     },
     leave() {
       const { group, error } = leaveGroup(currentUser(), groupId);
       if (error) {
         return problemWith(error);
       }
-      leaveNotice(`You have left ${group.name}.`);
+      leaveNotice(t('You have left %s.', group.name));
       return open('groups.html');
     },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.32.0" defer></script>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

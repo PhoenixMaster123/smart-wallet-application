@@ -8,27 +8,30 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
 <script type="module" blocking="render">
   import {
-    walletsOf, planOf, walletLimitLabel, canOpenWallet, exchangeFeeLabel, currentUser, refresh,
-  } from './js/store.js?v=2.32.0';
+    walletsOf, planOf, walletLimitLabel, canOpenWallet, currentUser, refresh,
+  } from './js/store.js?v=2.33.0';
   import {
     page, html, icon, iconAvatar, empty, walletOptions, dialog, amountField, smallAmountField, amountProblem, toAmount,
     onSubmit, open,
-  } from './js/ui.js?v=2.32.0';
-  import { money, exact, date, dayAndMonth, rateText, rateNumber, change } from './js/format.js?v=2.32.0';
-  import { RATES_DATE, currencyName, ratesOf, rateOf } from './js/rates.js?v=2.32.0';
-  import { rateChart } from './js/rate-history.js?v=2.32.0';
-  import { alertsOf, createAlert, deleteAlert, reachAlerts, rateProblem } from './js/rate-alerts.js?v=2.32.0';
-  import { ordersOf, createOrder, cancelOrder, carryOutOrders } from './js/exchange-orders.js?v=2.32.0';
-  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.32.0';
+  } from './js/ui.js?v=2.33.0';
+  import {
+    asTyped, money, exact, date, dayAndMonth, exactRateText, rateText, rateNumber, percentage, change,
+  } from './js/format.js?v=2.33.0';
+  import { RATES_DATE, currencyName, ratesOf, rateOf } from './js/rates.js?v=2.33.0';
+  import { rateChart } from './js/rate-history.js?v=2.33.0';
+  import { alertsOf, createAlert, deleteAlert, reachAlerts, rateProblem } from './js/rate-alerts.js?v=2.33.0';
+  import { ordersOf, createOrder, cancelOrder, carryOutOrders } from './js/exchange-orders.js?v=2.33.0';
+  import { exchange, quoteFor, usableWallets } from './js/exchange.js?v=2.33.0';
+  import { t } from './js/texts.js?v=2.33.0';
 
   /** How many days the chart can look back. */
   const LOOK_BACKS = [30, 90];
@@ -43,22 +46,22 @@
     if (!quote) {
       return html`
         <p class="muted">Choose two different wallets to see what you get.</p>
-        <button class="button button-wide" type="submit">Exchange</button>`;
+        <button class="button button-wide" type="submit">${t('button|Exchange')}</button>`;
     }
     return html`
       ${(quote.converted || ready) && html`
         <dl class="facts">
           ${quote.converted && html`<div><dt>Rate</dt><dd class="num">${rateText(quote.rate, quote.from, quote.to)}</dd></div>`}
           ${ready && (quote.converted
-            ? html`<div><dt>Fee (${exchangeFeeLabel(planOf(user.id))})</dt><dd class="num">${exact(quote.fee, quote.from)}</dd></div>`
+            ? html`<div><dt>${t('Fee (%s)', percentage(planOf(user.id).exchangeFee / 10))}</dt><dd class="num">${exact(quote.fee, quote.from)}</dd></div>`
             : html`<div><dt>Fee</dt><dd>No fee</dd></div>`)}
           ${ready && html`<div><dt>You get</dt><dd class="num"><strong>${exact(quote.received, quote.to)}</strong></dd></div>`}
         </dl>`}
       ${ready && quote.tooMuch && html`<p class="error">There is not that much in this wallet.</p>`}
-      <button class="button button-wide" type="submit">${ready ? `${quote.converted ? 'Exchange' : 'Move'} ${exact(quote.amount, quote.from)}` : 'Exchange'}</button>
+      <button class="button button-wide" type="submit">${ready ? t(quote.converted ? 'Exchange %s' : 'Move %s', exact(quote.amount, quote.from)) : t('button|Exchange')}</button>
       ${quote.converted && html`
         <button class="button button-soft button-wide" type="button" data-open="exchange-order">Wait for a better rate</button>
-        <p class="hint">European Central Bank rates of ${date(RATES_DATE)}</p>`}`;
+        <p class="hint">${t('European Central Bank rates of %s', date(RATES_DATE))}</p>`}`;
   }
 
   function chartPanel({ from, to }, chosen) {
@@ -67,9 +70,9 @@
     return html`
       <section class="panel">
         <div class="panel-head">
-          <h2>1 ${from} in ${to}</h2>
+          <h2>${t('1 %s in %s', from, to)}</h2>
           <nav class="segments" aria-label="Period">
-            ${LOOK_BACKS.map((length) => html`<a href="exchange.html?${new URLSearchParams({ ...chosen, days: length })}#rates" ${length === lookBack && html`aria-current="true"`}>${length} days</a>`)}
+            ${LOOK_BACKS.map((length) => html`<a href="exchange.html?${new URLSearchParams({ ...chosen, days: length })}#rates" ${length === lookBack && html`aria-current="true"`}>${t('%s days', length)}</a>`)}
           </nav>
         </div>
         <p class="rate"><strong class="num" id="rate-shown">${rateNumber(now.rate)}</strong> <span id="rate-day">${date(now.day)}</span></p>
@@ -78,12 +81,13 @@
           <input type="range" min="0" max="${earlier}" value="${earlier}" data-days="rate-days" aria-label="Day" aria-valuetext="${date(now.day)}: ${rateNumber(now.rate)}">
         </div>
         <p class="line-ends" aria-hidden="true"><span>${dayAndMonth(days[0].day)}</span><span>${dayAndMonth(now.day)}</span></p>
-        <p class="after">${worse === 0 ? `1 ${from} has not bought less ${to} in these ${lookBack} days.`
-          : `1 ${from} buys more ${to} than on ${worse === earlier ? 'any' : worse} of the ${earlier} days before.`}</p>
+        <p class="after">${worse === 0 ? t('1 %s has not bought less %s in these %s days.', from, to, lookBack)
+          : worse === earlier ? t('1 %s buys more %s than on any of the %d days before.', from, to, earlier)
+            : t('1 %s buys more %s than on %d of the %d days before.', from, to, worse, earlier)}</p>
         <dl class="figures after">
-          <div class="figure"><dt>Lowest, ${dayAndMonth(lowest.day)}</dt><dd class="num">${rateNumber(lowest.rate)}</dd></div>
-          <div class="figure"><dt>Highest, ${dayAndMonth(highest.day)}</dt><dd class="num">${rateNumber(highest.rate)}</dd></div>
-          <div class="figure"><dt>In ${lookBack} days</dt><dd class="num">${change(chart.change)}</dd></div>
+          <div class="figure"><dt>${t('Lowest, %s', dayAndMonth(lowest.day))}</dt><dd class="num">${rateNumber(lowest.rate)}</dd></div>
+          <div class="figure"><dt>${t('Highest, %s', dayAndMonth(highest.day))}</dt><dd class="num">${rateNumber(highest.rate)}</dd></div>
+          <div class="figure"><dt>${t('In %s days', lookBack)}</dt><dd class="num">${change(chart.change)}</dd></div>
         </dl>
         <details class="more">
           <summary>Show as a table</summary>
@@ -98,18 +102,18 @@
   }
 
   function orderRow({ id, from, to, amount, target }) {
-    const what = `${money(amount, from.currency)} to ${to.nickname}`;
+    const what = money(amount, from.currency);
     const frozen = [from, to].find(({ status }) => status !== 'ACTIVE');
     return html`
       <div class="row">
         ${iconAvatar('repeat')}
         <span class="row-text">
-          <strong>${what}</strong>
-          <span>When 1 ${from.currency} = ${target} ${to.currency}, now ${rateNumber(rateOf(from.currency, to.currency))}</span>
-          ${frozen && html`<span>${frozen.nickname} is frozen.</span>`}
-          ${!frozen && from.balance < amount && html`<span>There is not enough in ${from.nickname} yet.</span>`}
+          <strong>${t('wallet|%s to %s', what, to.nickname)}</strong>
+          <span>${t('When %s, now %s', exactRateText(target, from.currency, to.currency), rateNumber(rateOf(from.currency, to.currency)))}</span>
+          ${frozen && html`<span>${t('%s is frozen.', frozen.nickname)}</span>`}
+          ${!frozen && from.balance < amount && html`<span>${t('There is not enough in %s yet.', from.nickname)}</span>`}
         </span>
-        <form data-do="cancel"><input type="hidden" name="order" value="${id}"><button class="button button-soft button-small" type="submit" aria-label="Cancel the exchange of ${what}">Cancel</button></form>
+        <form data-do="cancel"><input type="hidden" name="order" value="${id}"><button class="button button-soft button-small" type="submit" aria-label="${t('Cancel the exchange of %s to %s', what, to.nickname)}">Cancel</button></form>
       </div>`;
   }
 
@@ -131,12 +135,12 @@
   }
 
   function alertRow({ id, from, to, target, rising }) {
-    const wanted = `1 ${from} = ${target} ${to}`;
+    const wanted = exactRateText(target, from, to);
     return html`
       <div class="row">
         ${iconAvatar('bell-ring')}
-        <span class="row-text"><strong>${wanted}</strong><span>${rising ? 'When it rises' : 'When it falls'}, now ${rateNumber(rateOf(from, to))}</span></span>
-        <form data-do="forget"><input type="hidden" name="alert" value="${id}"><button class="button button-soft button-small" type="submit" aria-label="Delete the alert for ${wanted}">Delete</button></form>
+        <span class="row-text"><strong>${wanted}</strong><span>${t(rising ? 'When it rises, now %s' : 'When it falls, now %s', rateNumber(rateOf(from, to)))}</span></span>
+        <form data-do="forget"><input type="hidden" name="alert" value="${id}"><button class="button button-soft button-small" type="submit" aria-label="${t('Delete the alert for %s', wanted)}">Delete</button></form>
       </div>`;
   }
 
@@ -147,7 +151,7 @@
           <h2>Rate alerts</h2>
           ${pair && html`<button class="button button-soft button-small" type="button" data-open="rate-alert">Add an alert</button>`}
         </div>
-        ${alerts.length === 0 ? html`<p class="muted">Get a notification when 1 ${pair.from} is worth what you want.</p>` : html`
+        ${alerts.length === 0 ? html`<p class="muted">${t('Get a notification when 1 %s is worth what you want.', pair.from)}</p>` : html`
           <div class="rows">${alerts.map(alertRow)}</div>`}
       </section>`;
   }
@@ -163,21 +167,21 @@
       ${orders.length > 0 && ordersPanel(orders)}
       ${(pair || alerts.length > 0) && alertsPanel(alerts, pair)}
       ${orders.length + alerts.length > 0 && patiencePanel()}
-      ${pair && dialog('rate-alert', 'New rate alert', html`
+      ${pair && dialog('rate-alert', t('New rate alert'), html`
         <form class="form" data-do="watch" novalidate>
           <input type="hidden" name="from" value="${pair.from}">
           <input type="hidden" name="to" value="${pair.to}">
-          ${amountField('rate-alert', 'rate', `${pair.to} for 1 ${pair.from}`)}
-          <p class="hint">It is ${rateNumber(pair.rate)} now. You get one notification when it is there.</p>
+          ${amountField('rate-alert', 'rate', t('%s for 1 %s', pair.to, pair.from))}
+          <p class="hint">${t('It is %s now. You get one notification when it is there.', rateNumber(pair.rate))}</p>
           <button class="button button-wide" type="submit">Add alert</button>
         </form>`)}
-      ${pair && dialog('exchange-order', 'Wait for a better rate', html`
+      ${pair && dialog('exchange-order', t('Wait for a better rate'), html`
         <form class="form" data-do="wait" novalidate>
           <input type="hidden" name="from" value="${chosen.from}">
           <input type="hidden" name="to" value="${chosen.to}">
-          ${amountField('exchange-order', 'rate', `${pair.to} for 1 ${pair.from}`)}
-          ${smallAmountField('exchange-order', 'amount', `Amount in ${pair.from}`, amountProblem(chosen.amount) ? '' : chosen.amount.replace(',', '.'))}
-          <p class="hint">It is ${rateNumber(pair.rate)} now. As soon as it is good enough, the money is exchanged by itself, for the usual fee. Until then it stays in ${walletsOf(user.id).find(({ id }) => id === chosen.from).nickname}. If there is too little left by then, nothing is exchanged. You get a notification either way.</p>
+          ${amountField('exchange-order', 'rate', t('%s for 1 %s', pair.to, pair.from))}
+          ${smallAmountField('exchange-order', 'amount', t('Amount in %s', pair.from), amountProblem(chosen.amount) ? '' : asTyped(toAmount(chosen.amount)))}
+          <p class="hint">${t('It is %s now. As soon as it is good enough, the money is exchanged by itself, for the usual fee. Until then it stays in %s. If there is too little left by then, nothing is exchanged. You get a notification either way.', rateNumber(pair.rate), walletsOf(user.id).find(({ id }) => id === chosen.from).nickname)}</p>
           <button class="button button-wide" type="submit">Exchange at this rate</button>
         </form>`)}`;
   }
@@ -186,32 +190,32 @@
   function todaysRates(currency) {
     return html`
       <section class="panel">
-        <h2>What 1 ${currency} buys</h2>
+        <h2>${t('What 1 %s buys', currency)}</h2>
         <dl class="facts after">${ratesOf(currency).map((other) => html`<div><dt>${currencyName(other.currency)}</dt><dd class="num">${rateNumber(other.rate)}</dd></div>`)}</dl>
-        <p class="hint after">European Central Bank rates of ${date(RATES_DATE)}</p>
+        <p class="hint after">${t('European Central Bank rates of %s', date(RATES_DATE))}</p>
       </section>`;
   }
 
   function hint(user, wallets) {
     if (wallets.length > 1) {
-      return ['Unfreeze another one of yours, so there is somewhere for the money to go.', 'wallets.html', 'See your wallets'];
+      return [t('Unfreeze another one of yours, so there is somewhere for the money to go.'), 'wallets.html', t('See your wallets')];
     }
     if (canOpenWallet(user.id)) {
-      return ['Open another one in the currency you want.', 'wallets.html?open=open-wallet', 'Open another wallet'];
+      return [t('Open another one in the currency you want.'), 'wallets.html?open=open-wallet', t('Open another wallet')];
     }
     const plan = planOf(user.id);
-    return [`Your ${plan.name} plan includes ${walletLimitLabel(plan)}. With a larger one you can open another in the currency you want.`,
-      'subscriptions.html', 'See larger plans'];
+    return [t('Your %s plan includes %s. With a larger one you can open another in the currency you want.', plan.name, walletLimitLabel(plan)),
+      'subscriptions.html', t('See larger plans')];
   }
 
-  page('Exchange', 'exchange', (user) => {
+  page(t('Exchange'), 'exchange', (user) => {
     const wallets = walletsOf(user.id);
     const usable = usableWallets(user);
     if (usable.length < 2) {
       const [text, address, action] = hint(user, wallets);
       return html`
         <div class="beside">
-          <section class="panel">${empty('repeat', 'It takes two wallets to exchange money', text,
+          <section class="panel">${empty('repeat', t('It takes two wallets to exchange money'), text,
             html`<a class="button" href="${address}">${action}</a>`)}</section>
           <div class="stack rates" id="rates">${todaysRates(usable[0]?.currency ?? 'EUR')}${ratesPart(user, {})}</div>
         </div>`;
@@ -236,7 +240,7 @@
           </div>
           <button class="button button-soft button-small swap" type="button" data-swap="from to">${icon('arrow-up-down')}Swap</button>
           <div class="field">
-            <label for="to">To</label>
+            <label for="to">${t('wallet|To')}</label>
             <select class="input" id="to" name="to">${walletOptions(wallets, to.id)}</select>
           </div>
           <div class="quote" id="quote" aria-live="polite">${quotePart(user, from.id, to.id, amount)}</div>
@@ -273,11 +277,11 @@
         return { rate: problem };
       }
       const { alert, field, error } = createAlert(currentUser(), from, to, toAmount(rate));
-      return error ? { [field]: error } : refresh(`You will be told when 1 ${from} = ${alert.target} ${to}.`);
+      return error ? { [field]: error } : refresh(t('You will be told when %s.', exactRateText(alert.target, from, to)));
     },
     forget({ alert }) {
       deleteAlert(currentUser(), alert);
-      refresh('The alert is deleted.');
+      refresh(t('The alert is deleted.'));
     },
     wait({ from, to, amount, rate }) {
       const [rateError, amountError] = [rateProblem(rate), amountProblem(amount)];
@@ -285,21 +289,22 @@
         return { ...(rateError && { rate: rateError }), ...(amountError && { amount: amountError }) };
       }
       const { order, field, error } = createOrder(currentUser(), from, to, toAmount(amount), toAmount(rate));
-      return error ? { [field]: error } : refresh(`${money(order.amount, order.from.currency)} will be exchanged when 1 ${order.from.currency} = ${order.target} ${order.to.currency}.`);
+      return error ? { [field]: error } : refresh(t('%s will be exchanged when %s.', money(order.amount, order.from.currency),
+        exactRateText(order.target, order.from.currency, order.to.currency)));
     },
     cancel({ order }) {
       const { amount, from } = cancelOrder(currentUser(), order);
-      refresh(`${money(amount, from.currency)} will not be exchanged.`);
+      refresh(t('%s will not be exchanged.', money(amount, from.currency)));
     },
     reach() {
       reachAlerts(currentUser());
       carryOutOrders(currentUser());
-      refresh('It got there. The bell has a notification for you.');
+      refresh(t('It got there. The bell has a notification for you.'));
     },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.32.0" defer></script>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

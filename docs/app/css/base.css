@@ -133,6 +133,11 @@ button {
   white-space: nowrap;
 }
 
+/* Amounts with words between them, which can take a second line */
+.num-text {
+  font-variant-numeric: tabular-nums;
+}
+
 .gain {
   color: var(--gain);
 }

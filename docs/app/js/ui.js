@@ -3,17 +3,18 @@
 
 import {
   countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.32.0';
-import { initials, money, tone } from './format.js?v=2.32.0';
-import { lastComingDay } from './dates.js?v=2.32.0';
-import { CURRENCIES, currencyName } from './rates.js?v=2.32.0';
-import { countUnread, tellNews } from './notifications.js?v=2.32.0';
-import { FREQUENCIES, runDue } from './schedules.js?v=2.32.0';
-import { runRenewals } from './plans.js?v=2.32.0';
-import { runRecurring } from './recurring.js?v=2.32.0';
-import { runSavings } from './savings.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { dayAndMonth, initials, money, noteText, shareText, tone, walletText } from './format.js?v=2.33.0';
+import { escaped, language, reasonOf, t, translateTemplate } from './texts.js?v=2.33.0';
+import { lastComingDay } from './dates.js?v=2.33.0';
+import { CURRENCIES, currencyName } from './rates.js?v=2.33.0';
+import { countUnread, tellNews } from './notifications.js?v=2.33.0';
+import { FREQUENCIES, runDue } from './schedules.js?v=2.33.0';
+import { runRenewals } from './plans.js?v=2.33.0';
+import { runRecurring } from './recurring.js?v=2.33.0';
+import { runSavings } from './savings.js?v=2.33.0';
 
-const ICONS = 'images/icons.svg?v=2.32.0';
+const ICONS = 'images/icons.svg?v=2.33.0';
 
 /* ------------------------------------------------------------------ markup */
 
@@ -28,8 +29,6 @@ class Markup {
   }
 }
 
-const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
 function fill(value) {
   if (value instanceof Markup) {
     return value.text;
@@ -40,15 +39,28 @@ function fill(value) {
   if (value === null || value === undefined || value === false) {
     return '';
   }
-  return String(value).replace(/[&<>"']/g, (character) => ESCAPES[character]);
+  return escaped(value);
+}
+
+/** The pieces of the templates that were filled already, in the language of the page. */
+const translated = new WeakMap();
+
+function piecesOf(strings) {
+  if (language === 'en') {
+    return strings;
+  }
+  if (!translated.has(strings)) {
+    translated.set(strings, translateTemplate(strings.join('\0')).split('\0'));
+  }
+  return translated.get(strings);
 }
 
 /**
- * Markup from a template literal. Everything filled in is escaped, the way
- * th:text does it, because names and descriptions are typed by visitors.
+ * Markup from a template literal. What stands in it is translated, and everything filled in is
+ * escaped, the way th:text does it, because names and descriptions are typed by visitors.
  */
 export function html(strings, ...values) {
-  return new Markup(strings.reduce((text, part, index) => text + fill(values[index - 1]) + part));
+  return new Markup(piecesOf(strings).reduce((text, part, index) => text + fill(values[index - 1]) + part));
 }
 
 /* ------------------------------------------------------------------ pieces */
@@ -80,20 +92,33 @@ export function iconAvatar(name) {
 /** Whoever shares a wallet and takes something for themselves, or puts it there, sends it to nobody. */
 function transferred({ madeBy, counterparty }, incoming) {
   if (madeBy && madeBy === counterparty) {
-    return incoming ? 'Added' : 'Taken out';
+    return incoming ? t('Added') : t('Taken out');
   }
-  return incoming ? 'Received' : 'Sent';
+  return incoming ? t('Received') : t('Sent');
+}
+
+/** Movement.isByTheOther: whether to say who has made it. If it was the person in the title, that says it already. */
+export function isByTheOther({ madeBy, person, title }) {
+  return Boolean(madeBy) && !(person && title === madeBy);
 }
 
 /**
- * Movement.getBy: what to add to the action if somebody else has made it. Null if the title says already who that
- * was. Whoever shares a wallet cannot have sent what arrives there from somebody else, but may have asked for it.
+ * Movement.getWording: "Sent", "Sent by boris99", or why it failed. Whoever shares a wallet cannot have sent
+ * what arrives there from somebody else, but may have asked for it.
  */
-export function byOf({ madeBy, person, incoming, title }) {
-  if (!madeBy || (person && title === madeBy)) {
-    return null;
+export function wordingOf(row, what = row.action) {
+  if (!isByTheOther(row)) {
+    return row.failed ? row.failureReason : what;
   }
-  return `${person && incoming ? ', requested by ' : ' by '}${madeBy}`;
+  if (row.failed) {
+    return t('%s, tried by %s', row.failureReason, row.madeBy);
+  }
+  return t(row.person && row.incoming ? '%s, requested by %s' : '%s by %s', what, row.madeBy);
+}
+
+/** Movement.getMeans: the same with the card it was paid with, if there was one. */
+export function meansOf(row) {
+  return wordingOf(row, row.card ?? row.action);
 }
 
 /** Movement.getHeading: what it is called on a page of its own. */
@@ -101,8 +126,13 @@ export function headingOf({ person, title, madeBy, action, failed, incoming }) {
   if (!person) {
     return title;
   }
-  return title === madeBy ? `${action} by ${title}`
-    : `${failed ? 'Transfer' : action} ${incoming ? 'from' : 'to'} ${title}`;
+  if (title === madeBy) {
+    return t('%s by %s', action, title);
+  }
+  if (failed) {
+    return t(incoming ? 'Transfer from %s' : 'Transfer to %s', title);
+  }
+  return t(incoming ? 'Received from %s' : 'Sent to %s', title);
 }
 
 /** DtoMapper.toMovement: a transaction as one row of a feed. */
@@ -117,10 +147,11 @@ export function movementOf(transaction) {
     walletId: incoming ? transaction.receiver : transaction.sender,
     incoming,
     failed,
+    failureReason: failed ? reasonOf(transaction) : null,
     person: false,
     icon: category.icon,
     // "Bills", if somebody has put it there and the action does not say so.
-    tag: failed || category === kind ? null : category.label,
+    tag: failed || category === kind ? null : t(category.label),
     card: transaction.card ? `${transaction.card.name} •• ${transaction.card.lastFour}` : null,
     conversion: transaction.conversion ?? null,
     // The currencies that were given and taken in a conversion.
@@ -137,29 +168,29 @@ export function movementOf(transaction) {
         person: true,
         // Nothing arrives anywhere if the payment failed.
         conversion: row.failed ? null : row.conversion,
-        otherSide: `${transaction.counterparty} ${incoming ? 'sent' : 'got'}`,
+        otherSide: t(incoming ? '%s sent' : '%s got', transaction.counterparty),
       };
     case CATEGORIES.SUBSCRIPTION: {
       const plan = PLANS.find(({ type }) => transaction.description.endsWith(` ${type}`));
-      return { ...row, title: `${plan.name} plan`, action: kind.wording, otherSide: 'Plan price' };
+      return { ...row, title: t('%s plan', plan.name), action: t(kind.wording), otherSide: t('Plan price') };
     }
     case CATEGORIES.TOP_UP:
-      return { ...row, title: kind.wording, action: 'Top-up' };
+      return { ...row, title: t(kind.wording), action: t('Top-up') };
     case CATEGORIES.EXCHANGE:
     case CATEGORIES.OWN_WALLETS:
     case CATEGORIES.POCKET:
     case CATEGORIES.ROUND_UP:
       return {
         ...row,
-        title: `${incoming ? 'From' : 'To'} ${transaction.counterparty}`,
-        action: kind.wording,
-        otherSide: incoming ? 'You exchanged' : 'You got',
+        title: t(incoming ? 'wallet|From %s' : 'wallet|To %s', transaction.counterparty),
+        action: t(kind.wording),
+        otherSide: incoming ? t('You exchanged') : t('You got'),
       };
     default:
       if (kind.shop) {
-        return { ...row, title: transaction.counterparty, action: category.label, tag: null };
+        return { ...row, title: transaction.counterparty, action: t(category.label), tag: null };
       }
-      return { ...row, title: transaction.description, action: incoming ? 'Received' : 'Paid' };
+      return { ...row, title: transaction.description, action: incoming ? t('Received') : t('Paid') };
   }
 }
 
@@ -170,11 +201,10 @@ export function amount(row) {
 
 /** One row of a feed. `when` is what the page wants to say about the time. */
 export function movement(row, when, address = `transaction.html?id=${encodeURIComponent(row.id)}`) {
-  const by = byOf(row);
   return html`
     <a class="row${row.failed && ' row-failed'}" href="${address}">
       ${row.person ? avatar(row.title) : iconAvatar(row.icon)}
-      <span class="row-text"><strong>${row.title}</strong><span${by && html` class="row-by"`}>${row.failed ? row.failureReason : row.action}${by}${row.tag && `, ${row.tag}`}, ${when}${row.note && ` “${row.note}”`}</span></span>
+      <span class="row-text"><strong>${row.title}</strong><span${isByTheOther(row) && html` class="row-by"`}>${wordingOf(row)}${row.tag && `, ${row.tag}`}, ${when}${noteText(row.note)}</span></span>
       <span class="row-end">
         ${amount(row)}
         ${row.failed && html`<span>Failed</span>`}
@@ -184,16 +214,16 @@ export function movement(row, when, address = `transaction.html?id=${encodeURICo
 
 /** The mark of the app as a chart: a capsule per week, all on one scale. */
 export function capsules(summary, detailed) {
-  const title = `Money in and out per week, the last ${summary.weeks.length} weeks`;
+  const title = t('Money in and out per week, the last %s weeks', summary.weeks.length);
   return html`
     <div class="capsules${detailed && ' capsules-labelled'}" style="--axis: ${summary.axis}" role="${detailed ? 'group' : 'img'}" aria-label="${title}">
       ${summary.weeks.map((week) => html`
         <div class="capsule" style="--in: ${week.moneyIn / summary.range}; --out: ${week.moneyOut / summary.range}"
-             ${detailed && html`tabindex="0" role="img" aria-label="Week of ${week.label}: ${money(week.moneyIn)} in, ${money(week.moneyOut)} out"`}>
+             ${detailed && html`tabindex="0" role="img" aria-label="${t('Week of %s: %s in, %s out', dayAndMonth(week.start), money(week.moneyIn), money(week.moneyOut))}"`}>
           ${week.moneyIn > 0 && html`<span class="capsule-in"></span>`}${week.moneyOut > 0 && html`<span class="capsule-out"></span>`}
           ${week.moneyIn === 0 && week.moneyOut === 0 && html`<span class="capsule-none"></span>`}
-          ${detailed && html`<span class="capsule-label">${week.label}</span>`}
-          <span class="capsule-tip" aria-hidden="true"><span>Week of ${week.label}</span><span>In ${money(week.moneyIn)}</span><span>Out ${money(week.moneyOut)}</span></span>
+          ${detailed && html`<span class="capsule-label">${dayAndMonth(week.start)}</span>`}
+          <span class="capsule-tip" aria-hidden="true"><span>${t('Week of %s', dayAndMonth(week.start))}</span><span>${t('money|In %s', money(week.moneyIn))}</span><span>${t('money|Out %s', money(week.moneyOut))}</span></span>
         </div>`)}
     </div>`;
 }
@@ -204,7 +234,7 @@ export const key = html`<p class="key"><span><i></i>Money in</span><span><i></i>
 export function weeks(summary, explanation) {
   return html`
     <section class="panel">
-      <div class="panel-head"><h2>Last ${summary.weeks.length} weeks</h2>${key}</div>
+      <div class="panel-head"><h2>${t('Last %s weeks', summary.weeks.length)}</h2>${key}</div>
       ${capsules(summary, true)}
       ${explanation && html`<p class="hint after">${explanation}</p>`}
       <details class="more">
@@ -212,7 +242,7 @@ export function weeks(summary, explanation) {
         <div class="table-wrap">
           <table class="table">
             <thead><tr><th scope="col">Week of</th><th scope="col" class="num">Money in</th><th scope="col" class="num">Money out</th></tr></thead>
-            <tbody>${summary.weeks.map((week) => html`<tr><td>${week.label}</td><td class="num">${money(week.moneyIn)}</td><td class="num">${money(week.moneyOut)}</td></tr>`)}</tbody>
+            <tbody>${summary.weeks.map((week) => html`<tr><td>${dayAndMonth(week.start)}</td><td class="num">${money(week.moneyIn)}</td><td class="num">${money(week.moneyOut)}</td></tr>`)}</tbody>
           </table>
         </div>
       </details>
@@ -232,11 +262,11 @@ export function ranked(entries, people, linkTo) {
         <li>
           ${people ? avatar(entry.name) : iconAvatar(CATEGORIES[categoryNamed(entry.name)].icon)}
           ${linkTo
-            ? html`<a class="ranked-name" href="${linkTo(categoryNamed(entry.name))}">${entry.name}</a>`
-            : html`<span class="ranked-name">${entry.name}</span>`}
+            ? html`<a class="ranked-name" href="${linkTo(categoryNamed(entry.name))}">${t(entry.name)}</a>`
+            : html`<span class="ranked-name">${people ? entry.name : t(entry.name)}</span>`}
           <span class="num">${money(entry.amount)}</span>
           <span class="bar" aria-hidden="true"><span style="width: ${entry.share * 100}%"></span></span>
-          <span class="ranked-share">${Math.round(entry.share * 100)}%</span>
+          <span class="ranked-share">${shareText(entry.share)}</span>
         </li>`)}
     </ul>`;
 }
@@ -250,7 +280,7 @@ export function counted(entries) {
           <span class="ranked-name">${name}</span>
           <span class="num">${count}</span>
           <span class="bar" aria-hidden="true">${count > 0 && html`<span style="width: ${share * 100}%"></span>`}</span>
-          <span class="ranked-share">${Math.round(share * 100)}%</span>
+          <span class="ranked-share">${shareText(share)}</span>
         </li>`)}
     </ul>`;
 }
@@ -261,16 +291,15 @@ export function empty(name, title, text, action) {
 
 /**
  * The options of a wallet field. A frozen wallet is listed but cannot be chosen.
- * `remark` can add something about each of them, `priceOf` what somebody asks for
- * in its currency.
+ * `textOf` can say more about each of them, `priceOf` what somebody asks for in
+ * its currency.
  */
-export function walletOptions(wallets, wanted, remark = () => null, priceOf = () => null) {
+export function walletOptions(wallets, wanted, textOf = walletText, priceOf = () => null) {
   const usable = wallets.filter((wallet) => wallet.status === 'ACTIVE');
   const chosen = usable.find((wallet) => wallet.id === wanted) ?? usable[0];
   return wallets.map((wallet) => html`
     <option value="${wallet.id}" ${wallet.status !== 'ACTIVE' && 'disabled'} ${wallet === chosen && 'selected'} ${
-      priceOf(wallet) && html`data-price="${priceOf(wallet)}"`}>${
-      wallet.nickname}, ${money(wallet.balance, wallet.currency)}${wallet.status !== 'ACTIVE' && ' (frozen)'}${remark(wallet)}</option>`);
+      priceOf(wallet) && html`data-price="${priceOf(wallet)}"`}>${textOf(wallet)}</option>`);
 }
 
 /** Wallets and pockets are two views of a person's money. */
@@ -310,20 +339,25 @@ export function budgetBar({ state, spent, percent }) {
 
 /* ------------------------------------------------------------------- frame */
 
+// An app that is installed has a name and shortcuts in the language in which it was installed
+if (language !== 'en') {
+  document.querySelector('link[rel="manifest"]').href = `manifest-${language}.webmanifest`;
+}
+
 const PAGES = [
-  ['home', 'house', 'Home'],
-  ['wallets', 'wallet', 'Wallets'],
-  ['cards', 'credit-card', 'Cards'],
-  ['transfers', 'send', 'Payments'],
-  ['exchange', 'repeat', 'Exchange'],
-  ['transactions', 'history', 'Activity'],
-  ['analytics', 'chart-no-axes-column', 'Analytics'],
+  ['home', 'house', t('Home')],
+  ['wallets', 'wallet', t('Wallets')],
+  ['cards', 'credit-card', t('Cards')],
+  ['transfers', 'send', t('Payments')],
+  ['exchange', 'repeat', t('Exchange')],
+  ['transactions', 'history', t('Activity')],
+  ['analytics', 'chart-no-axes-column', t('Analytics')],
 ];
 // There is room for five on a phone. The others are in the menu there.
 const IN_TABS = ['home', 'wallets', 'transfers', 'cards', 'transactions'];
 const ADMIN_PAGES = [
-  ['users', 'users', 'Users'],
-  ['reports', 'chart-pie', 'Reports'],
+  ['users', 'users', t('Users')],
+  ['reports', 'chart-pie', t('Reports')],
 ];
 
 function links(pages, active) {
@@ -351,28 +385,28 @@ function frame(title, active, user, content) {
     <a class="skip" href="#main">Skip to content</a>
     <div class="side">
       ${brand('home.html')}
-      <nav class="nav" aria-label="Main">${links(PAGES, active)}</nav>
+      <nav class="nav" aria-label="${t('menu|Main')}">${links(PAGES, active)}</nav>
       ${admin && html`<nav class="nav nav-end" aria-label="Administration">${links(ADMIN_PAGES, active)}</nav>`}
     </div>
     <header class="top">
       <h1>${title}</h1>
-      ${title !== 'Activity' && html`
+      ${title !== t('Activity') && html`
         <form class="search" role="search" method="get" action="transactions.html">
           ${icon('search')}
           <input class="input" type="search" name="q" autocomplete="off" aria-label="Search your activity" placeholder="Search your activity">
         </form>`}
-      <a class="icon-button" href="notifications.html" aria-label="Notifications${unread > 0 && `, ${unread} unread`}" ${active === 'notifications' && html`aria-current="page"`}>${icon('bell')}${
+      <a class="icon-button" href="notifications.html" aria-label="${unread > 0 ? t('Notifications, %s unread', unread) : t('Notifications')}" ${active === 'notifications' && html`aria-current="page"`}>${icon('bell')}${
         unread > 0 && html`<span class="count" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`}</a>
       <details class="menu">
         <summary aria-label="Your account">${avatar(name, user.profilePicture)}</summary>
         <div class="menu-panel">
-          <p class="menu-who"><strong>${name}</strong><span class="muted small">${user.username}, ${planOf(user.id).name} plan</span></p>
+          <p class="menu-who"><strong>${name}</strong><span class="muted small">${t('%s, %s plan', user.username, planOf(user.id).name)}</span></p>
           <hr>
           <div class="menu-phone">${menuLinks(PAGES.filter(([page]) => !IN_TABS.includes(page)))}<hr></div>
           <a href="profile.html">${icon('user')}Profile</a>
           <a href="security.html">${icon('shield-check')}Security</a>
           <a href="subscriptions.html">${icon('crown')}Plans</a>
-          <button type="button" data-theme-toggle>${icon('moon')}<span>Use dark theme</span></button>
+          <button type="button" data-theme-toggle>${icon('moon')}<span>Use dark theme</span><span hidden>Use light theme</span></button>
           <button type="button" data-amounts>${icon(amounts.symbol)}<span>${amounts.label}</span></button>
           <button type="button" data-install hidden>${icon('download')}Install app</button>
           ${admin && html`<div class="menu-phone"><hr>${menuLinks(ADMIN_PAGES)}</div>`}
@@ -383,7 +417,7 @@ function frame(title, active, user, content) {
     </header>
     <main class="main" id="main">${notice && html`<p class="notice" role="status">${icon('circle-check')}<span>${notice}</span></p>`}${content}</main>
     <footer class="foot">© 2026 Smart Wallet</footer>
-    <nav class="tabs" aria-label="Main">${links(IN_TABS.map((name) => PAGES.find(([page]) => page === name)), active)}</nav>`;
+    <nav class="tabs" aria-label="${t('menu|Main')}">${links(IN_TABS.map((name) => PAGES.find(([page]) => page === name)), active)}</nav>`;
 }
 
 /**
@@ -412,6 +446,12 @@ export function page(title, active, content, { adminOnly = false } = {}) {
   document.body.insertAdjacentHTML('afterbegin', frame(title, active, user, content(user)));
 }
 
+/** Draws a page for somebody who is not signed in. What stands beside it is always the same. */
+export function signPage(title, content) {
+  document.title = `${title} - Smart Wallet`;
+  document.querySelector('.sign-box').innerHTML = html`<h1>${title}</h1>${content}`;
+}
+
 // The back button can restore a page from memory, drawn before the visitor's
 // last transfer. Draw it again from what is stored now.
 window.addEventListener('pageshow', (event) => {
@@ -422,7 +462,7 @@ window.addEventListener('pageshow', (event) => {
 
 /** What the button that hides all amounts does next. */
 export function amountsSwitch() {
-  return hidesAmounts() ? { symbol: 'eye', label: 'Show amounts' } : { symbol: 'eye-off', label: 'Hide amounts' };
+  return hidesAmounts() ? { symbol: 'eye', label: t('Show amounts') } : { symbol: 'eye-off', label: t('Hide amounts') };
 }
 
 document.addEventListener('click', (event) => {
@@ -477,7 +517,7 @@ export function frequencyField(id, frequencies, initial) {
   return html`
     <div class="field">
       <label for="${id}-frequency">How often</label>
-      <select class="input" id="${id}-frequency" name="frequency">${frequencies.map((value) => html`<option value="${value}"${value === initial && ' selected'}>${FREQUENCIES[value]}</option>`)}</select>
+      <select class="input" id="${id}-frequency" name="frequency">${frequencies.map((value) => html`<option value="${value}"${value === initial && ' selected'}>${t(FREQUENCIES[value])}</option>`)}</select>
     </div>`;
 }
 
@@ -507,7 +547,7 @@ export function confirmDialog(id, title, explanation, action, { hint = null, dan
   return dialog(id, title, html`
     <p class="muted">${explanation}</p>
     <form class="form after" data-do="${id}" novalidate>
-      ${passwordField(id, 'password', 'Your password', 'current-password', { hint, first: true })}
+      ${passwordField(id, 'password', t('Your password'), 'current-password', { hint, first: true })}
       <button class="button button-wide${danger && ' button-danger'}" type="submit">${action}</button>
     </form>`);
 }
@@ -543,21 +583,21 @@ export function currencyField(id, label, initial) {
 
 /** The demo has no search for people, so it says who there is. */
 export function accountsHint(others) {
-  return html`<p class="hint">Accounts in this demo: ${others.map(({ username }) => username).join(', ')}</p>`;
+  return html`<p class="hint">${t('Accounts in this demo: %s', others.map(({ username }) => username).join(', '))}</p>`;
 }
 
 /** AmountEditor and @Amount: what is wrong with an amount, or null. */
 export function amountProblem(text) {
   if (text === '') {
-    return 'Enter an amount';
+    return t('Enter an amount');
   }
   if (!/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(text)) {
-    return 'Enter an amount like 12.50';
+    return t('Enter an amount like 12.50');
   }
   if (toAmount(text) <= 0) {
-    return 'Enter an amount above zero';
+    return t('Enter an amount above zero');
   }
-  return /^\d{0,9}([.,]\d{0,2})?$/.test(text) ? null : 'Enter an amount like 12.50, with at most two decimals';
+  return /^\d{0,9}([.,]\d{0,2})?$/.test(text) ? null : t('Enter an amount like 12.50, with at most two decimals');
 }
 
 export function toAmount(text) {
@@ -569,7 +609,7 @@ export function nameProblem(text, missing, limit = 30) {
   if (text === '') {
     return missing;
   }
-  return text.length > limit ? `Use at most ${limit} characters` : null;
+  return text.length > limit ? t('Use at most %d characters', limit) : null;
 }
 
 /** What went wrong with a button that has no field to say it at, at the top of the page. */

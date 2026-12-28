@@ -3,14 +3,14 @@
 
 import {
   activeSubscriptionOf, nowIso, otherIn, ownWalletsOf, rows, signOut, uuid, walletsOf,
-} from './store.js?v=2.32.0';
-import { pocketsOf } from './pockets.js?v=2.32.0';
-import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.32.0';
-import { leaveAll as leaveAllWallets } from './shared-wallets.js?v=2.32.0';
-import { groupsOf, leaveAllGroups } from './groups.js?v=2.32.0';
-import { tell } from './notifications.js?v=2.32.0';
-import { confirm } from './security.js?v=2.32.0';
-import { exact } from './format.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { pocketsOf } from './pockets.js?v=2.33.0';
+import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.33.0';
+import { leaveAll as leaveAllWallets } from './shared-wallets.js?v=2.33.0';
+import { groupsOf, leaveAllGroups } from './groups.js?v=2.33.0';
+import { tell } from './notifications.js?v=2.33.0';
+import { confirm } from './security.js?v=2.33.0';
+import { said } from './texts.js?v=2.33.0';
 
 const hasMoney = ({ balance }) => balance > 0;
 
@@ -48,8 +48,8 @@ function endSchedules(user) {
   const toThem = ({ ownerId, recipientId, nextDate }) =>
     ownerId !== user.id && recipientId === user.id && nextDate !== null;
   rows('schedules').filter(toThem).forEach(({ id, ownerId, walletId, amount }) => tell(ownerId, 'SCHEDULE_ENDED', id, {
-    title: `${exact(amount, rows('wallets').find((wallet) => wallet.id === walletId).currency)} to ${user.username} is no longer scheduled`,
-    detail: 'They have closed their account.',
+    title: said('%s to %s is no longer scheduled', { amount, currency: rows('wallets').find((wallet) => wallet.id === walletId).currency }, user.username),
+    detail: said('They have closed their account.'),
     link: 'scheduled.html',
   }));
   remove('schedules', (schedule) => schedule.ownerId === user.id || toThem(schedule));
@@ -78,7 +78,7 @@ export function closeAccount(user, password) {
   // Only the username stays, so nobody else can be taken for them
   Object.assign(user, {
     firstName: '', lastName: '', email: '', profilePicture: '', country: null, password: uuid(), ownPassword: true,
-    role: 'USER', active: false, closedOn: now, updatedOn: now, twoStep: null, devices: [],
+    role: 'USER', active: false, closedOn: now, updatedOn: now, twoStep: null, devices: [], language: null,
   });
   signOut();
   return null;

@@ -1,8 +1,8 @@
 // StatementService and MonthlyStatement of the application: what one wallet got and spent in a month.
 // Months are text like 2026-12, which compares in the order of time and is what every date begins with.
 
-import { sinceOf, transactionsOf } from './store.js?v=2.32.0';
-import { dayOf } from './dates.js?v=2.32.0';
+import { sinceOf, transactionsOf } from './store.js?v=2.33.0';
+import { dayOf } from './dates.js?v=2.33.0';
 
 const cents = (amount) => Math.round(amount * 100);
 const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
@@ -28,14 +28,14 @@ export function statementOf(user, wallet, asked) {
 
   const change = ({ type, amount }) => (type === 'DEPOSIT' ? cents(amount) : -cents(amount));
   const settled = transactionsOf(user.id)
-    .filter((t) => t.status === 'SUCCEEDED' && (t.sender === wallet.id || t.receiver === wallet.id))
+    .filter((tx) => tx.status === 'SUCCEEDED' && (tx.sender === wallet.id || tx.receiver === wallet.id))
     // They may have been in a shared wallet before, and left it for a while
-    .filter((t) => !wallet.sharedOn || t.createdOn >= since);
-  const movements = settled.filter((t) => monthOf(t.createdOn) === month).reverse();
+    .filter((tx) => !wallet.sharedOn || tx.createdOn >= since);
+  const movements = settled.filter((tx) => monthOf(tx.createdOn) === month).reverse();
   const changes = movements.map(change);
 
   // Only the balance of today is stored, so the one at the end of a month is that without what moved later
-  const closing = cents(wallet.balance) - sum(settled.filter((t) => monthOf(t.createdOn) > month).map(change));
+  const closing = cents(wallet.balance) - sum(settled.filter((tx) => monthOf(tx.createdOn) > month).map(change));
   const opening = closing - sum(changes);
 
   const [year, number] = month.split('-').map(Number);

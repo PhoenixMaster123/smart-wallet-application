@@ -8,30 +8,31 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.32.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.33.0">
 <script type="module" blocking="render">
-  import { currentUser } from './js/store.js?v=2.32.0';
-  import { isSettingUp, showCode, turnOn, KEY, LINK } from './js/security.js?v=2.32.0';
-  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.32.0';
+  import { currentUser } from './js/store.js?v=2.33.0';
+  import { isSettingUp, showCode, turnOn, KEY, LINK } from './js/security.js?v=2.33.0';
+  import { page, html, icon, onSubmit, open } from './js/ui.js?v=2.33.0';
+  import { t } from './js/texts.js?v=2.33.0';
 
-  page('Two-step login', 'security', () => html`
+  page(t('Two-step login'), 'security', () => html`
     <section class="panel narrow">
       <ol class="steps">
         <li>
           <h2>Add Smart Wallet to your authenticator app</h2>
           <p class="muted">Scan this code with any authenticator app. Many password managers can do it too.</p>
-          <img class="qr" src="images/two-step-key.svg?v=2.32.0" alt="QR code with your key" width="220" height="220">
+          <img class="qr" src="images/two-step-key.svg?v=2.33.0" alt="QR code with your key" width="220" height="220">
           <p>Is the app on this device? <a href="${LINK}">Open it with your key</a></p>
           <div>
             <p>Or type the key into the app:</p>
-            <button type="button" class="id" data-copy="${KEY}" aria-label="Copy the key"><span>${KEY.match(/.{4}/g).join(' ')}</span>${icon('copy')}</button><span class="sr-only" role="status"></span>
+            <button type="button" class="id" data-copy="${KEY}" aria-label="Copy the key"><span>${KEY.match(/.{4}/g).join(' ')}</span>${icon('copy')}</button><span class="sr-only" role="status" data-text="Copied"></span>
           </div>
         </li>
         <li>
@@ -72,6 +73,6 @@
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.32.0" defer></script>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

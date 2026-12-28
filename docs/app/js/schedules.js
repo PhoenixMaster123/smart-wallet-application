@@ -5,8 +5,9 @@
 
 import {
   decline, nowIso, persist, personNamed, rows, transactionById, transfer, uuid, walletsOf,
-} from './store.js?v=2.32.0';
-import { dayOf, nextAfter, reachProblem } from './dates.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { dayOf, nextAfter, reachProblem } from './dates.js?v=2.33.0';
+import { reasonOf, t } from './texts.js?v=2.33.0';
 
 const DONE_SHOWN = 10;
 
@@ -34,7 +35,7 @@ function entry(schedule) {
     label: FREQUENCIES[schedule.frequency],
     paidOn: payment?.createdOn ?? null,
     failed: payment?.status === 'FAILED',
-    failureReason: payment?.failureReason ?? null,
+    failureReason: payment ? reasonOf(payment) : null,
   };
 }
 
@@ -57,21 +58,21 @@ export function done(user) {
 
 export function createSchedule(user, { username, amount, wallet, frequency, firstDay, note }) {
   if (firstDay <= today()) {
-    return { field: 'firstDay', error: 'Choose a day from tomorrow on' };
+    return { field: 'firstDay', error: t('Choose a day from tomorrow on') };
   }
   if (reachProblem(firstDay)) {
     return { field: 'firstDay', error: reachProblem(firstDay) };
   }
   const from = walletsOf(user.id).find(({ id }) => id === wallet);
   if (from.status !== 'ACTIVE') {
-    return { field: 'wallet', error: `${from.nickname} is frozen. Unfreeze it first.` };
+    return { field: 'wallet', error: t('%s is frozen. Unfreeze it first.', from.nickname) };
   }
   const { user: recipient, ...unknown } = personNamed(username, 'username');
   if (!recipient) {
     return unknown;
   }
   if (recipient.id === user.id) {
-    return { field: 'username', error: "This is your own username. Enter somebody else's." };
+    return { field: 'username', error: t("This is your own username. Enter somebody else's.") };
   }
 
   const schedule = {
@@ -121,15 +122,15 @@ export function removeSchedule(user, scheduleId) {
 function pay({ ownerId, walletId, recipientId, amount, note }) {
   const owner = userById(ownerId);
   const recipient = userById(recipientId).username;
-  const { transaction, error } = owner.active
-    ? transfer(owner, walletId, recipient, amount, note) : { error: 'The account was deactivated' };
+  const { transaction, reason } = owner.active
+    ? transfer(owner, walletId, recipient, amount, note) : { reason: 'The account was deactivated' };
 
   const payment = transaction ?? decline(owner, walletId, amount, {
     description: `Transfer ${owner.username} <> ${recipient} (${amount.toFixed(2)} ${walletById(walletId).currency})`,
     category: 'TRANSFER',
     counterparty: recipient,
     note,
-  }, error);
+  }, reason);
   // So that its owner is told that it was made
   payment.scheduled = true;
   return payment;

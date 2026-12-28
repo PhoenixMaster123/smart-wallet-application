@@ -3,8 +3,9 @@
 
 import {
   charge, decline, nowIso, persist, planOf, rows, transactionsOf, uuid, walletsOf,
-} from './store.js?v=2.32.0';
-import { roundUp } from './pockets.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { roundUp } from './pockets.js?v=2.33.0';
+import { count, t } from './texts.js?v=2.33.0';
 
 const FROZEN_CARD_FAILURE_REASON = 'Card is frozen';
 const USED_CARD_FAILURE_REASON = 'Card was already used';
@@ -44,8 +45,8 @@ export function setShopBlocked(user, shop, blocked) {
   const others = rows('blockedShops').filter((row) => row.ownerId !== user.id || row.shop !== shop);
   rows('blockedShops').splice(0, Infinity, ...others, ...(blocked ? [{ ownerId: user.id, shop, createdOn: nowIso() }] : []));
   persist();
-  return blocked ? `${SHOPS[shop].name} is blocked. Your cards decline what it charges.`
-    : `${SHOPS[shop].name} can charge your cards again.`;
+  return blocked ? t('%s is blocked. Your cards decline what it charges.', SHOPS[shop].name)
+    : t('%s can charge your cards again.', SHOPS[shop].name);
 }
 
 /** In the order they were created, with the ones that are used up at the end. */
@@ -64,7 +65,7 @@ export function canCreateCard(user) {
 }
 
 export function cardLimitLabel(plan) {
-  return plan.cardLimit === 1 ? '1 card' : `${plan.cardLimit} cards`;
+  return count(plan.cardLimit, '%d card', '%d cards');
 }
 
 /** What the card has paid since the first of the month. Declined payments do not count. */
@@ -80,16 +81,16 @@ export function spentThisMonth(card, now = new Date()) {
 export function createCard(user, { name, wallet, colour, singleUse }) {
   const from = walletsOf(user.id).find(({ id }) => id === wallet);
   if (!from) {
-    return { field: 'wallet', error: 'Choose a wallet' };
+    return { field: 'wallet', error: t('Choose a wallet') };
   }
   if (from.status !== 'ACTIVE') {
-    return { field: 'wallet', error: `${from.nickname} is frozen. Unfreeze it first.` };
+    return { field: 'wallet', error: t('%s is frozen. Unfreeze it first.', from.nickname) };
   }
   if (!canCreateCard(user)) {
     const plan = planOf(user.id);
     return {
       field: 'name',
-      error: `Your ${plan.name} plan includes ${cardLimitLabel(plan)}. Switch to a larger plan to create more.`,
+      error: t('Your %s plan includes %s. Switch to a larger plan to create more.', plan.name, cardLimitLabel(plan)),
     };
   }
 
