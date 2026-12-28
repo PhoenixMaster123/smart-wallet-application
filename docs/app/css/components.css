@@ -522,6 +522,34 @@ button.row {
   }
 }
 
+/* A payment in a group. On a phone, what it was for and how much it was share a line, and the rest goes under it. */
+.row-bill .row-by {
+  -webkit-line-clamp: none;
+}
+
+@container (width < 22rem) {
+  .row-bill {
+    row-gap: 2px;
+  }
+
+  .row-bill > :is(.row-text, .row-end) {
+    display: contents;
+  }
+
+  .row-bill > .avatar {
+    grid-row: 1 / span 3;
+  }
+
+  .row-bill > * > strong {
+    grid-row: 1;
+  }
+
+  .row-bill > :is(.row-text, .row-end) > span {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+}
+
 /* A row about money that waits for an answer: its buttons go under it, too. */
 .row-ask {
   grid-template-columns: auto minmax(0, 1fr) auto auto;

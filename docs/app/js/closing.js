@@ -3,14 +3,14 @@
 
 import {
   activeSubscriptionOf, nowIso, otherIn, ownWalletsOf, rows, signOut, uuid, walletsOf,
-} from './store.js?v=2.33.0';
-import { pocketsOf } from './pockets.js?v=2.33.0';
-import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.33.0';
-import { leaveAll as leaveAllWallets } from './shared-wallets.js?v=2.33.0';
-import { groupsOf, leaveAllGroups } from './groups.js?v=2.33.0';
-import { tell } from './notifications.js?v=2.33.0';
-import { confirm } from './security.js?v=2.33.0';
-import { said } from './texts.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { pocketsOf } from './pockets.js?v=2.33.1';
+import { leaveAll, withMoneyOf } from './shared-pockets.js?v=2.33.1';
+import { leaveAll as leaveAllWallets } from './shared-wallets.js?v=2.33.1';
+import { groupsOf, leaveAllGroups } from './groups.js?v=2.33.1';
+import { tell } from './notifications.js?v=2.33.1';
+import { confirm } from './security.js?v=2.33.1';
+import { said } from './texts.js?v=2.33.1';
 
 const hasMoney = ({ balance }) => balance > 0;
 

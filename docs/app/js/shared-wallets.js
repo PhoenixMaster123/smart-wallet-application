@@ -3,9 +3,9 @@
 
 import {
   createWallet, nowIso, otherIn, persist, personNamed, rows, walletsOf,
-} from './store.js?v=2.33.0';
-import { markLinkAsRead, tell, walletInvitationLink } from './notifications.js?v=2.33.0';
-import { said, t } from './texts.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { markLinkAsRead, tell, walletInvitationLink } from './notifications.js?v=2.33.1';
+import { said, t } from './texts.js?v=2.33.1';
 
 const NO_INVITATION = { error: t('This invitation is no longer open.') };
 

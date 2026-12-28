@@ -5,9 +5,9 @@
 
 import {
   decline, nowIso, persist, personNamed, rows, transactionById, transfer, uuid, walletsOf,
-} from './store.js?v=2.33.0';
-import { dayOf, nextAfter, reachProblem } from './dates.js?v=2.33.0';
-import { reasonOf, t } from './texts.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { dayOf, nextAfter, reachProblem } from './dates.js?v=2.33.1';
+import { reasonOf, t } from './texts.js?v=2.33.1';
 
 const DONE_SHOWN = 10;
 

@@ -2,10 +2,10 @@
 
 import {
   CATEGORIES, PLANS, rows, shareOut, sumBy, weeklyChart,
-} from './store.js?v=2.33.0';
-import { SPENDING } from './budgets.js?v=2.33.0';
-import { inEuro } from './rates.js?v=2.33.0';
-import { reasonOf } from './texts.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { SPENDING } from './budgets.js?v=2.33.1';
+import { inEuro } from './rates.js?v=2.33.1';
+import { reasonOf } from './texts.js?v=2.33.1';
 
 // With today
 const DAYS = 30;
