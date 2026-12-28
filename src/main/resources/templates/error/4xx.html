@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6">
-<head th:replace="~{fragments/head :: head('This address does not work', 'hero')}"></head>
+<head th:replace="~{fragments/head :: head(${@texts.of('This address does not work')}, 'hero')}"></head>
 <body class="front">
 <header class="front-top">
     <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
@@ -13,6 +13,6 @@
         <a class="button" th:href="@{/}" sec:authorize="isAnonymous()">Go to the start page</a>
     </div>
 </main>
-<footer class="front-foot" th:text="|Error ${status}|">Error 400</footer>
+<footer class="front-foot" th:text="${@texts.of('Error %s', status)}">Error 400</footer>
 </body>
 </html>

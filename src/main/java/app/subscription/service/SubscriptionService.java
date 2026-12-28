@@ -58,8 +58,8 @@ public class SubscriptionService {
 
         if (subscriptionPrice.signum() > 0 && currentActiveSubscription.getType() == subscriptionType
                 && currentActiveSubscription.getPeriod() == upgradeRequest.getPeriod()) {
-            throw new RejectedException("period", "You already have the %s plan. Nothing was charged."
-                    .formatted(subscriptionType.getDisplayName()));
+            throw new RejectedException("period", "You already have the %s plan. Nothing was charged.",
+                    subscriptionType.getDisplayName());
         }
 
         String chargeDescription = "Upgrade request for %s %s".formatted(upgradeRequest.getPeriod(), subscriptionType);
@@ -107,8 +107,8 @@ public class SubscriptionService {
         Subscription plan = lockActive(user);
 
         if (plan.getType() == SubscriptionType.DEFAULT) {
-            throw new RejectedException("You have the %s plan already."
-                    .formatted(SubscriptionType.DEFAULT.getDisplayName()));
+            throw new RejectedException(null, "You have the %s plan already.",
+                    SubscriptionType.DEFAULT.getDisplayName());
         }
 
         end(plan);

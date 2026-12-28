@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Split a bill', 'transfers', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Split a bill')}, 'transfers', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -31,7 +31,7 @@
                     <label for="wallet">Into</label>
                     <select class="input" th:field="*{wallet}" th:aria-invalid="${#fields.hasErrors('wallet')} ? 'true'" aria-describedby="wallet-error">
                         <option th:each="wallet : ${wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
-                                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
+                                th:text="${@format.wallet(wallet)}">Vault Zero, €36.03</option>
                     </select>
                     <p class="error" id="wallet-error" th:if="${#fields.hasErrors('wallet')}" th:text="${#fields.errors('wallet')[0]}">Choose a wallet</p>
                 </div>
@@ -49,7 +49,7 @@
                         <div th:if="${split.own != null}"><dt>You</dt><dd class="num" th:text="${@format.exact(split.own, currency)}">€3.34</dd></div>
                         <div th:each="share : ${split.shares}"><dt th:text="${share.person}">ivan123</dt><dd class="num" th:text="${@format.exact(share.amount, currency)}">€3.33</dd></div>
                     </dl>
-                    <button class="button button-wide" type="submit" th:text="${split == null} ? 'Request money' : |Request ${@format.exact(split.requested, currency)}|">Request €6.66</button>
+                    <button class="button button-wide" type="submit" th:text="${split == null ? @texts.of('Request money') : @texts.of('Request %s', @format.exact(split.requested, currency))}">Request €6.66</button>
                 </div>
             </form>
         </section>

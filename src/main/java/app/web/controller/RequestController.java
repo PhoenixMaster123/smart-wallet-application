@@ -3,6 +3,7 @@ package app.web.controller;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
 import app.group.service.SettlementService;
+import app.language.Texts;
 import app.request.model.PaymentChoice;
 import app.request.model.PaymentRequest;
 import app.request.model.RequestEntry;
@@ -50,8 +51,6 @@ import java.util.stream.Collectors;
 public class RequestController {
 
     private static final String PAGE = "/requests";
-
-    private static final String REQUESTED = "You requested %s from %s.";
 
     /** Card payments beside the form to split one of them. */
     private static final int BILLS_SHOWN = 5;
@@ -116,7 +115,7 @@ public class RequestController {
         return dialogForms.submit("new-request", bindingResult, redirectAttributes, PAGE, () -> {
             PaymentRequest request = requestService.ask(signedIn(userData), askRequest);
 
-            return REQUESTED.formatted(money(request.getAmount(), request), request.getPayer().getUsername());
+            return describe(request);
         });
     }
 
@@ -137,15 +136,15 @@ public class RequestController {
     @PatchMapping("/{id}/declined")
     public String decline(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                           RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "You declined the request from %s."
-                .formatted(requestService.decline(signedIn(userData), id).getRequester().getUsername()));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("You declined the request from %s.",
+                requestService.decline(signedIn(userData), id).getRequester().getUsername()));
     }
 
     @PatchMapping("/{id}/cancelled")
     public String cancel(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                          RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "Your request to %s is cancelled."
-                .formatted(requestService.cancel(signedIn(userData), id).getPayer().getUsername()));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("Your request to %s is cancelled.",
+                requestService.cancel(signedIn(userData), id).getPayer().getUsername()));
     }
 
     /**
@@ -184,7 +183,7 @@ public class RequestController {
 
                 return new ModelAndView("redirect:" + PAGE);
             } catch (RejectedException e) {
-                bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+                bindingResult.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
             }
         }
 
@@ -195,8 +194,13 @@ public class RequestController {
         PaymentRequest first = requests.get(0);
         BigDecimal sum = requests.stream().map(PaymentRequest::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return REQUESTED.formatted(money(sum, first), requests.size() == 1
-                ? first.getPayer().getUsername() : requests.size() + " people");
+        return requests.size() == 1 ? describe(first)
+                : Texts.of("You requested %s from %d people.", money(sum, first), requests.size());
+    }
+
+    private String describe(PaymentRequest request) {
+        return Texts.of("You requested %s from %s.",
+                money(request.getAmount(), request), request.getPayer().getUsername());
     }
 
     private ModelAndView getSplitForm(User user, SplitRequest request, boolean amountIsFine) {

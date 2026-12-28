@@ -6,12 +6,14 @@ import app.user.service.UserService;
 import app.web.AmountEditor;
 import app.web.DialogForms;
 import app.web.mapper.DtoMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.servlet.support.RequestContextUtils;
 
 import java.math.BigDecimal;
 
@@ -32,6 +34,12 @@ public class FrameAdvice {
     public FrameAdvice(UserService userService, NotificationCentre notificationCentre) {
         this.userService = userService;
         this.notificationCentre = notificationCentre;
+    }
+
+    /** Before anything else: in the middle of a payment, the database should not be asked for the language. */
+    @ModelAttribute
+    public void findLanguage(HttpServletRequest request) {
+        RequestContextUtils.getLocale(request);
     }
 
     @ModelAttribute("me")

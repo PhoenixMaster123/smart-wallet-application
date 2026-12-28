@@ -4,6 +4,7 @@ import app.budget.model.Budget;
 import app.budget.model.BudgetProgress;
 import app.budget.service.BudgetService;
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.security.UserData;
 import app.transaction.model.TransactionCategory;
 import app.user.model.User;
@@ -27,9 +28,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.time.format.TextStyle;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -64,7 +63,7 @@ public class BudgetController {
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("budgets");
         modelAndView.addObject("budgets", budgets);
-        modelAndView.addObject("month", LocalDate.now().getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
+        modelAndView.addObject("month", LocalDate.now().getMonth());
         modelAndView.addObject("everythingIsFree", budgets.size() == taken.size());
         modelAndView.addObject("categories", TransactionCategory.spending().stream()
                 .filter(category -> !taken.contains(category)).toList());
@@ -89,18 +88,18 @@ public class BudgetController {
     @DeleteMapping("/{id}")
     public String remove(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                          RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "The budget for %s is removed."
-                .formatted(nameOf(budgetService.remove(signedIn(userData), id))));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("The budget for %s is removed.",
+                nameOf(budgetService.remove(signedIn(userData), id))));
     }
 
     private String describe(Budget budget) {
-        return "Your budget for %s is %s a month.".formatted(
+        return Texts.of("Your budget for %s is %s a month.",
                 nameOf(budget), format.money(budget.getAmount(), ExchangeRates.EURO));
     }
 
     private static String nameOf(Budget budget) {
         return budget.getCategory() == null
-                ? "everything" : budget.getCategory().getLabel().toLowerCase(Locale.ENGLISH);
+                ? Texts.of("everything") : Texts.inSentence(budget.getCategory().getLabel());
     }
 
     private User signedIn(UserData userData) {

@@ -3,6 +3,7 @@ package app.web.controller;
 import app.exception.RejectedException;
 import app.exchange.model.RateAlert;
 import app.exchange.service.RateAlertService;
+import app.language.Texts;
 import app.security.UserData;
 import app.user.model.User;
 import app.user.service.UserService;
@@ -61,7 +62,7 @@ public class RateAlertController {
             RateAlert alert = alertService.create(user, walletService.getOwn(user, from).getCurrency(),
                     walletService.getOwn(user, to).getCurrency(), rateAlertRequest.getRate());
 
-            return "You will be told when %s.".formatted(
+            return Texts.of("You will be told when %s.",
                     format.exactRate(alert.getTarget(), alert.getFromCurrency(), alert.getToCurrency()));
         });
     }
@@ -73,7 +74,7 @@ public class RateAlertController {
         return dialogForms.press(redirectAttributes, ExchangeController.addressWith(from, to, days), () -> {
             alertService.delete(userData.getUserId(), id);
 
-            return "The alert is deleted.";
+            return Texts.of("The alert is deleted.");
         });
     }
 }

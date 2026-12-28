@@ -133,10 +133,10 @@ public class GroupService {
         User person = userService.getOther(user, username.strip(), "username");
 
         if (isAmong(state.people(), person)) {
-            throw new RejectedException("username", "%s is already in the group.".formatted(person.getUsername()));
+            throw new RejectedException("username", "%s is already in the group.", person.getUsername());
         }
         if (isAmong(state.invited(), person)) {
-            throw new RejectedException("username", "%s is already invited.".formatted(person.getUsername()));
+            throw new RejectedException("username", "%s is already invited.", person.getUsername());
         }
         if (state.people().size() + state.invited().size() >= PEOPLE_PER_GROUP) {
             throw groupIsFull("username");
@@ -222,8 +222,8 @@ public class GroupService {
         GroupState state = ledger.lockOwn(person.getId(), groupId);
 
         if (!state.of(person.getId()).isEven()) {
-            throw new RejectedException("You can leave %s when you are even with the others."
-                    .formatted(state.group().getName()));
+            throw new RejectedException(null, "You can leave %s when you are even with the others.",
+                    state.group().getName());
         }
         settlementService.endRequestsOf(person.getId(), groupId);
         remove(state, person.getId());

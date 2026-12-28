@@ -84,7 +84,7 @@ public class ExchangeOrderService {
         }
         if (waiting.size() >= LIMIT) {
             throw new RejectedException(
-                    "rate", "%d exchanges are waiting already. Cancel one of them first.".formatted(LIMIT));
+                    "rate", "%d exchanges are waiting already. Cancel one of them first.", LIMIT);
         }
 
         return orderRepository.save(order);
@@ -94,7 +94,7 @@ public class ExchangeOrderService {
     private static void requireBetter(BigDecimal wanted, BigDecimal now, Wallet from) {
         if (wanted.compareTo(now.max(ExchangeRates.shorten(now))) <= 0) {
             throw new RejectedException(
-                    "rate", "1 %s buys that much already. You can exchange it now.".formatted(from.getCurrency()));
+                    "rate", "1 %s buys that much already. You can exchange it now.", from.getCurrency());
         }
     }
 

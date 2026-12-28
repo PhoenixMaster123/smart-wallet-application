@@ -2,6 +2,7 @@ package app.web.controller;
 
 import app.group.model.GroupBill;
 import app.group.service.SettlementService;
+import app.language.Texts;
 import app.request.model.PaymentRequest;
 import app.security.UserData;
 import app.user.model.User;
@@ -58,7 +59,7 @@ public class SettlementController {
         return dialogForms.submit("ask-" + memberId, bindingResult, redirectAttributes, PAGE.formatted(id), () -> {
             PaymentRequest request = settlementService.ask(signedIn(userData), id, memberId, settleRequest);
 
-            return "You requested %s from %s.".formatted(
+            return Texts.of("You requested %s from %s.",
                     format.money(request.getAmount(), request.getWallet().getCurrency()),
                     request.getPayer().getUsername());
         });
@@ -71,7 +72,7 @@ public class SettlementController {
         return dialogForms.submit("settled-" + memberId, bindingResult, redirectAttributes, PAGE.formatted(id), () -> {
             GroupBill settled = settlementService.markAsPaid(signedIn(userData), id, memberId, settleRequest);
 
-            return "%s from %s is marked as paid.".formatted(
+            return Texts.of("%s from %s is marked as paid.",
                     format.money(settled.getAmount(), settled.getGroup().getCurrency()),
                     settled.getPaidBy().getUsername());
         });

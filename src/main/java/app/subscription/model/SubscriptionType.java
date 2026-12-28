@@ -26,17 +26,9 @@ public enum SubscriptionType {
 
     private final BigDecimal yearlyPrice;
 
-    public String getWalletLimitLabel() {
-        return walletLimit == 1 ? "1 wallet" : walletLimit + " wallets";
-    }
-
-    public String getCardLimitLabel() {
-        return cardLimit == 1 ? "1 card" : cardLimit + " cards";
-    }
-
-    /** "0.5%" */
-    public String getExchangeFeeLabel() {
-        return exchangeFee.movePointRight(2).stripTrailingZeros().toPlainString() + "%";
+    /** 0.5 for half a percent. */
+    public BigDecimal getExchangeFeePercent() {
+        return exchangeFee.movePointRight(2).stripTrailingZeros();
     }
 
     public BigDecimal priceFor(SubscriptionPeriod period) {

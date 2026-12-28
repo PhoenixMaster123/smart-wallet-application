@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Security', 'security', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Security')}, 'security', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -9,7 +9,7 @@
     <section class="panel" aria-labelledby="codes-title" th:if="${recoveryCodes}">
         <div class="panel-head">
             <h2 id="codes-title">Keep these recovery codes</h2>
-            <span><button class="button button-soft button-small" type="button" th:data-copy="${#strings.listJoin(recoveryCodes, '&#10;')}"><svg th:replace="~{fragments/parts :: icon('copy')}"></svg>Copy</button><span class="sr-only" role="status"></span></span>
+            <span><button class="button button-soft button-small" type="button" th:data-copy="${#strings.listJoin(recoveryCodes, '&#10;')}"><svg th:replace="~{fragments/parts :: icon('copy')}"></svg>Copy</button><span class="sr-only" role="status" data-text="Copied"></span></span>
         </div>
         <p class="muted">When you do not have your phone, each of them logs you in once. Keep them where only you find them. This page does not show them again.</p>
         <ul class="codes after">
@@ -23,9 +23,9 @@
             <form class="form" th:action="@{/security/password}" th:method="put" novalidate>
                 <!--/* Tells a password manager which of its entries to update. */-->
                 <input type="text" name="username" autocomplete="username" th:value="${me.username}" hidden>
-                <div th:replace="~{fragments/forms :: password('password', 'currentPassword', 'Current password', 'current-password', null, false)}"></div>
-                <div th:replace="~{fragments/forms :: password('password', 'newPassword', 'New password', 'new-password', '8 to 64 characters. A few words are fine, spaces too.', false)}"></div>
-                <div th:replace="~{fragments/forms :: password('password', 'repeatedPassword', 'New password again', 'new-password', null, false)}"></div>
+                <div th:replace="~{fragments/forms :: password('password', 'currentPassword', ${@texts.of('Current password')}, 'current-password', null, false)}"></div>
+                <div th:replace="~{fragments/forms :: password('password', 'newPassword', ${@texts.of('New password')}, 'new-password', ${@texts.of('8 to 64 characters. A few words are fine, spaces too.')}, false)}"></div>
+                <div th:replace="~{fragments/forms :: password('password', 'repeatedPassword', ${@texts.of('New password again')}, 'new-password', null, false)}"></div>
                 <p class="hint">This logs you out everywhere but here.</p>
                 <div class="button-row"><button class="button" type="submit">Change password</button></div>
             </form>
@@ -45,7 +45,7 @@
                 <p class="muted">Logging in takes your password and a code from your authenticator app.</p>
                 <dl class="facts" th:with="left=${#sets.size(twoStep.recoveryCodes)}">
                     <div><dt>On since</dt><dd th:text="${@format.date(twoStep.createdOn)}">26 Dec 2026</dd></div>
-                    <div><dt>Recovery codes</dt><dd th:text="${left == 0 ? 'None left' : left + ' left'}">8 left</dd></div>
+                    <div><dt>Recovery codes</dt><dd th:text="${left == 0 ? @texts.of('None left') : @texts.of('%d left', left)}">8 left</dd></div>
                 </dl>
                 <div class="button-row after">
                     <button class="button button-soft" type="button" data-open="recovery-codes">Get new codes</button>
@@ -61,24 +61,25 @@
             <form th:action="@{/security/devices}" th:method="delete" th:if="${devices.size() > 1}"><button class="button button-soft button-small" type="submit">Log out everywhere else</button></form>
         </div>
         <ul class="rows">
-            <li class="row" th:each="device : ${devices}" th:with="since=${'Logged in ' + @format.moment(device.since)}">
+            <li class="row row-task" th:each="device : ${devices}" th:with="since=${@format.moment(device.since)}">
                 <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon(${device.browser.icon()})}"></svg></span>
                 <span class="row-text">
-                    <strong th:text="${device.browser}">Chrome on Windows</strong>
-                    <span th:text="${device.here ? since : since + ', last used ' + @format.moment(device.lastUsed)}">Logged in today at 18:36, last used today at 19:02</span>
+                    <strong th:text="${@format.text(device.browser.label)}">Chrome on Windows</strong>
+                    <span th:text="${device.here ? @texts.of('Logged in %s', since) : @texts.of('Logged in %s, last used %s', since, @format.moment(device.lastUsed))}">Logged in today at 18:36, last used today at 19:02</span>
                 </span>
                 <span class="badge badge-iris" th:if="${device.here}">This browser</span>
-                <form th:unless="${device.here}" th:action="@{/security/devices/{id}(id=${device.id})}" th:method="delete"><button class="button button-soft button-small" type="submit" th:aria-label="|Log out in ${device.browser}|">Log out</button></form>
+                <form th:unless="${device.here}" th:action="@{/security/devices/{id}(id=${device.id})}" th:method="delete"><button class="button button-soft button-small" type="submit" th:aria-label="${@texts.of('Log out in %s', @format.text(device.browser.label))}">Log out</button></form>
             </li>
         </ul>
     </section>
 
     <th:block th:unless="${twoStep}">
-        <dialog th:replace="~{fragments/forms :: confirm('set-up', 'Set up two-step login', 'You need an authenticator app on your phone. Enter your password to go on.', '/security/two-step', 'post', 'Continue')}"></dialog>
+        <dialog th:replace="~{fragments/forms :: confirm('set-up', ${@texts.of('Set up two-step login')}, ${@texts.of('You need an authenticator app on your phone. Enter your password to go on.')}, '/security/two-step', 'post', ${@texts.of('Continue')})}"></dialog>
     </th:block>
-    <th:block th:if="${twoStep}">
-        <dialog th:replace="~{fragments/forms :: confirm('recovery-codes', 'Get new recovery codes', 'The codes you have now stop working.', '/security/two-step/recovery-codes', 'put', 'Get new codes')}"></dialog>
-        <dialog th:replace="~{fragments/forms :: confirm('turn-off', 'Turn off two-step login?', 'Your password is then enough to log in.', '/security/two-step', 'delete', 'Turn off')}"></dialog>
+    <!--/* Thymeleaf takes the word "new" in the parameters of a fragment for the one of Java, and refuses it */-->
+    <th:block th:if="${twoStep}" th:with="renew=${@texts.of('Get new recovery codes')}, go=${@texts.of('Get new codes')}">
+        <dialog th:replace="~{fragments/forms :: confirm('recovery-codes', ${renew}, ${@texts.of('The codes you have now stop working.')}, '/security/two-step/recovery-codes', 'put', ${go})}"></dialog>
+        <dialog th:replace="~{fragments/forms :: confirm('turn-off', ${@texts.of('Turn off two-step login?')}, ${@texts.of('Your password is then enough to log in.')}, '/security/two-step', 'delete', ${@texts.of('Turn off')})}"></dialog>
     </th:block>
 </main>
 </body>

@@ -5,6 +5,7 @@ import app.analytics.model.Dealings;
 import app.analytics.model.SpendingSummary;
 import app.analytics.model.WeeklyChart;
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
 import app.transaction.model.TransactionStatus;
@@ -284,7 +285,7 @@ public class AnalyticsService {
         List<AmountShare> tail = everyone.subList(COUNTERPARTIES_CHARTED, everyone.size());
 
         charted.add(AmountShare.builder()
-                .name(CATEGORY_OTHER)
+                .name(Texts.of(CATEGORY_OTHER))
                 .amount(tail.stream()
                         .map(AmountShare::getAmount)
                         .reduce(BigDecimal.ZERO, BigDecimal::add))

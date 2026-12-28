@@ -2,6 +2,7 @@ package app.web.controller;
 
 import app.analytics.model.MonthlyStatement;
 import app.analytics.service.StatementService;
+import app.language.Texts;
 import app.security.UserData;
 import app.user.model.User;
 import app.user.service.UserService;
@@ -52,7 +53,7 @@ public class StatementController {
                 .map(movement -> DtoMapper.toMovement(movement, user.getUsername())).toList());
         modelAndView.addObject("wallets", user.getWallets());
         modelAndView.addObject("now", LocalDateTime.now());
-        modelAndView.addObject("tabTitle", "Statement, %s, %s".formatted(
+        modelAndView.addObject("tabTitle", Texts.of("Statement, %s, %s",
                 statement.wallet().getNickname(), format.month(statement.month())));
 
         return modelAndView;

@@ -1,6 +1,7 @@
 package app.web;
 
 import app.card.model.Shop;
+import app.language.Language;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,16 +32,21 @@ class DemoUTest {
 
     private static final Path APPLICATION = Path.of("src/main/resources/static");
     private static final Path DEMO = Path.of("docs/app");
-    private static final String MANIFEST = "manifest.webmanifest";
+    private static final String MANIFEST = ".webmanifest";
+
+    private static List<Path> filesOfTheApplication() throws IOException {
+        try (Stream<Path> files = Files.walk(APPLICATION)) {
+            return files.filter(Files::isRegularFile).map(APPLICATION::relativize).toList();
+        }
+    }
 
     static List<Path> sharedFiles() throws IOException {
-        try (Stream<Path> files = Files.walk(APPLICATION)) {
-            return files
-                    .filter(Files::isRegularFile)
-                    .filter(file -> !file.toString().endsWith(".png") && !file.endsWith(MANIFEST))
-                    .map(APPLICATION::relativize)
-                    .toList();
-        }
+        return filesOfTheApplication().stream()
+                .filter(file -> !file.toString().endsWith(".png") && !file.toString().endsWith(MANIFEST)).toList();
+    }
+
+    static List<Path> manifests() throws IOException {
+        return filesOfTheApplication().stream().filter(file -> file.toString().endsWith(MANIFEST)).toList();
     }
 
     @ParameterizedTest
@@ -55,12 +61,13 @@ class DemoUTest {
                 .isEqualTo(read(APPLICATION.resolve(file)));
     }
 
-    @Test
+    @ParameterizedTest
+    @MethodSource("manifests")
     @DisplayName("can be installed like the application, with the same icons. Only its name and addresses differ")
-    void canBeInstalledToo() throws IOException {
-        String manifest = read(APPLICATION.resolve(MANIFEST));
+    void canBeInstalledToo(Path file) throws IOException {
+        String manifest = read(APPLICATION.resolve(file));
 
-        assertThat(read(DEMO.resolve(MANIFEST))).isEqualTo(manifest
+        assertThat(read(DEMO.resolve(file))).isEqualTo(manifest
                 .replace("\"name\": \"Smart Wallet\"", "\"name\": \"Smart Wallet demo\"")
                 .replace("\"id\": \"smart-wallet\"", "\"id\": \"smart-wallet-demo\"")
                 .replace("\"start_url\": \"home\"", "\"start_url\": \"index.html\"")
@@ -68,6 +75,11 @@ class DemoUTest {
         assertThat(Pattern.compile("images/[a-z0-9-]+\\.png").matcher(manifest).results().map(MatchResult::group))
                 .hasSize(6)
                 .allSatisfy(icon -> assertThat(DEMO.resolve(icon)).hasSameBinaryContentAs(APPLICATION.resolve(icon)));
+    }
+
+    @Test
+    @DisplayName("says on every page how it is installed")
+    void leadsToItsManifest() throws IOException {
         assertThat(DEMO.resolve("images/app-180.png")).exists();
         try (Stream<Path> pages = Files.list(DEMO)) {
             assertThat(pages.filter(page -> page.toString().endsWith(".html")))
@@ -126,18 +138,26 @@ class DemoUTest {
     }
 
     @Test
+    @DisplayName("knows the languages of the application, and what they call themselves")
+    void hasTheSameLanguages() throws IOException {
+        String demo = Files.readString(DEMO.resolve("js/texts.js"));
+
+        assertThat(Pattern.compile("(\\w+): \\{\\s+name: '([^']+)', currencyLast: (\\w+)").matcher(demo).results()
+                .map(language -> language.group(1) + ", " + language.group(2) + ", " + language.group(3)))
+                .containsExactlyElementsOf(Stream.of(Language.values()).map(language -> language.getCode() + ", "
+                        + language.getDisplayName() + ", " + language.isCurrencyLast()).toList());
+    }
+
+    @Test
     @DisplayName("shows a page together with its content, so no empty one flashes up in between")
     void showsNoEmptyPages() throws IOException {
         Pattern waitsForItsScript = Pattern.compile("<script type=\"module\" blocking=\"render\">.*</head>",
                 Pattern.DOTALL);
 
         try (Stream<Path> files = Files.list(DEMO)) {
-            Map<Boolean, List<Path>> drawnByAScript = files
-                    .filter(file -> file.toString().endsWith(".html") && read(file).contains(" page('"))
-                    .collect(Collectors.partitioningBy(file -> waitsForItsScript.matcher(read(file)).find()));
-
-            assertThat(drawnByAScript.get(true)).isNotEmpty();
-            assertThat(drawnByAScript.get(false)).as("Pages that are shown before they are drawn").isEmpty();
+            assertThat(files.filter(file -> file.toString().endsWith(".html"))
+                    .filter(file -> !waitsForItsScript.matcher(read(file)).find()))
+                    .as("Pages that are shown before they are drawn").isEmpty();
         }
     }
 

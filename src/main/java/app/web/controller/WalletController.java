@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
 import app.security.UserData;
@@ -112,7 +113,7 @@ public class WalletController {
     public String open(@Valid WalletRequest walletRequest, BindingResult bindingResult,
                        @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submit("open-wallet", bindingResult, redirectAttributes, PAGE, () ->
-                "%s is open.".formatted(
+                Texts.of("%s is open.",
                         walletService.open(signedIn(userData), walletRequest.getNickname().strip(),
                                 walletRequest.getCurrency() == null ? ExchangeRates.EURO : walletRequest.getCurrency())
                                 .getNickname()));
@@ -124,7 +125,7 @@ public class WalletController {
         return dialogForms.submit("add-" + id, bindingResult, redirectAttributes, PAGE, () -> {
             Wallet wallet = walletService.topUp(signedIn(userData), id, topUpRequest.getAmount());
 
-            return "%s added to %s.".formatted(
+            return Texts.of("%s added to %s.",
                     format.money(topUpRequest.getAmount(), wallet.getCurrency()), wallet.getNickname());
         });
     }
@@ -133,7 +134,7 @@ public class WalletController {
     public String rename(@PathVariable UUID id, @Valid WalletRequest walletRequest, BindingResult bindingResult,
                          @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submit("rename-" + id, bindingResult, redirectAttributes, PAGE, () ->
-                "The wallet is now called %s.".formatted(
+                Texts.of("The wallet is now called %s.",
                         walletService.rename(signedIn(userData), id, walletRequest.getNickname().strip())
                                 .getNickname()));
     }
@@ -142,7 +143,7 @@ public class WalletController {
     public String setFrozen(@PathVariable UUID id, @RequestParam boolean frozen,
                             @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () ->
-                (frozen ? "%s is frozen. It cannot send or receive money." : "%s can be used again.").formatted(
+                Texts.of(frozen ? "%s is frozen. It cannot send or receive money." : "%s can be used again.",
                         walletService.setFrozen(signedIn(userData), id, frozen).getNickname()));
     }
 
@@ -150,8 +151,8 @@ public class WalletController {
     public String makeMain(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                            RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () ->
-                ("%s is your main wallet now. Money sent to you arrives there, "
-                        + "unless you have a wallet in its currency.").formatted(
+                Texts.of("%s is your main wallet now. Money sent to you arrives there, "
+                        + "unless you have a wallet in its currency.",
                         walletService.makeMain(signedIn(userData), id).getNickname()));
     }
 

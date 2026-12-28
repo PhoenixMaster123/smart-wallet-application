@@ -62,6 +62,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -70,6 +71,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Currency;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -209,6 +211,21 @@ public class NotifierTests extends CommittedChanges {
             assertThat(notification.getReadOn()).isNull();
         });
         assertThat(toldTo(dora)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Whoever reads it later may read another language than the one who has caused it")
+    void whenANotificationIsReadInAnotherLanguage_thenItIsInThatLanguage() {
+        send(dora, emil, "5", "Pizza night");
+        Notification told = toldTo(emil).get(0);
+
+        LocaleContextHolder.setLocale(Locale.GERMAN);
+        try {
+            assertThat(format.text(told.getTitleText(), told.getTitle())).isEqualTo("dora2026 hat dir 5,00\u00a0€ gesendet");
+            assertThat(format.text(told.getDetailText(), told.getDetail())).isEqualTo("„Pizza night“");
+        } finally {
+            LocaleContextHolder.resetLocaleContext();
+        }
     }
 
     @Test

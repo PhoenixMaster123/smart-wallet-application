@@ -9,6 +9,7 @@ import app.card.service.RecurringPaymentService;
 import app.group.model.BillGroup;
 import app.group.service.GroupBillService;
 import app.group.service.GroupService;
+import app.language.Texts;
 import app.security.UserData;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -122,24 +123,25 @@ public class TransactionController {
     private static List<FilterMenu> getMenus(TransactionFilter filter, Map<UUID, String> walletNames) {
         Map<Object, String> periods = new LinkedHashMap<>();
         for (TransactionPeriod period : TransactionPeriod.values()) {
-            periods.put(period, period.getLabel());
+            periods.put(period, Texts.of(period.getLabel()));
         }
         Map<Object, String> statuses = new LinkedHashMap<>();
         for (TransactionStatus status : TransactionStatus.values()) {
-            statuses.put(status, status.getLabel());
+            statuses.put(status, Texts.of(status.getLabel()));
         }
         Map<Object, String> categories = new LinkedHashMap<>();
         for (TransactionCategory category : TransactionCategory.values()) {
-            categories.put(category, category.getLabel());
+            categories.put(category, Texts.of(category.getLabel()));
         }
 
         List<FilterMenu> menus = new ArrayList<>();
         if (walletNames.size() > 1) {
-            menus.add(new FilterMenu("wallet", "All wallets", filter.getWallet(), new LinkedHashMap<>(walletNames)));
+            menus.add(new FilterMenu("wallet", Texts.of("All wallets"), filter.getWallet(),
+                    new LinkedHashMap<>(walletNames)));
         }
-        menus.add(new FilterMenu("period", "Any time", filter.getPeriod(), periods));
-        menus.add(new FilterMenu("category", "Any category", filter.getCategory(), categories));
-        menus.add(new FilterMenu("status", "Any status", filter.getStatus(), statuses));
+        menus.add(new FilterMenu("period", Texts.of("Any time"), filter.getPeriod(), periods));
+        menus.add(new FilterMenu("category", Texts.of("Any category"), filter.getCategory(), categories));
+        menus.add(new FilterMenu("status", Texts.of("Any status"), filter.getStatus(), statuses));
         return menus;
     }
 
@@ -229,12 +231,13 @@ public class TransactionController {
             if (categoryRequest.isAll()) {
                 Dealings changed = categoryService.changeAll(user, id, category);
 
-                return "All payments %s %s are in %s now. New ones will be, too."
-                        .formatted(changed.person() ? "to" : "at", changed.name(), category.getLabel());
+                return Texts.of(changed.person() ? "All payments to %s are in %s now. New ones will be, too."
+                        : "All payments at %s are in %s now. New ones will be, too.",
+                        changed.name(), Texts.of(category.getLabel()));
             }
             categoryService.change(user, id, category);
 
-            return "This payment is in %s now.".formatted(category.getLabel());
+            return Texts.of("This payment is in %s now.", Texts.of(category.getLabel()));
         });
     }
 }

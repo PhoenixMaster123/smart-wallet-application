@@ -1,5 +1,7 @@
 package app.device.model;
 
+import app.language.Text;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -48,7 +50,14 @@ public record Browser(String name, String system, boolean phone) {
         return phone ? "smartphone" : "laptop";
     }
 
-    /** "Chrome on Windows" */
+    /** "Chrome on Windows", for whoever reads it. */
+    public Text getLabel() {
+        Text browser = name == null ? Text.of("Unknown browser") : Text.of("%s", name);
+
+        return system == null ? browser : Text.of("browser|%s on %s", browser, system);
+    }
+
+    /** The same in English. */
     @Override
     public String toString() {
         return Objects.requireNonNullElse(name, "Unknown browser") + (system == null ? "" : " on " + system);

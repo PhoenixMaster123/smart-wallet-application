@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Users', 'users', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Users')}, 'users', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -10,8 +10,8 @@
                 <span th:replace="~{fragments/parts :: avatar(${user.username}, ${user.profilePicture})}"></span>
                 <span class="row-text">
                     <strong><a th:href="@{/users/{id}/profile(id=${user.id})}" th:text="${user.username}">Vik1234</a></strong>
-                    <span th:unless="${user.closed}" th:text="|${#strings.isEmpty(user.email) ? 'No e-mail' : user.email}, ${@format.label(user.country)}, since ${@format.date(user.createdOn)}|">No e-mail, Bulgaria, since 11 Dec 2026</span>
-                    <span th:if="${user.closed}" th:text="|Closed on ${@format.date(user.closedOn)}|">Closed on 26 Dec 2026</span>
+                    <span th:unless="${user.closed}" th:text="${@texts.of('%s, %s, since %s', #strings.isEmpty(user.email) ? @texts.of('No e-mail') : user.email, @format.label(user.country), @format.date(user.createdOn))}">No e-mail, Bulgaria, since 11 Dec 2026</span>
+                    <span th:if="${user.closed}" th:text="${@texts.of('Closed on %s', @format.date(user.closedOn))}">Closed on 26 Dec 2026</span>
                 </span>
                 <span class="row-badges">
                     <span class="badge badge-iris" th:if="${user.role.name() == 'ADMIN'}">Admin</span>
@@ -22,10 +22,10 @@
                 <!--/* Switching off your own account or role would lock you out of this page. */-->
                 <span class="row-actions" th:unless="${self or user.closed}">
                     <form th:action="@{/users/{id}/role(id=${user.id})}" th:method="patch">
-                        <button class="button button-soft button-small" type="submit" th:with="action=${user.role.name() == 'ADMIN' ? 'Remove admin' : 'Make admin'}" th:text="${action}" th:aria-label="|${action}: ${user.username}|">Make admin</button>
+                        <button class="button button-soft button-small" type="submit" th:with="action=${@texts.of(user.role.name() == 'ADMIN' ? 'Remove admin' : 'Make admin')}" th:text="${action}" th:aria-label="|${action}: ${user.username}|">Make admin</button>
                     </form>
                     <form th:action="@{/users/{id}/status(id=${user.id})}" th:method="patch">
-                        <button class="button button-small" type="submit" th:with="action=${user.active ? 'Deactivate' : 'Activate'}" th:classappend="${user.active} ? 'button-danger' : 'button-soft'" th:text="${action}" th:aria-label="|${action} ${user.username}|">Deactivate</button>
+                        <button class="button button-small" type="submit" th:classappend="${user.active} ? 'button-danger' : 'button-soft'" th:text="${@texts.of(user.active ? 'Deactivate' : 'Activate')}" th:aria-label="${@texts.of(user.active ? 'Deactivate %s' : 'Activate %s', user.username)}">Deactivate</button>
                     </form>
                 </span>
                 <span class="row-actions muted small" th:if="${self}">You</span>

@@ -4,10 +4,8 @@ import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Period;
-import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -22,7 +20,6 @@ public record WeeklyChart(List<WeeklyTotal> weeks, BigDecimal range, double axis
 
     private static final int WEEKS = 8;
 
-    private static final DateTimeFormatter LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 
     /** The Monday that the chart begins with. */
     public static LocalDate startFor(LocalDate today) {
@@ -35,7 +32,7 @@ public record WeeklyChart(List<WeeklyTotal> weeks, BigDecimal range, double axis
 
         List<WeeklyTotal> weeks = startFor(today).datesUntil(today.plusDays(1), Period.ofWeeks(1))
                 .map(monday -> WeeklyTotal.builder()
-                        .label(monday.format(LABEL))
+                        .start(monday)
                         .moneyIn(moneyIn.apply(monday, monday.plusWeeks(1)))
                         .moneyOut(moneyOut.apply(monday, monday.plusWeeks(1)))
                         .build())

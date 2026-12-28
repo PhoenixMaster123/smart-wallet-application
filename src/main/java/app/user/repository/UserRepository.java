@@ -1,5 +1,6 @@
 package app.user.repository;
 
+import app.language.Language;
 import app.user.model.User;
 import app.user.model.UserRole;
 import jakarta.persistence.LockModeType;
@@ -16,6 +17,10 @@ import java.util.UUID;
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByUsername(String username);
+
+    /** Nothing if they have not chosen one. */
+    @Query("select person.language from User person where person.id = :id")
+    Optional<Language> findLanguageById(UUID id);
 
     boolean existsByEmailAndIdNot(String email, UUID id);
 

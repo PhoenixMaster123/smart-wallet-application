@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Create an account', 'hero')}"></head>
+<head th:replace="~{fragments/head :: head(${@texts.of('Create an account')}, 'hero')}"></head>
 <body class="sign">
 <div class="sign-side">
     <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
@@ -9,7 +9,7 @@
 <main class="sign-main">
     <div class="sign-box">
         <h1>Create an account</h1>
-        <p class="notice notice-loss" role="alert" th:if="${problem}" th:text="${problem.message}">That page was open for too long.</p>
+        <p class="notice notice-loss" role="alert" th:if="${problem}" th:text="${@texts.of(problem.message)}">That page was open for too long.</p>
         <form class="form" th:action="@{/register}" method="post" th:object="${registerRequest}" novalidate>
             <div class="field">
                 <label for="username">Username</label>

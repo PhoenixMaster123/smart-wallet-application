@@ -300,7 +300,7 @@ class RecurringPaymentPagesTests extends SignedInPages {
         send(block("MAGPIE_MUSIC", true), anna);
 
         assertThat(page("/cards", anna)).contains(
-                "Shops that charge it regularly get nothing more: Magpie Music, Town Energy.",
+                "Shops that charge it regularly get nothing more: Magpie Music and Town Energy.",
                 "Shops that charge it regularly get nothing more: City Tram.");
 
         String cards = sendAndFollow(delete("/cards/" + everyday.getId()), anna);

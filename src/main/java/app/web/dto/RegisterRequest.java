@@ -31,7 +31,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RegisterRequest {
-    @NotBlank
+    @NotBlank(message = "Username must be between 6 and 20 characters")
     @Size(min = 6, max = 20, message = "Username must be between 6 and 20 characters")
     // Others read it as a name, so it may not look like two of them or like part of a page
     @Pattern(regexp = "[\\p{L}\\p{N}._-]*", message = "Use only letters, digits, dots, dashes and underscores")

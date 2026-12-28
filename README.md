@@ -2,7 +2,8 @@
 
 A server-rendered wallet service built with Spring Boot. Users hold multiple
 currency wallets, share one with somebody, transfer funds to each other, and move
-between subscription tiers that are charged against a wallet balance.
+between subscription tiers that are charged against a wallet balance. It speaks
+English, German and Bulgarian.
 
 **[Try the demo](https://phoenixmaster123.github.io/smart-wallet-application/app/)**
 &middot;
@@ -131,7 +132,7 @@ and none is visible for a moment. A new template has to use the right method for
 | --- | --- | --- |
 | `@format.money`, `euro`, `major`, `minor` | What somebody has, gets or spends | Yes |
 | `@format.exact`, `whole` | Prices, examples, and what somebody has just typed and is about to confirm | No |
-| `@format.masked` | A text that was stored with amounts in it, like a notification | Yes |
+| `@format.text` | What was written earlier, with amounts in it, like a notification | Yes |
 
 A downloaded CSV file has the real amounts.
 
@@ -161,6 +162,38 @@ because a wallet without a connection could only show balances that are out of d
 Fonts: [Onest](https://github.com/googlefonts/onest) and
 [Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font
 License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
+
+## Languages
+
+Everybody reads the application in the language that they have chosen in their profile, or
+else in the first one of their browser that it knows: English, German or Bulgarian. Amounts,
+dates and plurals follow it. A field for an amount has "12,50" in it then, and takes "12.50"
+as well. What people have named or written themselves stays as it is, and notifications from
+before the update to this version stay in English.
+
+A text is known by its English words, so they stay where they are used. The words of the other
+languages are in `src/main/resources/texts`, in one file for each.
+
+| What | How |
+| --- | --- |
+| Between the tags of a template, and in `aria-label`, `placeholder`, `title`, `alt` and `data-text` | Nothing to do, `TextsDialect` looks it up |
+| With something filled in | `${@texts.of('Shared with %s.', name)}`, or `Texts.of(...)` in Java |
+| One or several of something | `@texts.count(number, '%d wallet', '%d wallets')` |
+| English words that mean two things | `person\|Pay %s`. What stands before the bar is not shown and tells the two apart |
+| Written now, read later by somebody else | `Text.of(...)`, which is stored with its values and put together for whoever reads it |
+
+Always write whole sentences. Other languages have their words in another order, so one that
+is made of pieces cannot be translated. In a translation, `\u00ad` shows where a long word may
+break on a phone.
+
+A text without a translation fails `TranslationsUTest`, which says where it is. So does a
+translation that is left over, or one that has lost a value. `MixedLanguagesTests` uses the
+whole application in Bulgarian and then looks for English words on every page. A new page
+fails it as well, until it is opened there.
+
+For another language, add it to `Language`, with a file for its texts and a
+`manifest-<code>.webmanifest`, and to `LANGUAGES` in `docs/app/js/texts.js`. The demo has
+copies of the files, with a few texts of its own.
 
 ## Logging in
 
@@ -497,6 +530,7 @@ Packages are organised by feature rather than by layer.
 | `app.analytics` | Reads transactions back as a spending summary or a monthly statement |
 | `app.budget` | The most to spend in a month, compared with that summary |
 | `app.report` | Totals over everybody, for administrators |
+| `app.language` | What the application says in each language, and how amounts are written there |
 | `app.web` | Controllers, DTOs and mappers |
 | `app.security` | Logging in: the password, the code after it, the limit of attempts and open sessions |
 | `app.twostep` | The second step of a login: its key, the codes and the recovery codes |

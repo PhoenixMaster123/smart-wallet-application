@@ -4,6 +4,7 @@ import app.event.SuccessfulChargeEvent;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.transaction.model.Conversion;
 import app.transaction.model.Purpose;
 import app.transaction.model.Transaction;
@@ -202,7 +203,7 @@ public class WalletService {
     /** @param field where the form that asked for it shows the problem */
     public void requireActive(Wallet wallet, String field) {
         if (!isActiveWallet(wallet)) {
-            throw new RejectedException(field, "%s is frozen. Unfreeze it first.".formatted(wallet.getNickname()));
+            throw new RejectedException(field, "%s is frozen. Unfreeze it first.", wallet.getNickname());
         }
     }
 
@@ -286,8 +287,9 @@ public class WalletService {
         int count = walletRepository.countByOwnerId(user.getId());
 
         if (!WalletUtils.isEligibleToUnlockNewWallet(user.getPlan(), count)) {
-            throw new RejectedException("nickname", "Your %s plan includes %s. Switch to a larger plan to open more."
-                    .formatted(user.getPlan().getDisplayName(), user.getPlan().getWalletLimitLabel()));
+            throw new RejectedException("nickname", "Your %s plan includes %s. Switch to a larger plan to open more.",
+                    user.getPlan().getDisplayName(),
+                    Texts.count(user.getPlan().getWalletLimit(), "%d wallet", "%d wallets"));
         }
 
         return walletRepository.save(create(user, nickname, currency));
@@ -319,8 +321,8 @@ public class WalletService {
         Wallet wallet = lockOwn(user, walletId);
 
         if (!isActiveWallet(wallet)) {
-            throw new RejectedException("amount", "%s is frozen. Unfreeze it before you add money."
-                    .formatted(wallet.getNickname()));
+            throw new RejectedException("amount", "%s is frozen. Unfreeze it before you add money.",
+                    wallet.getNickname());
         }
 
         credit(user, wallet.getId(), amount, Purpose.builder()
@@ -363,8 +365,8 @@ public class WalletService {
                 .orElseThrow(() -> notFound(walletId));
 
         if (!isActiveWallet(chosen)) {
-            throw new RejectedException("main", "Unfreeze %s before you make it your main wallet."
-                    .formatted(chosen.getNickname()));
+            throw new RejectedException("main", "Unfreeze %s before you make it your main wallet.",
+                    chosen.getNickname());
         }
 
         wallets.forEach(wallet -> wallet.setMain(wallet == chosen));
@@ -500,7 +502,7 @@ public class WalletService {
         BigDecimal arriving = exchangeRates.convert(amount, paidIn, receiverWallet.getCurrency());
 
         if (arriving.signum() == 0) {
-            throw new RejectedException("amount", "This is too little to convert it for %s".formatted(receiver));
+            throw new RejectedException("amount", "This is too little to convert it for %s", receiver);
         }
 
         return send(sender, senderWallet, receiverWallet.getOwner(), receiverWallet, amount, arriving, note);
@@ -518,7 +520,7 @@ public class WalletService {
             return transfer(sender, transferRequest);
         } catch (RejectedException e) {
             // Turned down before any money was moved, so there is nothing to take back
-            return declineTransfer(sender, transferRequest, e.getMessage());
+            return declineTransfer(sender, transferRequest, e.getReason());
         }
     }
 
@@ -551,8 +553,8 @@ public class WalletService {
         Wallet from = getOwn(sender, walletId);
 
         if (from.getId().equals(into.getId())) {
-            throw new RejectedException("wallet", "The money goes into %s. Choose another wallet."
-                    .formatted(into.getNickname()));
+            throw new RejectedException("wallet", "The money goes into %s. Choose another wallet.",
+                    into.getNickname());
         }
         lockAll(List.of(from, into));
         requireUse(sender, from);
@@ -565,7 +567,7 @@ public class WalletService {
         BigDecimal price = exchangeRates.price(arriving, into.getCurrency(), from.getCurrency());
 
         if (!hasSufficientFunds(from, price)) {
-            throw new RejectedException("wallet", "There is not that much in %s".formatted(from.getNickname()));
+            throw new RejectedException("wallet", "There is not that much in %s", from.getNickname());
         }
 
         return send(sender, from, receiver, into, price, arriving, note);
@@ -652,7 +654,7 @@ public class WalletService {
 
     private static RejectedException cannotReceive(String field, User person) {
         return person.isClosed() ? RejectedException.closedAccount(field, person.getUsername())
-                : new RejectedException(field, "%s cannot receive money at the moment."
-                        .formatted(person.getUsername()));
+                : new RejectedException(field, "%s cannot receive money at the moment.",
+                        person.getUsername());
     }
 }

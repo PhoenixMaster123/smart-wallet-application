@@ -2,6 +2,7 @@ package app.web.controller;
 
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.security.UserData;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionPeriod;
@@ -109,7 +110,7 @@ public class SubscriptionController {
 
             return new ModelAndView("redirect:/transactions/" + transaction.getId());
         } catch (RejectedException e) {
-            bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+            bindingResult.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
 
             return plansPage(user, upgradeRequest);
         }
@@ -118,7 +119,7 @@ public class SubscriptionController {
     /** Costs nothing, so there is no wallet to choose and no payment to show. */
     @PostMapping(params = "subscriptionType=DEFAULT")
     public String switchToFreePlan(@AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, "/subscriptions", () -> "You have the %s plan now.".formatted(
+        return dialogForms.press(redirectAttributes, "/subscriptions", () -> Texts.of("You have the %s plan now.",
                 subscriptionService.switchToFree(userService.getById(userData.getUserId()))
                         .getType().getDisplayName()));
     }
@@ -129,8 +130,8 @@ public class SubscriptionController {
         return dialogForms.press(redirectAttributes, "/subscriptions", () -> {
             Subscription plan = renewalService.setRenewal(userService.getById(userData.getUserId()), on);
 
-            return (on ? "Your %s plan is paid again on %s."
-                    : "Your %s plan is not paid again. You keep it until %s.").formatted(
+            return Texts.of(on ? "Your %s plan is paid again on %s."
+                    : "Your %s plan is not paid again. You keep it until %s.",
                     plan.getType().getDisplayName(), format.date(plan.getExpiryOn()));
         });
     }

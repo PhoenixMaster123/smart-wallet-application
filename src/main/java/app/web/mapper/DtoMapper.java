@@ -1,6 +1,7 @@
 package app.web.mapper;
 
 import app.analytics.service.AnalyticsService;
+import app.language.Texts;
 import app.subscription.model.SubscriptionType;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -25,6 +26,7 @@ public class DtoMapper {
                 .lastName(user.getLastName())
                 .email(user.getEmail())
                 .profilePicture(user.getProfilePicture())
+                .language(user.getLanguage())
                 .build();
     }
 
@@ -58,11 +60,13 @@ public class DtoMapper {
                 .currency(transaction.getCurrency())
                 .incoming(incoming)
                 .failed(failed)
-                .failureReason(transaction.getFailureReason())
+                .counterparty(transaction.getCounterparty())
+                .failureReason(failed
+                        ? Texts.reason(transaction.getFailureReason(), transaction.getCounterparty()) : null)
                 .note(transaction.getNote())
                 .card(transaction.getCard() == null ? null : transaction.getCard().label())
                 .category(category)
-                .tag(failed || category == kind ? null : category.getLabel())
+                .tag(failed || category == kind ? null : Texts.of(category.getLabel()))
                 .icon(category.getIcon())
                 .madeBy(transaction.getMadeBy())
                 .createdOn(transaction.getCreatedOn());
@@ -74,27 +78,27 @@ public class DtoMapper {
                     .person(true)
                     // Nothing arrives anywhere if the payment failed
                     .conversion(failed ? null : transaction.getConversion())
-                    .otherSide(transaction.getCounterparty() + (incoming ? " sent" : " got"));
+                    .otherSide(Texts.of(incoming ? "%s sent" : "%s got", transaction.getCounterparty()));
             case SUBSCRIPTION -> row
                     .title(planIn(transaction.getDescription()))
-                    .action(kind.getWording())
+                    .action(Texts.of(kind.getWording()))
                     .conversion(transaction.getConversion())
-                    .otherSide("Plan price");
+                    .otherSide(Texts.of("Plan price"));
             case TOP_UP -> row
-                    .title(kind.getWording())
-                    .action("Top-up");
+                    .title(Texts.of(kind.getWording()))
+                    .action(Texts.of("Top-up"));
             case EXCHANGE, OWN_WALLETS, POCKET, ROUND_UP -> row
-                    .title((incoming ? "From " : "To ") + transaction.getCounterparty())
-                    .action(kind.getWording())
+                    .title(Texts.of(incoming ? "wallet|From %s" : "wallet|To %s", transaction.getCounterparty()))
+                    .action(Texts.of(kind.getWording()))
                     .conversion(transaction.getConversion())
-                    .otherSide(incoming ? "You exchanged" : "You got");
+                    .otherSide(Texts.of(incoming ? "You exchanged" : "You got"));
             case GROCERIES, RESTAURANTS, TRANSPORT, SHOPPING, ENTERTAINMENT, HEALTH, TRAVEL, BILLS -> row
                     .title(transaction.getCounterparty())
-                    .action(category.getLabel())
+                    .action(Texts.of(category.getLabel()))
                     .tag(null);
             default -> row
                     .title(transaction.getDescription())
-                    .action(incoming ? "Received" : "Paid");
+                    .action(Texts.of(incoming ? "Received" : "Paid"));
         }
         return row.build();
     }
@@ -102,18 +106,18 @@ public class DtoMapper {
     /** Whoever shares a wallet and takes something for themselves, or puts it there, sends it to nobody. */
     private static String transferred(Transaction transaction, boolean incoming) {
         if (transaction.getMadeBy() != null && transaction.getMadeBy().equals(transaction.getCounterparty())) {
-            return incoming ? "Added" : "Taken out";
+            return Texts.of(incoming ? "Added" : "Taken out");
         }
-        return incoming ? "Received" : "Sent";
+        return Texts.of(incoming ? "Received" : "Sent");
     }
 
     /** "Upgrade request for MONTHLY PREMIUM" and "Renewal of MONTHLY PREMIUM" were charges for the Premium plan. */
     private static String planIn(String description) {
         for (SubscriptionType plan : SubscriptionType.values()) {
             if (description.endsWith(" " + plan.name())) {
-                return plan.getDisplayName() + " plan";
+                return Texts.of("%s plan", plan.getDisplayName());
             }
         }
-        return "Plan";
+        return Texts.of("Plan");
     }
 }
