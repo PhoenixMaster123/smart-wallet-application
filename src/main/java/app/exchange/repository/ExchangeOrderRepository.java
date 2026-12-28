@@ -18,6 +18,9 @@ public interface ExchangeOrderRepository extends JpaRepository<ExchangeOrder, UU
 
     List<ExchangeOrder> findAllByOrderByCreatedOn();
 
+    @Query("select waiting.id from ExchangeOrder waiting where waiting.owner.id = :ownerId order by waiting.id")
+    List<UUID> findIdsOf(UUID ownerId);
+
     /** What this person exchanges from that wallet or into it. */
     @Query("select waiting.id from ExchangeOrder waiting where waiting.owner.id = :ownerId"
             + " and (waiting.fromWallet.id = :walletId or waiting.toWallet.id = :walletId) order by waiting.id")
