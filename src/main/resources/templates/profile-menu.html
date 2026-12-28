@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Profile', 'profile', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Profile')}, 'profile', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <div class="columns">
         <section class="panel" th:if="${user.closed}">
-            <div class="panel-head"><h2 th:text="|Closed on ${@format.date(user.closedOn)}|">Closed on 26 Dec 2026</h2></div>
+            <div class="panel-head"><h2 th:text="${@texts.of('Closed on %s', @format.date(user.closedOn))}">Closed on 26 Dec 2026</h2></div>
             <p>The name, the e-mail address and the picture are deleted. The payments stay on record.</p>
         </section>
 
@@ -35,6 +35,14 @@
                     <input class="input" type="url" autocomplete="off" placeholder="https://" th:field="*{profilePicture}" th:aria-invalid="${#fields.hasErrors('profilePicture')} ? 'true'" aria-describedby="picture-error">
                     <p class="error" id="picture-error" th:if="${#fields.hasErrors('profilePicture')}" th:text="${#fields.errors('profilePicture')[0]}">Enter a full link that starts with https://</p>
                 </div>
+                <div class="field">
+                    <label for="language">Language</label>
+                    <select class="input" th:field="*{language}" th:aria-invalid="${#fields.hasErrors('language')} ? 'true'" aria-describedby="language-error">
+                        <option value="">The one of your browser</option>
+                        <option th:each="language : ${languages}" th:value="${language}" th:lang="${language.code}" th:text="${language.displayName}">Deutsch</option>
+                    </select>
+                    <p class="error" id="language-error" th:if="${#fields.hasErrors('language')}" th:text="${#fields.errors('language')[0]}">Choose one from the list</p>
+                </div>
                 <div class="button-row"><button class="button" type="submit">Save changes</button></div>
             </form>
         </section>
@@ -47,14 +55,14 @@
                 <span class="badge" th:if="${user.closed}">Closed</span>
             </div>
             <dl class="facts">
-                <div><dt>Role</dt><dd th:text="${user.role.displayName}">User</dd></div>
+                <div><dt>Role</dt><dd th:text="${@texts.of(user.role.displayName)}">User</dd></div>
                 <div th:if="${user.country}"><dt>Country</dt><dd th:text="${@format.label(user.country)}">Bulgaria</dd></div>
                 <div><dt>Joined</dt><dd th:text="${@format.date(user.createdOn)}">9 Dec 2026</dd></div>
                 <div th:if="${user.id == me.id}"><dt>Password</dt><dd><a class="id" th:href="@{/security}">Change password</a></dd></div>
                 <div th:if="${user.id == me.id}"><dt>Leaving</dt><dd><a class="id" th:href="@{/close-account}">Close account</a></dd></div>
                 <div>
                     <dt>User ID</dt>
-                    <dd><button type="button" class="id" th:data-copy="${user.id}" aria-label="Copy the user ID"><span th:text="${user.id}">55b23a12-71a1-4ccd-918d-08b2b09409b0</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span></dd>
+                    <dd><button type="button" class="id" th:data-copy="${user.id}" aria-label="Copy the user ID"><span th:text="${user.id}">55b23a12-71a1-4ccd-918d-08b2b09409b0</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status" data-text="Copied"></span></dd>
                 </div>
             </dl>
         </section>

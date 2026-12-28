@@ -13,10 +13,11 @@ import app.group.model.GroupMember;
 import app.group.repository.BillShareRepository;
 import app.group.repository.GroupBillRepository;
 import app.group.repository.GroupMemberRepository;
+import app.language.Money;
+import app.language.Text;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
 import app.user.model.User;
-import app.web.view.ViewFormat;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -47,18 +48,16 @@ public class GroupNotifier {
     private final GroupMemberRepository memberRepository;
     private final GroupBillRepository billRepository;
     private final BillShareRepository shareRepository;
-    private final ViewFormat format;
 
     @Autowired
     public GroupNotifier(NotificationCentre notificationCentre, NotificationRepository notificationRepository,
                          GroupMemberRepository memberRepository, GroupBillRepository billRepository,
-                         BillShareRepository shareRepository, ViewFormat format) {
+                         BillShareRepository shareRepository) {
         this.notificationCentre = notificationCentre;
         this.notificationRepository = notificationRepository;
         this.memberRepository = memberRepository;
         this.billRepository = billRepository;
         this.shareRepository = shareRepository;
-        this.format = format;
     }
 
     @Async
@@ -69,9 +68,9 @@ public class GroupNotifier {
         // It may have been withdrawn right after that
         memberRepository.findById(event.memberId()).filter(Predicate.not(GroupMember::isJoined)).ifPresent(member ->
                 tell(member.getPerson(), NotificationKind.GROUP_INVITATION,
-                        "%s invites you to %s".formatted(
+                        Text.of("%s invites you to %s",
                                 member.getInvitedBy().getUsername(), member.getGroup().getName()),
-                        "Join it to share bills, or decline the invitation.", linkTo(member)));
+                        Text.of("Join it to share bills, or decline the invitation."), linkTo(member)));
     }
 
     @Async
@@ -94,7 +93,7 @@ public class GroupNotifier {
         boolean joined = event.outcome() == InvitationOutcome.JOINED;
 
         tell(inviter, joined ? NotificationKind.GROUP_JOINED : NotificationKind.GROUP_DECLINED,
-                (joined ? "%s is in %s now" : "%s declined your invitation to %s").formatted(person, group.getName()),
+                Text.of(joined ? "%s is in %s now" : "%s declined your invitation to %s", person, group.getName()),
                 null, linkTo(group));
     }
 
@@ -115,9 +114,9 @@ public class GroupNotifier {
             switch (bill.getKind()) {
                 case BILL -> tellAboutNew(bill, shares);
                 case CASH -> tell(bill.getPaidBy(), NotificationKind.GROUP_SETTLED,
-                        "%s marked your %s in %s as paid".formatted(
+                        Text.of("%s marked your %s in %s as paid",
                                 bill.getAddedBy().getUsername(), amountOf(bill), bill.getGroup().getName()),
-                        "You no longer owe it to them.", linkTo(bill.getGroup()));
+                        Text.of("You no longer owe it to them."), linkTo(bill.getGroup()));
                 case WRITTEN_OFF -> tellAboutLeaving(bill, shares.get(0).getPerson());
                 default -> { }  // The money that arrives is the news
             }
@@ -128,19 +127,21 @@ public class GroupNotifier {
 
         User payer = bill.getPaidBy();
 
-        involvedIn(bill, shares).forEach((person, share) -> {
-            boolean ownPayment = person.getId().equals(payer.getId());
-            String paid = "%s has paid %s".formatted(payer.getUsername(), amountOf(bill));
-            if (ownPayment) {
-                paid = "You have paid " + amountOf(bill);
-            }
+        involvedIn(bill, shares).forEach((person, share) ->
+                tellUnless(bill.getAddedBy(), person, NotificationKind.GROUP_BILL,
+                        Text.of("bill|%s added %s to %s",
+                                bill.getAddedBy().getUsername(), bill.getDescription(), bill.getGroup().getName()),
+                        describe(bill, person.getId().equals(payer.getId()), share), linkTo(bill.getGroup())));
+    }
 
-            tellUnless(bill.getAddedBy(), person, NotificationKind.GROUP_BILL,
-                    "%s added %s to %s".formatted(
-                            bill.getAddedBy().getUsername(), bill.getDescription(), bill.getGroup().getName()),
-                    paid + (share == null ? " for the others." : ". Your share is %s.".formatted(
-                            amountOf(share, bill))), linkTo(bill.getGroup()));
-        });
+    /** @param share null if the one who has paid it did that only for the others */
+    private static Text describe(GroupBill bill, boolean ownPayment, BigDecimal share) {
+        if (share == null) {
+            return Text.of("You have paid %s for the others.", amountOf(bill));
+        }
+        return ownPayment ? Text.of("You have paid %s. Your share is %s.", amountOf(bill), amountOf(share, bill))
+                : Text.of("%s has paid %s. Your share is %s.",
+                        bill.getPaidBy().getUsername(), amountOf(bill), amountOf(share, bill));
     }
 
     /** Whoever has paid it and whoever has a share, with that share or null. */
@@ -167,9 +168,9 @@ public class GroupNotifier {
         boolean owedByThem = bill.getPaidBy().getId().equals(leaving.getId());
 
         tell(owedByThem ? receiver : bill.getPaidBy(), NotificationKind.GROUP_SETTLED,
-                "%s has closed the account and left %s".formatted(leaving.getUsername(), bill.getGroup().getName()),
-                "The %s that %s is written off.".formatted(
-                        amountOf(bill), owedByThem ? "they owed you" : "you owed them"), linkTo(bill.getGroup()));
+                Text.of("%s has closed the account and left %s", leaving.getUsername(), bill.getGroup().getName()),
+                Text.of(owedByThem ? "The %s that they owed you is written off."
+                        : "The %s that you owed them is written off.", amountOf(bill)), linkTo(bill.getGroup()));
     }
 
     @Async
@@ -182,35 +183,35 @@ public class GroupNotifier {
 
         if (bill.getKind() == BillKind.CASH) {
             tell(bill.getPaidBy(), NotificationKind.GROUP_BILL_REMOVED,
-                    "Your %s in %s is no longer marked as paid".formatted(amountOf(bill), group),
-                    "You owe it to %s again.".formatted(event.by().getUsername()), linkTo(bill.getGroup()));
+                    Text.of("Your %s in %s is no longer marked as paid", amountOf(bill), group),
+                    Text.of("You owe it to %s again.", event.by().getUsername()), linkTo(bill.getGroup()));
             return;
         }
         involvedIn(bill, event.shares()).forEach((person, share) ->
                 tellUnless(event.by(), person, NotificationKind.GROUP_BILL_REMOVED,
-                        "%s removed %s from %s".formatted(event.by().getUsername(), bill.getDescription(), group),
-                        share == null ? "You had paid it for the others."
-                                : "Your share of it was %s.".formatted(amountOf(share, bill)),
+                        Text.of("%s removed %s from %s", event.by().getUsername(), bill.getDescription(), group),
+                        share == null ? Text.of("You had paid it for the others.")
+                                : Text.of("Your share of it was %s.", amountOf(share, bill)),
                         linkTo(bill.getGroup())));
     }
 
     /** @param by who has done it, and knows it already */
-    private void tellUnless(User by, User person, NotificationKind kind, String title, String detail, String link) {
+    private void tellUnless(User by, User person, NotificationKind kind, Text title, Text detail, String link) {
         if (!by.getId().equals(person.getId())) {
             tell(person, kind, title, detail, link);
         }
     }
 
-    private void tell(User person, NotificationKind kind, String title, String detail, String link) {
+    private void tell(User person, NotificationKind kind, Text title, Text detail, String link) {
         notificationCentre.tell(person, kind, title, detail, link, LocalDateTime.now());
     }
 
-    private String amountOf(GroupBill bill) {
+    private static Money amountOf(GroupBill bill) {
         return amountOf(bill.getAmount(), bill);
     }
 
-    private String amountOf(BigDecimal amount, GroupBill bill) {
-        return format.exact(amount, bill.getGroup().getCurrency());
+    private static Money amountOf(BigDecimal amount, GroupBill bill) {
+        return new Money(amount, bill.getGroup().getCurrency());
     }
 
     private static String linkTo(BillGroup group) {

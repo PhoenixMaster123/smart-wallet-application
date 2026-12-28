@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /** One bar of the trend chart: what came in and what went out that week. */
 @Data
@@ -14,8 +15,8 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class WeeklyTotal {
 
-    /** The Monday the week starts on, formatted the way the chart labels it. */
-    private String label;
+    /** The Monday the week starts on. */
+    private LocalDate start;
 
     private BigDecimal moneyIn;
 

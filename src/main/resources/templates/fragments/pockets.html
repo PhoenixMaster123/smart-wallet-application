@@ -13,14 +13,14 @@
 <!--/* What is in it, and how much of the target that is */-->
 <th:block th:fragment="amounts(pocket, currency)">
     <p class="wallet-balance num" style="--length: 7" th:style="|--length: ${#strings.length(@format.money(pocket.balance, currency))}|"><span th:text="${@format.major(pocket.balance, currency)}">€140</span><span class="minor" th:text="${@format.minor(pocket.balance, currency)}">.00</span></p>
-    <p class="muted" th:if="${pocket.targetAmount != null}" th:text="|${pocket.percent}% of ${@format.money(pocket.targetAmount, currency)}|">23% of €600.00</p>
-    <p class="muted" th:if="${pocket.targetAmount == null and pocket.targetDate != null}" th:text="|Until ${@format.date(pocket.targetDate)}|">Until 1 Jun 2027</p>
+    <p class="muted" th:if="${pocket.targetAmount != null}" th:text="${@texts.of('%s%% of %s', pocket.percent, @format.money(pocket.targetAmount, currency))}">23% of €600.00</p>
+    <p class="muted" th:if="${pocket.targetAmount == null and pocket.targetDate != null}" th:text="${@texts.of('Until %s', @format.date(pocket.targetDate))}">Until 1 Jun 2027</p>
 </th:block>
 
-<th:block th:fragment="missing(pocket, currency, today)" th:with="date=${pocket.targetDate}, late=${pocket.targetDate != null and pocket.targetDate.isBefore(today)}, perMonth=${pocket.getNeededPerMonth(today)}">
+<th:block th:fragment="missing(pocket, currency, today)" th:with="date=${pocket.targetDate}, late=${pocket.targetDate != null and pocket.targetDate.isBefore(today)}, perMonth=${pocket.getNeededPerMonth(today)}, left=${@format.money(pocket.missing, currency)}">
     <p class="hint" th:if="${pocket.reached}">You have reached your target.</p>
     <p class="hint" th:if="${pocket.missing.signum() > 0}"
-       th:text="|${@format.money(pocket.missing, currency)} to go${date == null ? '' : (late ? '. You wanted it by ' : ' by ') + @format.date(date)}${perMonth == null ? '' : ', or ' + @format.money(perMonth, currency) + ' a month'}.|">€460.00 to go by 1 Jun 2027, or €92.00 a month.</p>
+       th:text="${date == null ? @texts.of('%s to go.', left) : (late ? @texts.of('%s to go. You wanted it by %s.', left, @format.date(date)) : (perMonth == null ? @texts.of('%s to go by %s.', left, @format.date(date)) : @texts.of('%s to go by %s, or %s a month.', left, @format.date(date), @format.money(perMonth, currency))))}">€460.00 to go by 1 Jun 2027, or €92.00 a month.</p>
 </th:block>
 
 <!--/* Who has added how much. Its owner has a button for each of the others.
@@ -29,24 +29,24 @@
     th:with="owner=${shared.pocket.owner.username}, own=${shared.pocket.owner.id == reader}, takenOut=${shared.pocket.takenOut}">
     <li>
         <span th:replace="~{fragments/parts :: avatar(${owner}, null)}"></span>
-        <span class="row-text"><strong th:text="${own} ? 'You' : ${owner}">You</strong></span>
+        <span class="row-text"><strong th:text="${own ? @texts.of('You') : owner}">You</strong></span>
         <strong class="num" th:text="${@format.money(shared.addedByOwner, currency)}">€30.00</strong>
     </li>
     <li th:each="member : ${shared.members}" th:with="name=${member.person.username}, left=${@format.money(member.remaining, currency)}, partly=${member.used and member.hasMoney()}">
         <span th:replace="~{fragments/parts :: avatar(${name}, null)}"></span>
         <span class="row-text">
-            <strong th:text="${member.person.id == reader} ? 'You' : ${name}">maria_k</strong>
+            <strong th:text="${member.person.id == reader ? @texts.of('You') : name}">maria_k</strong>
             <span th:if="${member.invited}">Invited</span>
-            <span th:if="${member.gone}" th:text="|Has left${partly ? ', ' + left + ' still in it' : ''}|">Has left</span>
-            <span th:if="${member.joined and member.used}" th:text="${partly} ? |${left} still in it| : 'All of it was used'">€3.00 still in it</span>
+            <span th:if="${member.gone}" th:text="${partly ? @texts.of('Has left, %s still in it', left) : @texts.of('Has left')}">Has left</span>
+            <span th:if="${member.joined and member.used}" th:text="${partly ? @texts.of('%s still in it', left) : @texts.of('All of it was used')}">€3.00 still in it</span>
         </span>
         <strong class="num" th:unless="${member.invited and member.added.signum() == 0}" th:text="${@format.money(member.added, currency)}">€5.00</strong>
         <button class="icon-button" type="button" th:if="${own and (!member.gone or member.hasMoney())}" th:data-open="|remove-${member.id}|"
-                th:aria-label="${member.invited ? 'Withdraw the invitation to ' + name : (member.gone ? 'Give ' + name + ' their money back' : 'Remove ' + name)}"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
+                th:aria-label="${@texts.of(member.invited ? 'Withdraw the invitation to %s' : (member.gone ? 'Give %s their money back' : 'Remove %s'), name)}"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
     </li>
     <li th:if="${takenOut.signum() > 0}">
         <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon('arrow-up-right')}"></svg></span>
-        <span class="row-text"><strong th:text="|Taken out by ${own ? 'you' : owner}|">Taken out by you</strong></span>
+        <span class="row-text"><strong th:text="${own ? @texts.of('Taken out by you') : @texts.of('Taken out by %s', owner)}">Taken out by you</strong></span>
         <strong class="num" th:text="|-${@format.money(takenOut, currency)}|">-€30.00</strong>
     </li>
 </ul>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Groups', 'transfers', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Groups')}, 'transfers', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -12,13 +12,13 @@
         <div class="rows">
             <div class="row row-ask" th:each="invitation : ${invitations}" th:id="${invitation.id}" th:with="group=${invitation.group}">
                 <span th:replace="~{fragments/parts :: avatar(${group.name}, null)}"></span>
-                <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="|${invitation.invitedBy.username} invites you to share bills.|">maria_k invites you to share bills.</span></span>
+                <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="${@texts.of('%s invites you to share bills.', invitation.invitedBy.username)}">maria_k invites you to share bills.</span></span>
                 <div class="row-actions">
                     <form th:action="@{/groups/{id}/membership(id=${group.id})}" th:method="put">
-                        <button class="button button-small" type="submit" th:aria-label="|Join ${group.name}|">Join</button>
+                        <button class="button button-small" type="submit" th:aria-label="${@texts.of('Join %s', group.name)}">Join</button>
                     </form>
                     <form th:action="@{/groups/{id}/invitation(id=${group.id})}" th:method="delete">
-                        <button class="button button-soft button-small" type="submit" th:aria-label="|Decline the invitation to ${group.name}|">Decline</button>
+                        <button class="button button-soft button-small" type="submit" th:aria-label="${@texts.of('Decline the invitation to %s', group.name)}">Decline</button>
                     </form>
                 </div>
             </div>
@@ -44,10 +44,10 @@
             <div class="rows">
                 <a class="row" th:each="group : ${groups}" th:href="@{/groups/{id}(id=${group.id})}">
                     <span th:replace="~{fragments/parts :: avatar(${group.name}, null)}"></span>
-                    <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="${group.people == 1} ? '1 person' : |${group.people} people|">3 people</span></span>
+                    <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="${group.people == 1 ? @texts.of('1 person') : @texts.of('%s people', group.people)}">3 people</span></span>
                     <span class="row-end">
                         <strong class="num" th:unless="${group.even}" th:classappend="${group.owing} ? '' : 'gain'" th:text="${@format.money(group.balance.abs(), group.currency)}">€20.00</strong>
-                        <span th:text="${group.even} ? 'You are even' : (${group.owing} ? 'You owe' : 'You get back')">You get back</span>
+                        <span th:text="${group.even ? @texts.of('You are even') : (group.owing ? @texts.of('You owe') : @texts.of('You get back'))}">You get back</span>
                     </span>
                 </a>
             </div>
@@ -55,10 +55,10 @@
     </th:block>
 
     <dialog class="dialog" id="new-group" aria-labelledby="new-group-title" th:data-open-now="${rejected.isFor('new-group')} ? 'true'">
-        <div th:replace="~{fragments/forms :: dialog-head('new-group', 'New group')}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head('new-group', ${@texts.of('New group')})}"></div>
         <form class="form" method="post" th:action="@{/groups}" novalidate>
-            <div th:replace="~{fragments/forms :: text('new-group', 'name', 'Name', '', 'Flat, Vienna, dinner', 30)}"></div>
-            <div th:replace="~{fragments/forms :: currency('new-group', 'Currency of its bills', ${currencies}, ${@format.code(ownCurrency)})}"></div>
+            <div th:replace="~{fragments/forms :: text('new-group', 'name', ${@texts.of('Name')}, '', ${@texts.of('Flat, Vienna, dinner')}, 30)}"></div>
+            <div th:replace="~{fragments/forms :: currency('new-group', ${@texts.of('Currency of its bills')}, ${currencies}, ${@format.code(ownCurrency)})}"></div>
             <div class="field">
                 <label for="new-group-people">With (optional)</label>
                 <input class="input" type="text" id="new-group-people" name="people" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas"

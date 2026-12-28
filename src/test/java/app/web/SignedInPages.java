@@ -87,6 +87,13 @@ abstract class SignedInPages {
         return new UserData(account.getId(), account.getUsername(), "", role, true);
     }
 
+    /** What somebody reads on a page, on one line. */
+    protected static String text(String html) {
+        // A balance is set in two sizes
+        return html.replace("<span class=\"minor\">", "").replaceAll("(?s)<(script|style|svg).*?</\\1>", " ")
+                .replaceAll("(?<=\\d)</span>(?=\\.\\d\\d)", "").replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ");
+    }
+
     protected String page(String path, User account) throws Exception {
         return page(path, account, UserRole.USER);
     }

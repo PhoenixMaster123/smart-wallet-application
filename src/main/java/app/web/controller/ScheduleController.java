@@ -1,5 +1,6 @@
 package app.web.controller;
 
+import app.language.Texts;
 import app.request.service.PaymentRequestService;
 import app.schedule.model.Frequency;
 import app.schedule.model.ScheduledTransfer;
@@ -27,7 +28,6 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.util.Locale;
 import java.util.UUID;
 
 @Controller
@@ -80,12 +80,15 @@ public class ScheduleController {
     }
 
     private String describe(ScheduledTransfer transfer) {
-        return "%s goes to %s %s%s.".formatted(
-                format.money(transfer.getAmount(), transfer.getWallet().getCurrency()),
-                transfer.getRecipient().getUsername(),
-                transfer.isRepeating()
-                        ? transfer.getFrequency().getLabel().toLowerCase(Locale.ENGLISH) + ", first on " : "on ",
-                format.date(transfer.getFirstDay()));
+
+        String amount = format.money(transfer.getAmount(), transfer.getWallet().getCurrency());
+        String recipient = transfer.getRecipient().getUsername();
+        String firstDay = format.date(transfer.getFirstDay());
+
+        return transfer.isRepeating()
+                ? Texts.of("%s goes to %s %s, first on %s.", amount, recipient,
+                        Texts.inSentence(transfer.getFrequency().getLabel()), firstDay)
+                : Texts.of("%s goes to %s on %s.", amount, recipient, firstDay);
     }
 
     @PatchMapping("/{id}/paused")
@@ -95,16 +98,16 @@ public class ScheduleController {
             ScheduledTransfer transfer = scheduleService.setPaused(signedIn(userData), id, paused);
             String recipient = transfer.getRecipient().getUsername();
 
-            return paused ? "The transfers to %s are paused.".formatted(recipient)
-                    : "The next transfer to %s is on %s.".formatted(recipient, format.date(transfer.getNextDate()));
+            return paused ? Texts.of("The transfers to %s are paused.", recipient)
+                    : Texts.of("The next transfer to %s is on %s.", recipient, format.date(transfer.getNextDate()));
         });
     }
 
     @DeleteMapping("/{id}")
     public String remove(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                          RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "The transfer to %s is no longer scheduled."
-                .formatted(scheduleService.remove(signedIn(userData), id).getRecipient().getUsername()));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("The transfer to %s is no longer scheduled.",
+                scheduleService.remove(signedIn(userData), id).getRecipient().getUsername()));
     }
 
     private User signedIn(UserData userData) {

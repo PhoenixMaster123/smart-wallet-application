@@ -145,7 +145,7 @@ public class TransferController {
 
             return new ModelAndView("redirect:/transactions/" + transaction.getId());
         } catch (RejectedException e) {
-            bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+            bindingResult.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
 
             return getForm(user, link, getChoices(user, link));
         }

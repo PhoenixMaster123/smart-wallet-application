@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Past plans', 'subscriptions', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Past plans')}, 'subscriptions', ~{::main})}">
 <body>
 <main class="main" id="main">
     <section class="panel">
@@ -9,11 +9,11 @@
                 <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon('crown')}"></svg></span>
                 <span class="row-text">
                     <strong th:text="${subscription.type.displayName}">Premium</strong>
-                    <span th:text="${active ? 'Since ' + @format.date(subscription.createdOn) : @format.date(subscription.createdOn) + ' to ' + @format.date(subscription.expiryOn)}">Since 11 Dec 2026</span>
+                    <span th:text="${active ? @texts.of('Since %s', @format.date(subscription.createdOn)) : @texts.of('From %s to %s', @format.date(subscription.createdOn), @format.date(subscription.expiryOn))}">Since 11 Dec 2026</span>
                 </span>
                 <span class="row-end">
-                    <strong class="num" th:text="${subscription.free} ? 'Free' : |${@format.exact(subscription.price)} ${subscription.period.name() == 'YEARLY' ? 'a year' : 'a month'}|">€19.99 a month</strong>
-                    <span th:text="${active ? 'Current plan' : (subscription.status.name() == 'TERMINATED' ? 'Ended, not paid' : 'Ended')}">Current plan</span>
+                    <strong class="num-text" th:text="${subscription.free ? @texts.of('Free') : @texts.of(subscription.period.name() == 'YEARLY' ? '%s a year' : '%s a month', @format.exact(subscription.price))}">€19.99 a month</strong>
+                    <span th:text="${@texts.of(active ? 'Current plan' : (subscription.status.name() == 'TERMINATED' ? 'Ended, not paid' : 'Ended'))}">Current plan</span>
                 </span>
             </li>
         </ul>

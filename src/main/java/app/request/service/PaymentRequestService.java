@@ -116,7 +116,7 @@ public class PaymentRequestService {
             throw new RejectedException("people", "Enter who pays a share");
         }
         if (names.size() > PEOPLE_PER_BILL) {
-            throw new RejectedException("people", "Split it between at most %d people".formatted(PEOPLE_PER_BILL));
+            throw new RejectedException("people", "Split it between at most %d people", PEOPLE_PER_BILL);
         }
 
         Wallet wallet = getReceivingWallet(requester, form.getWallet());
@@ -131,8 +131,8 @@ public class PaymentRequestService {
 
         List<Split.Share> shares = Split.of(form.getAmount(), names, form.isSharing()).shares();
         if (shares.stream().anyMatch(share -> share.amount().signum() == 0)) {
-            throw new RejectedException("amount", "This is too little to split it between %d people"
-                    .formatted(names.size() + (form.isSharing() ? 1 : 0)));
+            throw new RejectedException("amount", "This is too little to split it between %d people",
+                    names.size() + (form.isSharing() ? 1 : 0));
         }
 
         return IntStream.range(0, payers.size())
@@ -236,7 +236,7 @@ public class PaymentRequestService {
                 () -> new NotFoundException("Request by id " + requestId + " not found"));
 
         if (request.getStatus() != PaymentRequestStatus.OPEN) {
-            throw new RejectedException("This request has already been %s.".formatted(request.getStatus().getWord()));
+            throw new RejectedException(request.getStatus().getRefusal());
         }
         return request;
     }

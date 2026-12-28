@@ -3,6 +3,7 @@ package app.report.service;
 import app.analytics.model.WeeklyChart;
 import app.analytics.service.AnalyticsService;
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.report.model.CountShare;
 import app.report.model.CurrencyShare;
 import app.report.model.DayTotal;
@@ -115,12 +116,13 @@ public class ReportService {
                 && !total.day().isBefore(from) && total.day().isBefore(to)));
     }
 
+    /** Whom a payment was for is none of the business of a report. */
     private static List<CountShare> reasons(List<DayTotal> failed) {
         Map<String, Long> reasons = failed.stream()
                 .collect(Collectors.groupingBy(DayTotal::failureReason, Collectors.summingLong(DayTotal::count)));
 
         return reasons.entrySet().stream()
-                .map(reason -> CountShare.of(reason.getKey(), reason.getValue(), count(failed)))
+                .map(reason -> CountShare.of(Texts.reason(reason.getKey(), null), reason.getValue(), count(failed)))
                 .sorted(Comparator.comparing(CountShare::count).reversed().thenComparing(CountShare::name))
                 .limit(REASONS_SHOWN)
                 .toList();

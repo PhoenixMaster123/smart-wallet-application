@@ -151,8 +151,8 @@ public class UserService implements UserDetailsService {
         }
         if (!user.isActive()) {
             // That the account is deactivated is only for its owner to know
-            throw new RejectedException(field, "Payments with %s are not possible at the moment."
-                    .formatted(user.getUsername()));
+            throw new RejectedException(field, "Payments with %s are not possible at the moment.",
+                    user.getUsername());
         }
 
         return user;
@@ -191,6 +191,7 @@ public class UserService implements UserDetailsService {
         user.setLastName(editProfileRequest.getLastName());
         user.setEmail(editProfileRequest.getEmail());
         user.setProfilePicture(editProfileRequest.getProfilePicture());
+        user.setLanguage(editProfileRequest.getLanguage());
 
         try {
             userRepository.save(user);

@@ -8,6 +8,7 @@ import app.card.model.Shop;
 import app.card.service.BlockedShopService;
 import app.card.service.CardService;
 import app.card.service.RecurringPaymentService;
+import app.language.Texts;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
 import app.schedule.model.Frequency;
@@ -103,8 +104,7 @@ public class CardController {
         modelAndView.addObject("chargedBy", recurring.stream().collect(Collectors.groupingBy(
                 payment -> payment.getCard().getId(),
                 Collectors.mapping(payment -> payment.getShop().getDisplayName(),
-                        Collectors.collectingAndThen(Collectors.toCollection(TreeSet::new),
-                                names -> String.join(", ", names))))));
+                        Collectors.collectingAndThen(Collectors.toCollection(TreeSet::new), List::copyOf)))));
         modelAndView.addObject("colours", CardColour.values());
         // Another one each time, so cards can be told apart without choosing
         modelAndView.addObject("nextColour", CardColour.values()[cards.size() % CardColour.values().length].name());
@@ -116,7 +116,7 @@ public class CardController {
     public String create(@Valid CardRequest cardRequest, BindingResult bindingResult,
                          @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submit("new-card", bindingResult, redirectAttributes, PAGE, () ->
-                "%s is ready to use.".formatted(
+                Texts.of("%s is ready to use.",
                         cardService.create(signedIn(userData), cardRequest).getName()));
     }
 
@@ -133,7 +133,7 @@ public class CardController {
     public String setFrozen(@PathVariable UUID id, @RequestParam boolean frozen,
                             @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () ->
-                (frozen ? "%s is frozen. It declines every payment." : "%s can be used again.").formatted(
+                Texts.of(frozen ? "%s is frozen. It declines every payment." : "%s can be used again.",
                         cardService.setFrozen(signedIn(userData), id, frozen).getName()));
     }
 
@@ -144,7 +144,7 @@ public class CardController {
         return dialogForms.submit("limit-" + id, bindingResult, redirectAttributes, PAGE, () -> {
             Card card = cardService.setLimit(signedIn(userData), id, cardLimitRequest.getLimit());
 
-            return "%s can pay up to %s a month.".formatted(card.getName(),
+            return Texts.of("%s can pay up to %s a month.", card.getName(),
                     format.money(card.getMonthlyLimit(), card.getWallet().getCurrency()));
         });
     }
@@ -153,7 +153,7 @@ public class CardController {
     public String removeLimit(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                               RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () ->
-                "%s has no monthly limit any more.".formatted(
+                Texts.of("%s has no monthly limit any more.",
                         cardService.setLimit(signedIn(userData), id, null).getName()));
     }
 
@@ -161,7 +161,7 @@ public class CardController {
     public String delete(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                          RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () ->
-                "%s is deleted.".formatted(cardService.delete(signedIn(userData), id).getName()));
+                Texts.of("%s is deleted.", cardService.delete(signedIn(userData), id).getName()));
     }
 
     private User signedIn(UserData userData) {

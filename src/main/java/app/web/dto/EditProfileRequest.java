@@ -1,5 +1,6 @@
 package app.web.dto;
 
+import app.language.Language;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -27,4 +28,7 @@ public class EditProfileRequest {
     @URL(protocol = "https", message = "Enter a full link that starts with https://")
     @Size(max = 255, message = "This link is too long. Use one with at most 255 characters.")
     private String profilePicture;
+
+    /** Null for the one that the browser asks for. */
+    private Language language;
 }

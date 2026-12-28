@@ -75,7 +75,8 @@ public class SharedWalletService {
 
         // Looked up after that, so a form that is sent twice at once does not open two
         walletService.lockAllOf(user);
-        requireNoOther(user, "open");
+        requireNoOther(user, "You already have a wallet for two: %s. Close it before you open another one.",
+                "You already have a wallet for two: %s. Leave it before you open another one.");
 
         User person = userService.getOther(user, form.getUsername().strip(), "username");
         Wallet wallet = walletService.create(user, form.getNickname().strip(), form.getCurrency());
@@ -91,12 +92,12 @@ public class SharedWalletService {
         User person = userService.getOther(user, username.strip(), "username");
 
         wallet.getOther(user.getId()).ifPresent(other -> {
-            throw new RejectedException("username", "Only two people can share a wallet, and %s is in it."
-                    .formatted(other.getUsername()));
+            throw new RejectedException("username", "Only two people can share a wallet, and %s is in it.",
+                    other.getUsername());
         });
         if (wallet.getInvited() != null) {
-            throw new RejectedException("username", "%s is invited already. Take that back first."
-                    .formatted(wallet.getInvited().getUsername()));
+            throw new RejectedException("username", "%s is invited already. Take that back first.",
+                    wallet.getInvited().getUsername());
         }
         return invite(wallet, person);
     }
@@ -117,7 +118,7 @@ public class SharedWalletService {
         Wallet wallet = lockShared(user, walletId);
 
         wallet.getOther(user.getId()).ifPresent(other -> {
-            throw new RejectedException("%s is in it already.".formatted(other.getUsername()));
+            throw new RejectedException(null, "%s is in it already.", other.getUsername());
         });
         if (wallet.getInvited() == null) {
             throw new RejectedException("Nobody is invited.");
@@ -136,7 +137,8 @@ public class SharedWalletService {
             return wallet;
         }
         requireInvited(wallet, person);
-        requireNoOther(person, "join");
+        requireNoOther(person, "You already have a wallet for two: %s. Close it before you join another one.",
+                "You already have a wallet for two: %s. Leave it before you join another one.");
 
         wallet.setPartner(person);
         wallet.setPartnerSince(LocalDateTime.now());
@@ -172,12 +174,12 @@ public class SharedWalletService {
         endWhatUsesIt(person, walletId);
 
         if (shown == null || shown.compareTo(wallet.getBalance()) != 0) {
-            throw new RejectedException("The balance of %s has changed. Look at it again before you leave."
-                    .formatted(wallet.getNickname()));
+            throw new RejectedException(null, "The balance of %s has changed. Look at it again before you leave.",
+                    wallet.getNickname());
         }
         if (wallet.hasMoney() && wallet.getOther(person.getId()).isEmpty()) {
-            throw new RejectedException("There is still money in %s. Move it to another wallet first."
-                    .formatted(wallet.getNickname()));
+            throw new RejectedException(null, "There is still money in %s. Move it to another wallet first.",
+                    wallet.getNickname());
         }
         return leave(wallet, person);
     }
@@ -266,11 +268,14 @@ public class SharedWalletService {
         return walletRepository.findByOwnerUsername(person.getUsername()).stream();
     }
 
-    private void requireNoOther(User person, String action) {
+    /**
+     * @param alone  the reason if nobody else is in the other one
+     * @param shared the reason if somebody is
+     */
+    private void requireNoOther(User person, String alone, String shared) {
         walletRepository.findSharedOf(person.getId()).ifPresent(wallet -> {
-            throw new RejectedException("You already have a wallet for two: %s. %s it before you %s another one."
-                    .formatted(wallet.getNickname(),
-                            wallet.getOther(person.getId()).isPresent() ? "Leave" : "Close", action));
+            throw new RejectedException(null, wallet.getOther(person.getId()).isPresent() ? shared : alone,
+                    wallet.getNickname());
         });
     }
 

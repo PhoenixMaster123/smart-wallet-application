@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Activity', 'transactions', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Activity')}, 'transactions', ~{::main})}">
 <body>
 <main class="main" id="main">
     <div class="finder">
@@ -14,7 +14,7 @@
             <nav class="segments" aria-label="Direction">
                 <a th:href="@{/transactions} + ${filter.with('type', null)}" th:aria-current="${filter.type == null} ? 'true'">All</a>
                 <a th:each="type : ${T(app.transaction.model.TransactionType).values()}" th:href="@{/transactions} + ${filter.with('type', type)}"
-                   th:aria-current="${filter.type == type} ? 'true'" th:text="${type.label}">Money in</a>
+                   th:aria-current="${filter.type == type} ? 'true'" th:text="${@texts.of(type.label)}">Money in</a>
             </nav>
             <details class="menu" th:each="menu : ${menus}">
                 <summary class="chip" th:classappend="${menu.current != null} ? 'chip-on'"><span th:text="${menu.label}">Any time</span><svg th:replace="~{fragments/parts :: icon('chevron-down')}"></svg></summary>
@@ -30,7 +30,7 @@
 
     <section class="panel" th:unless="${days.isEmpty()}">
         <div class="panel-head">
-            <p class="muted" th:text="${total == 1} ? '1 transaction' : |${total} transactions|">23 transactions</p>
+            <p class="muted" th:text="${total == 1 ? @texts.of('1 transaction') : @texts.of('%s transactions', total)}">23 transactions</p>
             <a th:href="@{/transactions/statement} + ${filter.toQuery()}">Download CSV</a>
         </div>
 
@@ -43,7 +43,7 @@
 
         <nav class="pages" aria-label="Pages" th:if="${pages > 1}">
             <a class="button button-soft button-small" th:if="${page > 1}" th:href="@{/transactions} + ${filter.with('page', page - 1)}">Newer</a>
-            <span class="muted" th:text="|Page ${page} of ${pages}|">Page 1 of 2</span>
+            <span class="muted" th:text="${@texts.of('Page %s of %s', page, pages)}">Page 1 of 2</span>
             <a class="button button-soft button-small" th:if="${page < pages}" th:href="@{/transactions} + ${filter.with('page', page + 1)}">Older</a>
         </nav>
     </section>

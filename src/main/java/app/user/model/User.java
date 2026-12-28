@@ -1,5 +1,6 @@
 package app.user.model;
 
+import app.language.Language;
 import app.subscription.model.Subscription;
 import app.subscription.model.SubscriptionType;
 import app.wallet.model.Wallet;
@@ -19,6 +20,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -60,6 +63,12 @@ public class User {
 
     @Enumerated(EnumType.STRING)
     private Country country;
+
+    /** The one that somebody has chosen. Null if they get the pages in the language that their browser asks for. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 20)
+    private Language language;
 
     private boolean active;
 

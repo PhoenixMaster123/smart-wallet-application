@@ -1,5 +1,6 @@
 package app.web.controller;
 
+import app.language.Texts;
 import app.pocket.model.Pocket;
 import app.pocket.model.PocketMember;
 import app.pocket.service.SharedPocketService;
@@ -56,7 +57,7 @@ public class SharedPocketController {
             PocketMember member = sharedPocketService.invite(
                     signedIn(userData), id, invitationRequest.getUsername());
 
-            return "%s is invited to %s.".formatted(member.getPerson().getUsername(), member.getPocket().getName());
+            return Texts.of("%s is invited to %s.", member.getPerson().getUsername(), member.getPocket().getName());
         });
     }
 
@@ -73,10 +74,11 @@ public class SharedPocketController {
         String returned = money(member.getRemaining(), member.getPocket());
 
         return switch (member.getStatus()) {
-            case INVITED -> "The invitation to %s is withdrawn.".formatted(person);
-            case JOINED -> "%s no longer saves with you.%s".formatted(person,
-                    member.hasMoney() ? " %s went back to them.".formatted(returned) : "");
-            case LEFT -> "%s went back to %s.".formatted(returned, person);
+            case INVITED -> Texts.of("The invitation to %s is withdrawn.", person);
+            case JOINED -> member.hasMoney()
+                    ? Texts.of("%s no longer saves with you. %s went back to them.", person, returned)
+                    : Texts.of("%s no longer saves with you.", person);
+            case LEFT -> Texts.of("%s went back to %s.", returned, person);
         };
     }
 
@@ -88,21 +90,21 @@ public class SharedPocketController {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
             Pocket pocket = sharedPocketService.join(signedIn(userData), id).getPocket();
 
-            return "You save for %s with %s now.".formatted(pocket.getName(), pocket.getOwner().getUsername());
+            return Texts.of("You save for %s with %s now.", pocket.getName(), pocket.getOwner().getUsername());
         });
     }
 
     @DeleteMapping("/membership")
     public String leave(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                         RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "You have left %s.".formatted(
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("You have left %s.",
                 sharedPocketService.leave(signedIn(userData), id).getPocket().getName()));
     }
 
     @DeleteMapping("/invitation")
     public String decline(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                           RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "You declined the invitation to %s.".formatted(
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("You declined the invitation to %s.",
                 sharedPocketService.decline(signedIn(userData), id).getPocket().getName()));
     }
 
@@ -113,7 +115,7 @@ public class SharedPocketController {
         return dialogForms.submit("add-" + id, bindingResult, redirectAttributes, PAGE, () -> {
             Pocket pocket = sharedPocketService.add(signedIn(userData), id, contributionRequest);
 
-            return "%s added to %s.".formatted(money(contributionRequest.getAmount(), pocket), pocket.getName());
+            return Texts.of("%s added to %s.", money(contributionRequest.getAmount(), pocket), pocket.getName());
         });
     }
 

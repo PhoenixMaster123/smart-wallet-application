@@ -132,6 +132,7 @@ public class AccountClosingService {
         user.setLastName(null);
         user.setEmail(null);
         user.setProfilePicture(null);
+        user.setLanguage(null);
         user.setCountry(null);
         user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         user.setRole(UserRole.USER);

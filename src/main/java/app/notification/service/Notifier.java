@@ -25,6 +25,9 @@ import app.event.ShopCharged;
 import app.event.TargetReached;
 import app.event.TransactionRecorded;
 import app.exchange.model.RateAlert;
+import app.exchange.service.ExchangeRates;
+import app.language.Money;
+import app.language.Text;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
 import app.pocket.model.PocketMember;
@@ -45,7 +48,6 @@ import app.transaction.model.TransactionStatus;
 import app.transaction.model.TransactionType;
 import app.transaction.service.TransactionService;
 import app.user.model.User;
-import app.web.view.ViewFormat;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -54,8 +56,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -85,14 +88,13 @@ public class Notifier {
     private final PocketMemberRepository memberRepository;
     private final PlanRenewalService renewalService;
     private final KnownBrowserRepository browserRepository;
-    private final ViewFormat format;
 
     @Autowired
     public Notifier(NotificationCentre notificationCentre, NotificationRepository notificationRepository,
                     TransactionService transactionService, PaymentRequestRepository requestRepository,
                     BudgetService budgetService, PocketRepository pocketRepository,
                     PocketMemberRepository memberRepository, PlanRenewalService renewalService,
-                    KnownBrowserRepository browserRepository, ViewFormat format) {
+                    KnownBrowserRepository browserRepository) {
         this.notificationCentre = notificationCentre;
         this.notificationRepository = notificationRepository;
         this.transactionService = transactionService;
@@ -102,7 +104,6 @@ public class Notifier {
         this.memberRepository = memberRepository;
         this.renewalService = renewalService;
         this.browserRepository = browserRepository;
-        this.format = format;
     }
 
     /** What the other one does with a wallet for two is told by the {@link WalletNotifier}. */
@@ -118,16 +119,16 @@ public class Notifier {
             if (succeeded && transaction.getCategory() == TransactionCategory.TRANSFER
                     && transaction.getMadeBy() == null) {
                 tell(transaction, NotificationKind.MONEY_RECEIVED,
-                        "%s sent you %s".formatted(transaction.getCounterparty(), amountOf(transaction)),
+                        Text.of("%s sent you %s", transaction.getCounterparty(), amountOf(transaction)),
                         quote(transaction.getNote()));
             }
         } else if (succeeded) {
             budgetService.getChanges(transaction).forEach(change -> tell(transaction, change));
         } else if (transaction.getCard() != null) {
             tell(transaction, NotificationKind.CARD_DECLINED,
-                    "Your card %s was declined".formatted(transaction.getCard().name()),
-                    "%s at %s. %s.".formatted(amountOf(transaction), transaction.getCounterparty(),
-                            transaction.getFailureReason()));
+                    Text.of("Your card %s was declined", transaction.getCard().name()),
+                    Text.of("%s at %s. %s.", amountOf(transaction), transaction.getCounterparty(),
+                            reasonOf(transaction)));
         }
     }
 
@@ -140,12 +141,12 @@ public class Notifier {
 
         if (payment.getStatus() == TransactionStatus.SUCCEEDED) {
             tell(payment, NotificationKind.SCHEDULE_PAID,
-                    "%s went to %s as scheduled".formatted(amountOf(payment), payment.getCounterparty()),
+                    Text.of("%s went to %s as scheduled", amountOf(payment), payment.getCounterparty()),
                     quote(payment.getNote()));
         } else {
             tell(payment, NotificationKind.SCHEDULE_FAILED,
-                    "%s to %s could not be sent as scheduled".formatted(amountOf(payment), payment.getCounterparty()),
-                    payment.getFailureReason());
+                    Text.of("%s to %s could not be sent as scheduled", amountOf(payment), payment.getCounterparty()),
+                    reasonOf(payment));
         }
     }
 
@@ -158,9 +159,9 @@ public class Notifier {
         Transaction payment = transactionService.getById(event.transactionId());
 
         tell(payment, NotificationKind.SHOP_CHARGED,
-                "%s has charged %s".formatted(payment.getCounterparty(), amountOf(payment)),
-                "Your card %s has paid it, like %s.".formatted(
-                        payment.getCard().name(), event.frequency().getLabel().toLowerCase(Locale.ENGLISH)));
+                Text.of("%s has charged %s", payment.getCounterparty(), amountOf(payment)),
+                Text.of("Your card %s has paid it, like %s.",
+                        payment.getCard().name(), Text.inSentence(event.frequency().getLabel())));
     }
 
     /** Money that only moves to one's own pocket is no news, unless it did not. */
@@ -172,8 +173,8 @@ public class Notifier {
         Transaction movement = transactionService.getById(event.transactionId());
 
         tell(movement, NotificationKind.SAVING_FAILED,
-                "%s could not be put into %s".formatted(amountOf(movement), movement.getCounterparty()),
-                movement.getFailureReason());
+                Text.of("%s could not be put into %s", amountOf(movement), movement.getCounterparty()),
+                reasonOf(movement));
     }
 
     @Async
@@ -186,14 +187,13 @@ public class Notifier {
 
         if (payment.getStatus() == TransactionStatus.SUCCEEDED) {
             tell(payment, NotificationKind.EXCHANGE_DONE,
-                    "%s was exchanged for %s".formatted(
-                            amountOf(payment), format.exact(got.amount(), got.currency())),
-                    "The rate got to %s.".formatted(
-                            format.rate(got.rate(), payment.getCurrency(), got.currency())));
+                    Text.of("%s was exchanged for %s", amountOf(payment), new Money(got.amount(), got.currency())),
+                    Text.of("The rate got to 1 %s = %s %s.",
+                            payment.getCurrency(), ExchangeRates.shorten(got.rate()), got.currency()));
         } else {
             tell(payment, NotificationKind.EXCHANGE_FAILED,
-                    "%s could not be exchanged for %s".formatted(amountOf(payment), got.currency()),
-                    "%s. It is not tried again.".formatted(payment.getFailureReason()));
+                    Text.of("%s could not be exchanged for %s", amountOf(payment), got.currency()),
+                    Text.of("%s. It is not tried again.", reasonOf(payment)));
         }
     }
 
@@ -205,9 +205,9 @@ public class Notifier {
         // It may have been closed right after that
         pocketRepository.findById(event.pocketId()).ifPresent(pocket ->
                 tell(pocket.getOwner(), NotificationKind.TARGET_REACHED,
-                        "%s has reached its target".formatted(pocket.getName()),
-                        "You have the %s you wanted. Nothing more goes in by itself.".formatted(
-                                format.exact(pocket.getTargetAmount(), pocket.getWallet().getCurrency())),
+                        Text.of("%s has reached its target", pocket.getName()),
+                        Text.of("You have the %s you wanted. Nothing more goes in by itself.",
+                                new Money(pocket.getTargetAmount(), pocket.getWallet().getCurrency())),
                         POCKETS_LINK, LocalDateTime.now()));
     }
 
@@ -219,8 +219,8 @@ public class Notifier {
         // It may have been withdrawn right after that
         memberRepository.findById(event.memberId()).filter(PocketMember::isInvited).ifPresent(member ->
                 tell(member.getPerson(), NotificationKind.POCKET_INVITATION,
-                        "%s invites you to save for %s".formatted(ownerOf(member), nameOf(member)),
-                        "Join, or decline the invitation.", linkTo(member), LocalDateTime.now()));
+                        Text.of("%s invites you to save for %s", ownerOf(member), nameOf(member)),
+                        Text.of("Join, or decline the invitation."), linkTo(member), LocalDateTime.now()));
     }
 
     @Async
@@ -237,10 +237,10 @@ public class Notifier {
 
         switch (event.outcome()) {
             case JOINED -> tell(owner, NotificationKind.POCKET_JOINED,
-                    "%s saves for %s with you now".formatted(person, nameOf(member)), null,
+                    Text.of("%s saves for %s with you now", person, nameOf(member)), null,
                     POCKETS_LINK, LocalDateTime.now());
             case DECLINED -> tell(owner, NotificationKind.POCKET_DECLINED,
-                    "%s declined your invitation to %s".formatted(person, nameOf(member)), null,
+                    Text.of("%s declined your invitation to %s", person, nameOf(member)), null,
                     POCKETS_LINK, LocalDateTime.now());
             default -> { }  // Whoever has withdrawn it knows that
         }
@@ -254,9 +254,9 @@ public class Notifier {
         PocketMember member = event.member();
 
         tell(member.getPocket().getOwner(), NotificationKind.POCKET_LEFT,
-                "%s no longer saves for %s".formatted(member.getPerson().getUsername(), nameOf(member)),
-                member.hasMoney() ? "%s of theirs is still in it. They get it back when you close it."
-                        .formatted(remainingOf(member)) : null,
+                Text.of("%s no longer saves for %s", member.getPerson().getUsername(), nameOf(member)),
+                member.hasMoney() ? Text.of("%s of theirs is still in it. They get it back when you close it.",
+                        remainingOf(member)) : null,
                 POCKETS_LINK, LocalDateTime.now());
     }
 
@@ -269,9 +269,8 @@ public class Notifier {
         PocketMember member = event.member();
 
         tell(member.getPerson(), NotificationKind.POCKET_USED,
-                "%s has taken %s out of %s".formatted(ownerOf(member),
-                        format.exact(event.amount(), member.getPocket().getWallet().getCurrency()), nameOf(member)),
-                "%s of yours is still in it.".formatted(remainingOf(member)), POCKETS_LINK, LocalDateTime.now());
+                Text.of("%s has taken %s out of %s", ownerOf(member), moneyIn(member, event.amount()), nameOf(member)),
+                Text.of("%s of yours is still in it.", remainingOf(member)), POCKETS_LINK, LocalDateTime.now());
     }
 
     private static String ownerOf(PocketMember member) {
@@ -282,8 +281,12 @@ public class Notifier {
         return member.getPocket().getName();
     }
 
-    private String remainingOf(PocketMember member) {
-        return format.exact(member.getRemaining(), member.getPocket().getWallet().getCurrency());
+    private static Money remainingOf(PocketMember member) {
+        return moneyIn(member, member.getRemaining());
+    }
+
+    private static Money moneyIn(PocketMember member, BigDecimal amount) {
+        return new Money(amount, member.getPocket().getWallet().getCurrency());
     }
 
     private static String linkTo(PocketMember member) {
@@ -298,10 +301,10 @@ public class Notifier {
         ScheduledTransfer transfer = event.transfer();
 
         tell(transfer.getOwner(), NotificationKind.SCHEDULE_ENDED,
-                "%s to %s is no longer scheduled".formatted(
-                        format.exact(transfer.getAmount(), transfer.getWallet().getCurrency()),
+                Text.of("%s to %s is no longer scheduled",
+                        new Money(transfer.getAmount(), transfer.getWallet().getCurrency()),
                         transfer.getRecipient().getUsername()),
-                "They have closed their account.", SCHEDULES_LINK, LocalDateTime.now());
+                Text.of("They have closed their account."), SCHEDULES_LINK, LocalDateTime.now());
     }
 
     @Async
@@ -312,7 +315,7 @@ public class Notifier {
         PaymentRequest request = getRequest(event.requestId());
 
         tell(request.getPayer(), NotificationKind.REQUEST_RECEIVED,
-                "%s asks you for %s".formatted(request.getRequester().getUsername(), amountOf(request)),
+                Text.of("%s asks you for %s", request.getRequester().getUsername(), amountOf(request)),
                 quote(request.getNote()), linkTo(request), request.getCreatedOn());
     }
 
@@ -329,7 +332,7 @@ public class Notifier {
         // If it was paid, the money that arrives is the news
         if (request.getStatus() == PaymentRequestStatus.DECLINED) {
             tell(request.getRequester(), NotificationKind.REQUEST_DECLINED,
-                    "%s declined your request for %s".formatted(request.getPayer().getUsername(), amountOf(request)),
+                    Text.of("%s declined your request for %s", request.getPayer().getUsername(), amountOf(request)),
                     quote(request.getNote()), linkTo(request), request.getAnsweredOn());
         }
     }
@@ -341,29 +344,28 @@ public class Notifier {
 
         Subscription plan = renewalService.getById(event.subscriptionId());
         String name = plan.getType().getDisplayName();
-        String day = format.date(plan.getExpiryOn());
+        LocalDate day = plan.getExpiryOn().toLocalDate();
 
         if (plan.isRenewalAllowed()) {
-            tell(plan, NotificationKind.PLAN_DUE, "Your %s plan renews on %s".formatted(name, day),
+            tell(plan, NotificationKind.PLAN_DUE, Text.of("Your %s plan renews on %s", name, day),
                     describe(renewalService.getNextPayment(plan)));
         } else {
-            tell(plan, NotificationKind.PLAN_DUE, "Your %s plan ends on %s".formatted(name, day),
-                    "You have the %s plan from then on. Turn on the renewal to keep %s.".formatted(
+            tell(plan, NotificationKind.PLAN_DUE, Text.of("Your %s plan ends on %s", name, day),
+                    Text.of("You have the %s plan from then on. Turn on the renewal to keep %s.",
                             SubscriptionType.DEFAULT.getDisplayName(), name));
         }
     }
 
-    private String describe(NextPayment payment) {
+    private static Text describe(NextPayment payment) {
 
-        String problem = "";
+        String sentence = "%s will be taken from %s.";
         if (payment.isFrozen()) {
-            problem = " It is still frozen.";
+            sentence = "%s will be taken from %s. It is still frozen.";
         } else if (!payment.isCovered()) {
-            problem = " There is not enough in it yet.";
+            sentence = "%s will be taken from %s. There is not enough in it yet.";
         }
 
-        return "%s will be taken from %s.%s".formatted(
-                format.exact(payment.price()), payment.wallet().getNickname(), problem);
+        return Text.of(sentence, new Money(payment.price(), ExchangeRates.EURO), payment.wallet().getNickname());
     }
 
     @Async
@@ -375,9 +377,9 @@ public class Notifier {
         Transaction payment = transactionService.getById(event.transactionId());
 
         tell(payment, NotificationKind.PLAN_RENEWED,
-                "Your %s plan goes on until %s".formatted(
-                        plan.getType().getDisplayName(), format.date(plan.getExpiryOn())),
-                "%s was paid for it.".formatted(amountOf(payment)));
+                Text.of("Your %s plan goes on until %s",
+                        plan.getType().getDisplayName(), plan.getExpiryOn().toLocalDate()),
+                Text.of("%s was paid for it.", amountOf(payment)));
     }
 
     @Async
@@ -386,15 +388,15 @@ public class Notifier {
     public void on(PlanEnded event) {
 
         Subscription plan = renewalService.getById(event.subscriptionId());
-        String title = "Your %s plan has ended".formatted(plan.getType().getDisplayName());
-        String now = "You have the %s plan now.".formatted(SubscriptionType.DEFAULT.getDisplayName());
+        Text title = Text.of("Your %s plan has ended", plan.getType().getDisplayName());
+        String now = SubscriptionType.DEFAULT.getDisplayName();
 
         if (event.transactionId() == null) {
-            tell(plan, NotificationKind.PLAN_ENDED, title, now);
+            tell(plan, NotificationKind.PLAN_ENDED, title, Text.of("You have the %s plan now.", now));
         } else {
             Transaction payment = transactionService.getById(event.transactionId());
-            tell(plan, NotificationKind.PLAN_UNPAID, title, "%s could not be paid: %s. %s".formatted(
-                    amountOf(payment), payment.getFailureReason(), now));
+            tell(plan, NotificationKind.PLAN_UNPAID, title, Text.of(
+                    "%s could not be paid: %s. You have the %s plan now.", amountOf(payment), reasonOf(payment), now));
         }
     }
 
@@ -405,8 +407,9 @@ public class Notifier {
 
         KnownBrowser browser = browserRepository.findById(event.browserId()).orElseThrow();
 
-        tell(browser.getOwner(), NotificationKind.NEW_BROWSER, "New login with %s".formatted(browser.getName()),
-                "If that was not you, change your password.", SECURITY_LINK, browser.getLastLogin());
+        tell(browser.getOwner(), NotificationKind.NEW_BROWSER,
+                Text.of("New login with %s", event.browser().getLabel()),
+                Text.of("If that was not you, change your password."), SECURITY_LINK, browser.getLastLogin());
     }
 
     private PaymentRequest getRequest(UUID id) {
@@ -423,10 +426,10 @@ public class Notifier {
         RateAlert alert = event.alert();
 
         tell(alert.getOwner(), NotificationKind.RATE_REACHED,
-                "1 %s is %s %s now".formatted(
-                        alert.getFromCurrency(), format.rate(event.rate()), alert.getToCurrency()),
-                "You wanted to know when it %s to %s.".formatted(
-                        alert.isRising() ? "rises" : "falls", format.exactRate(alert.getTarget())),
+                Text.of("1 %s is %s %s now",
+                        alert.getFromCurrency(), ExchangeRates.shorten(event.rate()), alert.getToCurrency()),
+                Text.of(alert.isRising() ? "You wanted to know when it rises to %s."
+                        : "You wanted to know when it falls to %s.", alert.getTarget()),
                 RATES_LINK, LocalDateTime.now());
     }
 
@@ -444,14 +447,15 @@ public class Notifier {
             return;
         }
 
-        String name = budget.getName().toLowerCase(Locale.ENGLISH);
+        Text name = Text.inSentence(budget.getName());
         boolean close = news == NotificationKind.BUDGET_CLOSE;
 
         tell(payment.getOwner(), news,
-                close ? "You have used %d%% of your budget for %s".formatted(budget.getPercent(), name)
-                        : "Your budget for %s is used up".formatted(name),
-                (close ? "%s of %s left this month" : "You have spent %s of %s this month").formatted(
-                        format.exact(close ? budget.getLeft() : budget.spent()), format.exact(budget.limit())),
+                close ? Text.of("You have used %d%% of your budget for %s", budget.getPercent(), name)
+                        : Text.of("Your budget for %s is used up", name),
+                Text.of(close ? "%s of %s left this month" : "You have spent %s of %s this month",
+                        new Money(close ? budget.getLeft() : budget.spent(), ExchangeRates.EURO),
+                        new Money(budget.limit(), ExchangeRates.EURO)),
                 BUDGETS_LINK, payment.getCreatedOn());
     }
 
@@ -463,28 +467,32 @@ public class Notifier {
         };
     }
 
-    private void tell(Transaction about, NotificationKind kind, String title, String detail) {
+    private void tell(Transaction about, NotificationKind kind, Text title, Text detail) {
         tell(about.getOwner(), kind, title, detail, PAYMENT_LINK.formatted(about.getId()), about.getCreatedOn());
     }
 
-    private void tell(Subscription plan, NotificationKind kind, String title, String detail) {
+    private void tell(Subscription plan, NotificationKind kind, Text title, Text detail) {
         tell(plan.getOwner(), kind, title, detail, PLANS_LINK, LocalDateTime.now());
     }
 
-    private void tell(User owner, NotificationKind kind, String title, String detail, String link,
+    private void tell(User owner, NotificationKind kind, Text title, Text detail, String link,
                       LocalDateTime createdOn) {
         notificationCentre.tell(owner, kind, title, detail, link, createdOn);
     }
 
-    private String amountOf(Transaction transaction) {
-        return format.exact(transaction.getAmount(), transaction.getCurrency());
+    private static Money amountOf(Transaction transaction) {
+        return new Money(transaction.getAmount(), transaction.getCurrency());
     }
 
-    private String amountOf(PaymentRequest request) {
-        return format.exact(request.getAmount(), request.getWallet().getCurrency());
+    private static Money amountOf(PaymentRequest request) {
+        return new Money(request.getAmount(), request.getWallet().getCurrency());
     }
 
-    private static String quote(String note) {
-        return note == null ? null : "“%s”".formatted(note);
+    private static Text reasonOf(Transaction failed) {
+        return Text.reason(failed.getFailureReason(), failed.getCounterparty());
+    }
+
+    private static Text quote(String note) {
+        return note == null ? null : Text.of("“%s”", note);
     }
 }

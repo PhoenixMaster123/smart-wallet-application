@@ -61,11 +61,11 @@ public class DialogForms {
             } catch (RejectedException e) {
                 if (e.getField() == null) {
                     // The dialog may not even be there anymore
-                    redirect.addFlashAttribute(PROBLEM, e.getMessage());
+                    redirect.addFlashAttribute(PROBLEM, e.getLocalizedMessage());
 
                     return "redirect:" + page;
                 }
-                form.rejectValue(e.getField(), "rejected", e.getMessage());
+                form.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
             }
         }
         redirect.addFlashAttribute(REJECTED, RejectedForm.of(dialog, form, messageSource));
@@ -87,7 +87,7 @@ public class DialogForms {
         try {
             return "redirect:" + action.get();
         } catch (RejectedException e) {
-            redirect.addFlashAttribute(PROBLEM, e.getMessage());
+            redirect.addFlashAttribute(PROBLEM, e.getLocalizedMessage());
 
             return "redirect:" + page;
         }

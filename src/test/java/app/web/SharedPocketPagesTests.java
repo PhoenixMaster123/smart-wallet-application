@@ -144,13 +144,6 @@ class SharedPocketPagesTests extends SignedInPages {
         return text(page("/pockets", person));
     }
 
-    /** What somebody reads there, on one line. */
-    private static String text(String html) {
-        // A balance is set in two sizes
-        return html.replace("<span class=\"minor\">", "").replaceAll("(?s)<(script|style|svg).*?</\\1>", " ")
-                .replaceAll("(?<=\\d)</span>(?=\\.\\d\\d)", "").replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ");
-    }
-
     /* ----------------------------------------------------------- invitations */
 
     @Test
@@ -282,7 +275,7 @@ class SharedPocketPagesTests extends SignedInPages {
             assertThat(sent.getType()).isEqualTo(TransactionType.WITHDRAWAL);
             assertThat(sent.getCategory()).isEqualTo(TransactionCategory.TRANSFER);
             assertThat(sent.getCounterparty()).isEqualTo("anna2026");
-            assertThat(sent.getNote()).isEqualTo("For Holiday");
+            assertThat(sent.getNote()).isEqualTo("Holiday");
         });
         assertThat(movements(anna).subList(0, 2)).extracting(Transaction::getCategory, Transaction::getType,
                         Transaction::getCounterparty, movement -> movement.getAmount().toPlainString())
@@ -511,7 +504,7 @@ class SharedPocketPagesTests extends SignedInPages {
         assertThat(movements(clara)).first().satisfies(back -> {
             assertThat(back.getCategory()).isEqualTo(TransactionCategory.TRANSFER);
             assertThat(back.getCounterparty()).isEqualTo("anna2026");
-            assertThat(back.getNote()).isEqualTo("From Holiday");
+            assertThat(back.getNote()).isEqualTo("Holiday");
         });
         assertThat(pockets(boris)).doesNotContain("Holiday");
         assertThat(pocketService.getAll(anna.getId())).isEmpty();

@@ -3,6 +3,7 @@ package app.web.controller;
 import app.exception.RejectedException;
 import app.exchange.model.ExchangeOrder;
 import app.exchange.service.ExchangeOrderService;
+import app.language.Texts;
 import app.security.UserData;
 import app.user.service.UserService;
 import app.web.DialogForms;
@@ -56,7 +57,7 @@ public class ExchangeOrderController {
             ExchangeOrder order = orderService.create(
                     userService.getById(userData.getUserId()), exchangeOrderRequest);
 
-            return "%s will be exchanged when %s.".formatted(amountOf(order), format.exactRate(order.getTarget(),
+            return Texts.of("%s will be exchanged when %s.", amountOf(order), format.exactRate(order.getTarget(),
                     order.getFromWallet().getCurrency(), order.getToWallet().getCurrency()));
         });
     }
@@ -66,7 +67,7 @@ public class ExchangeOrderController {
                          @RequestParam(required = false) UUID to, @RequestParam(required = false) String days,
                          @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, ExchangeController.addressWith(from, to, days), () ->
-                "%s will not be exchanged.".formatted(
+                Texts.of("%s will not be exchanged.",
                         amountOf(orderService.cancel(userService.getById(userData.getUserId()), id))));
     }
 

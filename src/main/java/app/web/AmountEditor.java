@@ -1,5 +1,7 @@
 package app.web;
 
+import app.language.Language;
+
 import java.beans.PropertyEditorSupport;
 import java.math.BigDecimal;
 import java.util.regex.Pattern;
@@ -28,6 +30,6 @@ public class AmountEditor extends PropertyEditorSupport {
 
     @Override
     public String getAsText() {
-        return getValue() == null ? "" : ((BigDecimal) getValue()).toPlainString();
+        return getValue() == null ? "" : Language.current().typed((BigDecimal) getValue());
     }
 }
