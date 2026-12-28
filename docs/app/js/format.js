@@ -1,9 +1,9 @@
 // How the pages write money, names and dates: app.web.view.ViewFormat in
 // JavaScript, so an amount reads the same in the demo as in the application.
 
-import { hidesAmounts } from './store.js?v=2.33.0';
-import { shorten } from './rates.js?v=2.33.0';
-import { LANGUAGES, language, t } from './texts.js?v=2.33.0';
+import { hidesAmounts } from './store.js?v=2.33.1';
+import { shorten } from './rates.js?v=2.33.1';
+import { LANGUAGES, language, t } from './texts.js?v=2.33.1';
 
 const { currencyLast, months } = LANGUAGES[language];
 

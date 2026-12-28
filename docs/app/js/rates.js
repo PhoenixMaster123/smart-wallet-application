@@ -1,7 +1,7 @@
 // ExchangeRates of the application in JavaScript. Amounts are converted as whole
 // cents and with whole numbers as rates, so no part of a cent gets lost on the way.
 
-import { language } from './texts.js?v=2.33.0';
+import { language } from './texts.js?v=2.33.1';
 
 /** The day the rates are from. */
 export const RATES_DATE = '2026-12-24T00:00:00';

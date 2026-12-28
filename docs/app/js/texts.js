@@ -32,7 +32,7 @@ export function preferredLanguage() {
 
 /** The other pages of a visit find the texts in the storage, so none of them has to wait for the network. */
 async function load(code) {
-  const address = `texts/${code}.json?v=2.33.0`;
+  const address = `texts/${code}.json?v=2.33.1`;
   try {
     const texts = kept(address) ?? await (await fetch(address)).text();
     const translations = new Map(Object.entries(JSON.parse(texts)));

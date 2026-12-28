@@ -2,10 +2,10 @@
 // week or every month. Like the scheduled transfers, it is put aside when a
 // page opens, because there is nobody else to do it here.
 
-import { charge, decline, persist, rows } from './store.js?v=2.33.0';
-import { dateAt, dayOf, lastComingDay, nextAfter, reachProblem } from './dates.js?v=2.33.0';
-import { nextSaving, pocketsOf, progressOf, purpose, putIn } from './pockets.js?v=2.33.0';
-import { t } from './texts.js?v=2.33.0';
+import { charge, decline, persist, rows } from './store.js?v=2.33.1';
+import { dateAt, dayOf, lastComingDay, nextAfter, reachProblem } from './dates.js?v=2.33.1';
+import { nextSaving, pocketsOf, progressOf, purpose, putIn } from './pockets.js?v=2.33.1';
+import { t } from './texts.js?v=2.33.1';
 
 /** Nobody waits longer than thirty years for something. */
 const MOST_DATES = 53 * 30;

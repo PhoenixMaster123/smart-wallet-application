@@ -42,6 +42,8 @@ import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -190,16 +192,60 @@ class AccountClosingTests extends CommittedChanges {
         assertThat(recurringService.getAll(dora.getId())).isEmpty();
     }
 
+    private Wallet openDollars(User user) {
+        LocalDateTime now = LocalDateTime.now();
+        return walletRepository.save(Wallet.builder().owner(user).nickname("Dollars")
+                .status(WalletStatus.ACTIVE).balance(BigDecimal.ZERO).currency(Currency.getInstance("USD"))
+                .createdOn(now).updatedOn(now).build());
+    }
+
+    /** An exchange whose rate is good enough by now. */
+    private UUID waitFor(Wallet dollars) {
+        User owner = dollars.getOwner();
+        Wallet euros = walletRepository.findById(walletOf(owner)).orElseThrow();
+        return orderRepository.save(ExchangeOrder.builder().owner(owner).fromWallet(euros).toWallet(dollars)
+                .amount(BigDecimal.ONE).target(BigDecimal.ONE).createdOn(LocalDateTime.now()).build()).getId();
+    }
+
+    @Test
+    @DisplayName("An exchange that is being made is finished first, and then the account closes")
+    void whenTheAccountClosesDuringAnExchange_thenItWaitsForIt() throws Exception {
+        UUID order = waitFor(openDollars(dora));
+        waitFor(openDollars(emil));
+        spendEverything(dora);
+
+        CompletableFuture<Boolean> closing = transactions.execute(exchange -> {
+            orderRepository.findWithLockById(order).orElseThrow();
+            CompletableFuture<Boolean> later = CompletableFuture.supplyAsync(() -> close(dora));
+            assertThatThrownBy(() -> later.get(400, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            orderService.carryOut(order);
+            return later;
+        });
+
+        assertThat(closing.get(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(isClosed(dora)).isTrue();
+        assertThat(orderService.getWaiting(dora.getId())).isEmpty();
+        assertThat(orderService.getWaiting(emil.getId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("An exchange that was ordered while the account was closing does not stay behind")
+    void whenAnExchangeIsOrderedAMomentBefore_thenItIsCancelledAsWell() {
+        Wallet dollars = openDollars(dora);
+
+        transactions.executeWithoutResult(closing -> {
+            assertThat(orderService.getWaiting(dora.getId())).isEmpty();
+            CompletableFuture.runAsync(() -> waitFor(dollars)).join();
+            orderService.cancelAllOf(dora.getId());
+        });
+
+        assertThat(orderService.getWaiting(dora.getId())).isEmpty();
+    }
+
     @RepeatedTest(5)
     @DisplayName("An exchange that has waited is locked before its wallets here as well")
     void whenAWaitingExchangeIsMadeAtTheSameMoment_thenBothGetAnAnswer() throws Exception {
-        LocalDateTime now = LocalDateTime.now();
-        Wallet euros = walletRepository.findById(walletOf(dora)).orElseThrow();
-        Wallet dollars = walletRepository.save(Wallet.builder().owner(dora).nickname("Dollars")
-                .status(WalletStatus.ACTIVE).balance(BigDecimal.ZERO).currency(Currency.getInstance("USD"))
-                .createdOn(now).updatedOn(now).build());
-        UUID order = orderRepository.save(ExchangeOrder.builder().owner(dora).fromWallet(euros).toWallet(dollars)
-                .amount(BigDecimal.ONE).target(BigDecimal.ONE).createdOn(now).build()).getId();
+        UUID order = waitFor(openDollars(dora));
         spendEverything(dora);
 
         assertThat(atOnce(List.of(() -> close(dora), () -> {
