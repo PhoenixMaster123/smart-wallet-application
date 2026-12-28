@@ -1,10 +1,10 @@
 // RateAlertService of the application: who wants to know when an exchange rate
 // gets somewhere. An alert is deleted when its owner is told.
 
-import { nowIso, persist, rows, uuid } from './store.js?v=2.32.0';
-import { rateOf } from './rates.js?v=2.32.0';
-import { rateNumber } from './format.js?v=2.32.0';
-import { tell } from './notifications.js?v=2.32.0';
+import { nowIso, persist, rows, uuid } from './store.js?v=2.33.0';
+import { rateOf, shorten } from './rates.js?v=2.33.0';
+import { tell } from './notifications.js?v=2.33.0';
+import { said, t } from './texts.js?v=2.33.0';
 
 const LIMIT = 10;
 
@@ -16,15 +16,15 @@ export function alertsOf(user) {
 /** RateAlertRequest: what is wrong with a rate, or null. */
 export function rateProblem(text) {
   if (text === '') {
-    return 'Enter a rate';
+    return t('Enter a rate');
   }
   if (!/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(text)) {
-    return 'Enter a rate like 1.0695';
+    return t('Enter a rate like 1.0695');
   }
   if (Number(text.replace(',', '.')) <= 0) {
-    return 'Enter a rate above zero';
+    return t('Enter a rate above zero');
   }
-  return /^\d{0,6}([.,]\d{0,6})?$/.test(text) ? null : 'Enter a rate like 1.0695, with at most six decimals';
+  return /^\d{0,6}([.,]\d{0,6})?$/.test(text) ? null : t('Enter a rate like 1.0695, with at most six decimals');
 }
 
 /** Waits for the rate to rise or to fall, whichever takes it there from where it is now. */
@@ -33,15 +33,15 @@ export function createAlert(user, from, to, target) {
   const refused = (error) => ({ field: 'rate', error });
 
   // The page shows fewer digits than there are
-  if (target === now || target === Number(rateNumber(now))) {
-    return refused('That is the rate right now');
+  if (target === now || target === shorten(now)) {
+    return refused(t('That is the rate right now'));
   }
   const existing = alertsOf(user);
   if (existing.some((alert) => alert.from === from && alert.to === to && alert.target === target)) {
-    return refused('You will be told about this one already');
+    return refused(t('You will be told about this one already'));
   }
   if (existing.length >= LIMIT) {
-    return refused(`You can have ${LIMIT} alerts. Delete one of them first.`);
+    return refused(t('You can have %d alerts. Delete one of them first.', LIMIT));
   }
 
   const alert = { id: uuid(), ownerId: user.id, from, to, target, rising: target > now, createdOn: nowIso() };
@@ -64,8 +64,8 @@ export function deleteAlert(user, id) {
 export function reachAlerts(user) {
   alertsOf(user).forEach((alert) => {
     tell(user.id, 'RATE_REACHED', alert.id, {
-      title: `1 ${alert.from} is ${rateNumber(alert.target)} ${alert.to} now`,
-      detail: `You wanted to know when it ${alert.rising ? 'rises' : 'falls'} to ${alert.target}.`,
+      title: said('1 %s is %s %s now', alert.from, { rate: shorten(alert.target) }, alert.to),
+      detail: said(alert.rising ? 'You wanted to know when it rises to %s.' : 'You wanted to know when it falls to %s.', { rate: alert.target }),
       link: 'exchange.html',
     });
     remove(alert);

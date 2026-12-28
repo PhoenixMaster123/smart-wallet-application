@@ -1,7 +1,8 @@
 // GroupLedger of the application: who has paid what for whom in a group, and
 // what everybody gets back or owes.
 
-import { nowIso, persist, rows, uuid } from './store.js?v=2.32.0';
+import { nowIso, persist, rows, uuid } from './store.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -11,11 +12,11 @@ export const billsIn = (groupId) => rows('bills').filter((bill) => bill.groupId 
 
 /** BillKind: what an entry of a group stands for. All but the first one settle what somebody owes somebody else. */
 export const BILL_KINDS = {
-  BILL: { label: 'Paid', icon: 'receipt-text' },
+  BILL: { label: t('Paid'), icon: 'receipt-text' },
   // Through the application, so there is a payment for it that cannot be taken back
-  PAID: { label: 'Settled', icon: 'circle-check' },
-  CASH: { label: 'Marked as paid', icon: 'coins' },
-  WRITTEN_OFF: { label: 'Written off', icon: 'ban' },
+  PAID: { label: t('Settled'), icon: 'circle-check' },
+  CASH: { label: t('Marked as paid'), icon: 'coins' },
+  WRITTEN_OFF: { label: t('Written off'), icon: 'ban' },
 };
 
 /** What somebody gets back in a group, or owes if it is negative: what they have paid, without their shares. */

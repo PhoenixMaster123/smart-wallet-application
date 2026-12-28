@@ -9,9 +9,9 @@
 //
 // Nothing here reaches a server: there is no backend behind GitHub Pages.
 
-import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.32.0';
-import { convert, quote, rateOf } from './rates.js?v=2.32.0';
-import { divide } from './split.js?v=2.32.0';
+import { dayOf, localIso, nextAfter, periodAfter } from './dates.js?v=2.33.0';
+import { convert, quote, rateOf } from './rates.js?v=2.33.0';
+import { divide } from './split.js?v=2.33.0';
 
 export const SMART_WALLET_IDENTIFIER = 'SMART WALLET PLATFORM';
 
@@ -60,7 +60,7 @@ export const SEED_USERS = [
     createdOn: '2025-01-08T21:39:00',
     updatedOn: '2025-01-08T21:39:00',
     // Where they are logged in besides the browser of the visitor
-    devices: [{ id: 'phone', browser: 'Safari on iPhone', phone: true, since: minutesAgo(47), lastUsed: minutesAgo(12) }],
+    devices: [{ id: 'phone', name: 'Safari', system: 'iPhone', phone: true, since: minutesAgo(47), lastUsed: minutesAgo(12) }],
   },
   {
     id: 'b7e2d0a4-6c19-4f53-8a7b-2e9f4c6d1a85',
@@ -492,7 +492,7 @@ function buildRegistry() {
       const purpose = {
         description: `Transfer ${person.username} <> ${owner.username} (${event.amount.toFixed(2)} EUR)`,
         category: 'TRANSFER',
-        note: `For ${pocket.name}`,
+        note: pocket.name,
       };
       record(walletFor(person.username), moment, 'WITHDRAWAL', event.amount, { ...purpose, counterparty: owner.username });
       record(wallets.find((wallet) => wallet.id === pocket.walletId), moment, 'DEPOSIT', event.amount,
@@ -623,7 +623,7 @@ function buildGroups() {
         id: idOf(3, bills), groupId: group.id, kind: inCashTo ? 'CASH' : 'BILL',
         payerId: person(paidBy), adderId: person(inCashTo ?? paidBy), description: description ?? shop ?? null, amount,
         paidOn: moment, createdOn: moment,
-        transactionId: shop ? SEED_TRANSACTIONS.find((t) => t.counterparty === shop && t.createdOn === moment).id : null,
+        transactionId: shop ? SEED_TRANSACTIONS.find((tx) => tx.counterparty === shop && tx.createdOn === moment).id : null,
         shares: divide(amount, inCashTo ? [inCashTo] : [paidBy, ...others], false).shares
           .map((share) => ({ personId: person(share.person), amount: share.amount })),
       });
@@ -673,8 +673,8 @@ export const SEED_SCHEDULES = [
     firstDay,
     nextDate: paid ? nextAfter(transfer.frequency, firstDay, firstDay) : firstDay,
     paused: false,
-    paymentId: paid ? SEED_TRANSACTIONS.find((t) => t.ownerId === owner.id && t.counterparty === to
-      && t.amount === transfer.amount && t.createdOn.startsWith(firstDay)).id : null,
+    paymentId: paid ? SEED_TRANSACTIONS.find((tx) => tx.ownerId === owner.id && tx.counterparty === to
+      && tx.amount === transfer.amount && tx.createdOn.startsWith(firstDay)).id : null,
     createdOn: localIso(at(30 - index, 9, 0)),
   };
 });
@@ -695,7 +695,7 @@ export const SEED_RECURRING = [
     frequency,
     firstDay: dayOf(first),
     nextDate: nextAfter(frequency, dayOf(first), dayOf(last)),
-    paymentId: SEED_TRANSACTIONS.find((t) => t.counterparty === name && t.createdOn === localIso(last)).id,
+    paymentId: SEED_TRANSACTIONS.find((tx) => tx.counterparty === name && tx.createdOn === localIso(last)).id,
     createdOn: localIso(first),
   };
 });

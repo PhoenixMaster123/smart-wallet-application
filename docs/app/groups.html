@@ -8,23 +8,24 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
 <script type="module" blocking="render">
-  import { currentUser, leaveNotice, mainWalletOf, otherUsers, refresh } from './js/store.js?v=2.32.0';
+  import { currentUser, leaveNotice, mainWalletOf, otherUsers, refresh } from './js/store.js?v=2.33.0';
   import {
     page, html, avatar, dialog, textField, currencyField, people, nameProblem, paymentTabs, accountsHint, empty, problemWith,
     onSubmit, open,
-  } from './js/ui.js?v=2.32.0';
-  import { money } from './js/format.js?v=2.32.0';
-  import { peopleAround } from './js/activity.js?v=2.32.0';
-  import { countToPay } from './js/requests.js?v=2.32.0';
-  import { createGroup, declineGroup, groupInvitationsOf, groupsOf, joinGroup } from './js/groups.js?v=2.32.0';
+  } from './js/ui.js?v=2.33.0';
+  import { money } from './js/format.js?v=2.33.0';
+  import { peopleAround } from './js/activity.js?v=2.33.0';
+  import { countToPay } from './js/requests.js?v=2.33.0';
+  import { createGroup, declineGroup, groupInvitationsOf, groupsOf, joinGroup } from './js/groups.js?v=2.33.0';
+  import { t } from './js/texts.js?v=2.33.0';
 
   const groupPage = ({ id }) => `group.html?id=${encodeURIComponent(id)}`;
   const own = (group) => html`<input type="hidden" name="group" value="${group.id}">`;
@@ -32,10 +33,10 @@
   const invitation = ({ member, group, inviter }) => html`
           <div class="row row-ask" id="${member.id}">
             ${avatar(group.name)}
-            <span class="row-text"><strong>${group.name}</strong><span>${inviter.username} invites you to share bills.</span></span>
+            <span class="row-text"><strong>${group.name}</strong><span>${t('%s invites you to share bills.', inviter.username)}</span></span>
             <div class="row-actions">
-              <form data-do="join">${own(group)}<button class="button button-small" type="submit" aria-label="Join ${group.name}">Join</button></form>
-              <form data-do="decline">${own(group)}<button class="button button-soft button-small" type="submit" aria-label="Decline the invitation to ${group.name}">Decline</button></form>
+              <form data-do="join">${own(group)}<button class="button button-small" type="submit" aria-label="${t('Join %s', group.name)}">Join</button></form>
+              <form data-do="decline">${own(group)}<button class="button button-soft button-small" type="submit" aria-label="${t('Decline the invitation to %s', group.name)}">Decline</button></form>
             </div>
           </div>`;
 
@@ -44,15 +45,15 @@
     return html`
             <a class="row" href="${groupPage(group)}">
               ${avatar(name)}
-              <span class="row-text"><strong>${name}</strong><span>${group.people === 1 ? '1 person' : `${group.people} people`}</span></span>
+              <span class="row-text"><strong>${name}</strong><span>${group.people === 1 ? t('1 person') : t('%s people', group.people)}</span></span>
               <span class="row-end">
                 ${balance !== 0 && html`<strong class="num${balance > 0 && ' gain'}">${money(Math.abs(balance), currency)}</strong>`}
-                <span>${balance === 0 ? 'You are even' : balance < 0 ? 'You owe' : 'You get back'}</span>
+                <span>${balance === 0 ? t('You are even') : balance < 0 ? t('You owe') : t('You get back')}</span>
               </span>
             </a>`;
   }
 
-  page('Groups', 'transfers', (user) => {
+  page(t('Groups'), 'transfers', (user) => {
     const groups = groupsOf(user);
     const invitations = groupInvitationsOf(user);
     const newGroup = html`<button class="button" type="button" data-open="new-group">New group</button>`;
@@ -65,18 +66,18 @@
           <div class="rows">${invitations.map(invitation)}</div>
           <p class="hint">Everybody in it sees the payments, who takes part in them and who owes how much.</p>
         </section>`}
-      ${groups.length === 0 ? html`<section class="panel">${empty('users', 'No groups yet',
-        'A flat, a journey, a dinner: everybody adds what they have paid, and the group works out who owes whom how much.', newGroup)}</section>` : html`
+      ${groups.length === 0 ? html`<section class="panel">${empty('users', t('No groups yet'),
+        t('A flat, a journey, a dinner: everybody adds what they have paid, and the group works out who owes whom how much.'), newGroup)}</section>` : html`
         <div class="button-row">${newGroup}</div>
         <section class="panel" aria-labelledby="your-groups">
           <div class="panel-head"><h2 id="your-groups">Your groups</h2></div>
           <div class="rows">${groups.map(row)}</div>
         </section>`}
 
-      ${dialog('new-group', 'New group', html`
+      ${dialog('new-group', t('New group'), html`
         <form class="form" data-do="create" novalidate>
-          ${textField('new-group', 'name', 'Name', '', 'Flat, Vienna, dinner', 30)}
-          ${currencyField('new-group', 'Currency of its bills', mainWalletOf(user.id).currency)}
+          ${textField('new-group', 'name', t('Name'), '', t('Flat, Vienna, dinner'), 30)}
+          ${currencyField('new-group', t('Currency of its bills'), mainWalletOf(user.id).currency)}
           <div class="field">
             <label for="new-group-people">With (optional)</label>
             <input class="input" type="text" id="new-group-people" name="people" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usernames, with commas">
@@ -88,13 +89,10 @@
         </form>`)}`;
   });
 
-  const invitedText = (count) => (count === 0 ? 'Invite those who share bills with you.'
-    : count === 1 ? '1 person is invited.' : `${count} people are invited.`);
-
   onSubmit({
     // The checks of GroupRequest, then GroupService.create.
     create({ name, currency, people: typed }) {
-      const problem = nameProblem(name, 'Give the group a name');
+      const problem = nameProblem(name, t('Give the group a name'));
       if (problem) {
         return { name: problem };
       }
@@ -102,7 +100,8 @@
       if (error) {
         return { [field]: error };
       }
-      leaveNotice(`${group.name} is ready. ${invitedText(invited)}`);
+      leaveNotice(invited === 0 ? t('%s is ready. Invite those who share bills with you.', group.name)
+        : t(invited === 1 ? '%s is ready. %d person is invited.' : '%s is ready. %d people are invited.', group.name, invited));
       return open(groupPage(group));
     },
     join({ group: groupId }) {
@@ -110,17 +109,17 @@
       if (error) {
         return problemWith(error);
       }
-      leaveNotice(`You are in ${group.name} now.`);
+      leaveNotice(t('You are in %s now.', group.name));
       return open(groupPage(group));
     },
     decline({ group: groupId }) {
       const { group, error } = declineGroup(currentUser(), groupId);
-      return error ? problemWith(error) : refresh(`You declined the invitation to ${group.name}.`);
+      return error ? problemWith(error) : refresh(t('You declined the invitation to %s.', group.name));
     },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.32.0" defer></script>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

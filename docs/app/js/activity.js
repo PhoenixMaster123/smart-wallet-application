@@ -1,22 +1,23 @@
 // What the activity page works with: TransactionFilter, TransactionPeriod,
 // TransactionSearch and Statement of the application, in JavaScript.
 
-import { accountNamed, countedFor, transactionsOf, walletsOf, CATEGORIES } from './store.js?v=2.32.0';
-import { movementOf } from './ui.js?v=2.32.0';
-import { time } from './format.js?v=2.32.0';
+import { accountNamed, countedFor, transactionsOf, walletsOf, CATEGORIES } from './store.js?v=2.33.0';
+import { movementOf } from './ui.js?v=2.33.0';
+import { time } from './format.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
 
-export const TYPES = { DEPOSIT: 'Money in', WITHDRAWAL: 'Money out' };
-export const STATUSES = { SUCCEEDED: 'Completed', FAILED: 'Failed' };
-export const CATEGORY_LABELS = Object.fromEntries(Object.entries(CATEGORIES).map(([name, { label }]) => [name, label]));
+export const TYPES = { DEPOSIT: t('Money in'), WITHDRAWAL: t('Money out') };
+export const STATUSES = { SUCCEEDED: t('payments|Completed'), FAILED: t('payments|Failed') };
+export const CATEGORY_LABELS = Object.fromEntries(Object.entries(CATEGORIES).map(([name, { label }]) => [name, t(label)]));
 
 /** Each from its first day up to the first one that is no longer part of it. */
 const PERIODS = {
-  DAYS_30: ['Last 30 days', (y, m, d) => [new Date(y, m, d - 29), new Date(y, m, d + 1)]],
-  DAYS_90: ['Last 90 days', (y, m, d) => [new Date(y, m, d - 89), new Date(y, m, d + 1)]],
-  THIS_MONTH: ['This month', (y, m, d) => [new Date(y, m, 1), new Date(y, m, d + 1)]],
-  LAST_MONTH: ['Last month', (y, m) => [new Date(y, m - 1, 1), new Date(y, m, 1)]],
-  THIS_YEAR: ['This year', (y, m, d) => [new Date(y, 0, 1), new Date(y, m, d + 1)]],
-  LAST_YEAR: ['Last year', (y) => [new Date(y - 1, 0, 1), new Date(y, 0, 1)]],
+  DAYS_30: [t('Last 30 days'), (y, m, d) => [new Date(y, m, d - 29), new Date(y, m, d + 1)]],
+  DAYS_90: [t('Last 90 days'), (y, m, d) => [new Date(y, m, d - 89), new Date(y, m, d + 1)]],
+  THIS_MONTH: [t('This month'), (y, m, d) => [new Date(y, m, 1), new Date(y, m, d + 1)]],
+  LAST_MONTH: [t('Last month'), (y, m) => [new Date(y, m - 1, 1), new Date(y, m, 1)]],
+  THIS_YEAR: [t('This year'), (y, m, d) => [new Date(y, 0, 1), new Date(y, m, d + 1)]],
+  LAST_YEAR: [t('Last year'), (y) => [new Date(y - 1, 0, 1), new Date(y, 0, 1)]],
 };
 
 export const PERIOD_LABELS = Object.fromEntries(Object.entries(PERIODS).map(([name, [label]]) => [name, label]));
@@ -44,8 +45,8 @@ export function linkWith(filter, part, value) {
 /** Looks for the text where a row in the feed shows it: in names, notes and amounts, and in who has made it. */
 function mentions(row, text) {
   const wanted = text.toLowerCase();
-  const places = [row.title, row.note, row.madeBy, CATEGORY_LABELS[row.chosenCategory], ...(row.person ? [] : [row.action, row.description])];
-  if (places.some((place) => (place ?? '').toLowerCase().includes(wanted))) {
+  const places = [row.title, row.note, row.madeBy, CATEGORY_LABELS[row.chosenCategory], !row.person && row.action, !row.counterparty && row.description];
+  if (places.some((place) => (place || '').toLowerCase().includes(wanted))) {
     return true;
   }
   if (!/^\d{1,12}([.,]\d{1,2})?$/.test(text)) {
@@ -135,10 +136,13 @@ export function statement(user, rows) {
   const names = Object.fromEntries(walletsOf(user.id).map((wallet) => [wallet.id, wallet.nickname]));
   const lines = rows.map((row) => [
     row.createdOn.slice(0, 10), time(row.createdOn), text(row.title), text(row.action), text(row.note),
-    (row.incoming ? row.amount : -row.amount).toFixed(2), row.currency, STATUSES[row.status], text(row.failureReason),
+    (row.incoming ? row.amount : -row.amount).toFixed(2), row.currency, row.failed ? t('Failed') : t('Completed'), text(row.failureReason),
     row.balanceLeft.toFixed(2), text(names[row.walletId]), row.id,
     text(CATEGORY_LABELS[countedFor(row)]), text(row.madeBy),
   ].join(','));
-  return `\uFEFF${['Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category,By',
-    ...lines].join('\r\n')}\r\n`;
+  const header = [
+    t('Date'), t('Time'), t('Name'), t('Type'), t('Note'), t('Amount'), t('Currency'), t('Status'), t('Reason'),
+    t('Balance after'), t('Wallet'), t('Transaction ID'), t('Category'), t('payment|By'),
+  ].join(',');
+  return `\uFEFF${[header, ...lines].join('\r\n')}\r\n`;
 }

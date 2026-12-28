@@ -4,11 +4,13 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.32.0';
-import { SEEN_UNTIL } from './seed.js?v=2.32.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.32.0';
-import { date, exact, rateText } from './format.js?v=2.32.0';
-import { FREQUENCIES } from './schedules.js?v=2.32.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.33.0';
+import { SEEN_UNTIL } from './seed.js?v=2.33.0';
+import { budgetChanges, nameOf } from './budgets.js?v=2.33.0';
+import { labelOf } from './devices.js?v=2.33.0';
+import { shorten } from './rates.js?v=2.33.0';
+import { FREQUENCIES } from './schedules.js?v=2.33.0';
+import { said, whyFailed } from './texts.js?v=2.33.0';
 
 const SHOWN = 50;
 
@@ -54,7 +56,9 @@ const KINDS = {
 
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
 const walletById = (walletId) => rows('wallets').find(({ id }) => id === walletId);
-const quote = (note) => (note ? `“${note}”` : null);
+const quote = (note) => (note ? said('“%s”', note) : null);
+const amountOf = ({ amount, currency }) => ({ amount, currency });
+const inEuro = (amount) => ({ amount, currency: 'EUR' });
 const paymentPage = ({ id }) => `transaction.html?id=${encodeURIComponent(id)}`;
 
 /** Where somebody who is invited to a pocket can join it. */
@@ -67,7 +71,7 @@ export const groupPage = ({ groupId }) => `group.html?id=${encodeURIComponent(gr
 /** And for a wallet of two people. */
 export const walletInvitationLink = ({ id }) => `wallets.html#${id}`;
 
-/** Everybody is told once about the same thing. */
+/** Everybody is told once about the same thing. What they are told is written in their language when they read it. */
 export function tell(ownerId, kind, about, { title, detail, link, createdOn = nowIso() }) {
   const { told } = rows('news');
   const id = `${kind}-${about}`;
@@ -83,12 +87,12 @@ function tellAboutBudgets(payment) {
   for (const { budget, before, after } of budgetChanges(payment)) {
     const news = newsOf(after.state);
     if (news !== null && news !== newsOf(before.state)) {
-      const name = nameOf(budget).toLowerCase();
+      const name = said(nameOf(budget).toLowerCase());
       const close = news === 'BUDGET_CLOSE';
       tell(payment.ownerId, news, `${budget.id}-${payment.id}`, {
-        title: close ? `You have used ${after.percent}% of your budget for ${name}` : `Your budget for ${name} is used up`,
-        detail: close ? `${exact(after.left)} of ${exact(budget.amount)} left this month`
-          : `You have spent ${exact(after.spent)} of ${exact(budget.amount)} this month`,
+        title: close ? said('You have used %d%% of your budget for %s', after.percent, name) : said('Your budget for %s is used up', name),
+        detail: said(close ? '%s of %s left this month' : 'You have spent %s of %s this month',
+          inEuro(close ? after.left : after.spent), inEuro(budget.amount)),
         link: 'budgets.html',
         createdOn: payment.createdOn,
       });
@@ -97,29 +101,38 @@ function tellAboutBudgets(payment) {
 }
 
 /** WalletNotifier.describe: what the other one has done with the wallet that they share. */
-function describeUse({ type, category, madeBy, counterparty, amount, currency }, wallet) {
-  const paid = exact(amount, currency);
+function describeUse(payment, wallet) {
+  const { type, category, madeBy, counterparty } = payment;
+  const paid = amountOf(payment);
   const own = madeBy === counterparty;
   if (type === 'DEPOSIT') {
-    return category === 'TOP_UP' || own ? `${madeBy} added ${paid} to ${wallet}` : `${counterparty} sent ${paid} to ${wallet}`;
+    return category === 'TOP_UP' || own ? said('wallet|%s added %s to %s', madeBy, paid, wallet)
+      : said('wallet|%s sent %s to %s', counterparty, paid, wallet);
   }
   if (own) {
-    return `${madeBy} took ${paid} out of ${wallet}`;
+    return said('%s took %s out of %s', madeBy, paid, wallet);
   }
   if (category === 'SUBSCRIPTION') {
-    return `${madeBy} paid ${paid} for a plan`;
+    return said('%s paid %s for a plan', madeBy, paid);
   }
-  return category === 'TRANSFER' ? `${madeBy} sent ${paid} to ${counterparty}` : `${madeBy} paid ${paid} at ${counterparty}`;
+  return said(category === 'TRANSFER' ? '%s sent %s to %s' : '%s paid %s at %s', madeBy, paid, counterparty);
+}
+
+/** Where it came from, if the title does not say that, and the note. */
+function detailOfUse({ type, madeBy, counterparty, note }, wallet) {
+  if (type === 'WITHDRAWAL' && madeBy !== counterparty) {
+    return note ? said('wallet|From %s. “%s”', wallet, note) : said('wallet|From %s.', wallet);
+  }
+  return quote(note);
 }
 
 /** What comes from the reader or goes to them is in another wallet of theirs as well, so they know about it. */
 function tellAboutUse(payment) {
-  const { ownerId, type, madeBy, counterparty, note, createdOn } = payment;
+  const { ownerId, type, counterparty, createdOn } = payment;
   if (userById(ownerId).username !== counterparty) {
     const wallet = walletById(type === 'DEPOSIT' ? payment.receiver : payment.sender).nickname;
-    const details = [type === 'WITHDRAWAL' && madeBy !== counterparty && `From ${wallet}.`, quote(note)].filter(Boolean);
     tell(ownerId, 'WALLET_USED', payment.id,
-      { title: describeUse(payment, wallet), detail: details.join(' ') || null, link: paymentPage(payment), createdOn });
+      { title: describeUse(payment, wallet), detail: detailOfUse(payment, wallet), link: paymentPage(payment), createdOn });
   }
   if (type === 'WITHDRAWAL') {
     tellAboutBudgets(payment);
@@ -132,64 +145,64 @@ function tellAboutPayment(payment) {
     return;
   }
   const { ownerId, counterparty, note, createdOn } = payment;
-  const amount = exact(payment.amount, payment.currency);
+  const amount = amountOf(payment);
   const succeeded = payment.status === 'SUCCEEDED';
   const about = (kind, title, detail) => tell(ownerId, kind, payment.id, { title, detail, link: paymentPage(payment), createdOn });
 
   if (payment.type === 'DEPOSIT') {
     if (succeeded && payment.category === 'TRANSFER') {
-      about('MONEY_RECEIVED', `${counterparty} sent you ${amount}`, quote(note));
+      about('MONEY_RECEIVED', said('%s sent you %s', counterparty, amount), quote(note));
     }
     return;
   }
 
   if (payment.scheduled) {
     if (succeeded) {
-      about('SCHEDULE_PAID', `${amount} went to ${counterparty} as scheduled`, quote(note));
+      about('SCHEDULE_PAID', said('%s went to %s as scheduled', amount, counterparty), quote(note));
     } else {
-      about('SCHEDULE_FAILED', `${amount} to ${counterparty} could not be sent as scheduled`, payment.failureReason);
+      about('SCHEDULE_FAILED', said('%s to %s could not be sent as scheduled', amount, counterparty), whyFailed(payment));
     }
   }
   if (payment.recurring && succeeded) {
-    about('SHOP_CHARGED', `${counterparty} has charged ${amount}`,
-      `Your card ${payment.card.name} has paid it, like ${FREQUENCIES[payment.recurring].toLowerCase()}.`);
+    about('SHOP_CHARGED', said('%s has charged %s', counterparty, amount),
+      said('Your card %s has paid it, like %s.', payment.card.name, said(FREQUENCIES[payment.recurring].toLowerCase())));
   }
   if (payment.unsaved) {
-    about('SAVING_FAILED', `${amount} could not be put into ${counterparty}`, payment.failureReason);
+    about('SAVING_FAILED', said('%s could not be put into %s', amount, counterparty), whyFailed(payment));
   }
   if (payment.awaited) {
     const { conversion: got, currency } = payment;
     if (succeeded) {
-      about('EXCHANGE_DONE', `${amount} was exchanged for ${exact(got.amount, got.currency)}`,
-        `The rate got to ${rateText(got.rate, currency, got.currency)}.`);
+      about('EXCHANGE_DONE', said('%s was exchanged for %s', amount, amountOf(got)),
+        said('The rate got to 1 %s = %s %s.', currency, { rate: shorten(got.rate) }, got.currency));
     } else {
-      about('EXCHANGE_FAILED', `${amount} could not be exchanged for ${got.currency}`, `${payment.failureReason}. It is not tried again.`);
+      about('EXCHANGE_FAILED', said('%s could not be exchanged for %s', amount, got.currency), said('%s. It is not tried again.', whyFailed(payment)));
     }
   }
   if (payment.renewed) {
     const { type, until } = payment.renewed;
-    about('PLAN_RENEWED', `Your ${PLANS.find((plan) => plan.type === type).name} plan goes on until ${date(until)}`,
-      `${amount} was paid for it.`);
+    about('PLAN_RENEWED', said('Your %s plan goes on until %s', PLANS.find((plan) => plan.type === type).name, { day: until }),
+      said('%s was paid for it.', amount));
   }
   if (succeeded) {
     tellAboutBudgets(payment);
   } else if (payment.card) {
-    about('CARD_DECLINED', `Your card ${payment.card.name} was declined`, `${amount} at ${counterparty}. ${payment.failureReason}.`);
+    about('CARD_DECLINED', said('Your card %s was declined', payment.card.name), said('%s at %s. %s.', amount, counterparty, whyFailed(payment)));
   }
 }
 
 function tellAboutRequest(request) {
   const [requester, payer] = [request.requesterId, request.payerId].map(userById);
-  const amount = exact(request.amount, walletById(request.walletId).currency);
+  const amount = { amount: request.amount, currency: walletById(request.walletId).currency };
   const link = `requests.html#${request.id}`;
   const detail = quote(request.note);
 
   tell(payer.id, 'REQUEST_RECEIVED', request.id,
-    { title: `${requester.username} asks you for ${amount}`, detail, link, createdOn: request.createdOn });
+    { title: said('%s asks you for %s', requester.username, amount), detail, link, createdOn: request.createdOn });
 
   if (request.status === 'DECLINED') {
     tell(requester.id, 'REQUEST_DECLINED', request.id,
-      { title: `${payer.username} declined your request for ${amount}`, detail, link, createdOn: request.answeredOn });
+      { title: said('%s declined your request for %s', payer.username, amount), detail, link, createdOn: request.answeredOn });
   }
   if (request.status !== 'OPEN') {
     // Nobody has to look at it any more
@@ -201,8 +214,8 @@ function tellAboutRequest(request) {
 function tellAboutInvitation(member) {
   const pocket = rows('pockets').find(({ id }) => id === member.pocketId);
   tell(member.personId, 'POCKET_INVITATION', `${member.id}-${member.invitedOn}`, {
-    title: `${userById(pocket.ownerId).username} invites you to save for ${pocket.name}`,
-    detail: 'Join, or decline the invitation.',
+    title: said('%s invites you to save for %s', userById(pocket.ownerId).username, pocket.name),
+    detail: said('Join, or decline the invitation.'),
     link: invitationLink(member),
     createdOn: member.invitedOn,
   });
@@ -210,8 +223,8 @@ function tellAboutInvitation(member) {
 
 function tellAboutGroupInvitation(member) {
   tell(member.personId, 'GROUP_INVITATION', member.id, {
-    title: `${userById(member.inviterId).username} invites you to ${rows('groups').find(({ id }) => id === member.groupId).name}`,
-    detail: 'Join it to share bills, or decline the invitation.',
+    title: said('%s invites you to %s', userById(member.inviterId).username, rows('groups').find(({ id }) => id === member.groupId).name),
+    detail: said('Join it to share bills, or decline the invitation.'),
     link: groupInvitationLink(member),
     createdOn: member.createdOn,
   });
@@ -219,8 +232,8 @@ function tellAboutGroupInvitation(member) {
 
 function tellAboutWalletInvitation(wallet) {
   tell(wallet.invitedId, 'WALLET_INVITATION', `${wallet.id}-${wallet.invitedOn}`, {
-    title: `${userById(wallet.ownerId).username} invites you to share ${wallet.nickname}`,
-    detail: 'Both of you can use the money in it. Join, or decline the invitation.',
+    title: said('%s invites you to share %s', userById(wallet.ownerId).username, wallet.nickname),
+    detail: said('Both of you can use the money in it. Join, or decline the invitation.'),
     link: walletInvitationLink(wallet),
     createdOn: wallet.invitedOn,
   });
@@ -236,35 +249,39 @@ export function involvedIn({ payerId, shares }) {
 function tellAboutBill(bill) {
   const { name, currency } = rows('groups').find(({ id }) => id === bill.groupId);
   const [payer, adder] = [bill.payerId, bill.adderId].map(userById);
-  const amount = exact(bill.amount, currency);
+  const amount = { amount: bill.amount, currency };
   const about = (personId, kind, title, detail) => tell(personId, kind, `${bill.id}-${personId}`,
     { title, detail, link: groupPage(bill), createdOn: bill.createdOn });
 
   if (bill.kind === 'BILL') {
-    involvedIn(bill).filter(({ personId }) => personId !== adder.id).forEach(({ personId, amount: share }) => {
-      const paid = `${personId === payer.id ? 'You have' : `${payer.username} has`} paid ${amount}`;
-      about(personId, 'GROUP_BILL', `${adder.username} added ${bill.description} to ${name}`,
-        share === null ? `${paid} for the others.` : `${paid}. Your share is ${exact(share, currency)}.`);
-    });
+    const describe = (personId, share) => {
+      if (share === null) {
+        return said('You have paid %s for the others.', amount);
+      }
+      return personId === payer.id ? said('You have paid %s. Your share is %s.', amount, { amount: share, currency })
+        : said('%s has paid %s. Your share is %s.', payer.username, amount, { amount: share, currency });
+    };
+    involvedIn(bill).filter(({ personId }) => personId !== adder.id).forEach(({ personId, amount: share }) =>
+      about(personId, 'GROUP_BILL', said('bill|%s added %s to %s', adder.username, bill.description, name), describe(personId, share)));
   }
   if (bill.kind === 'CASH') {
-    about(payer.id, 'GROUP_SETTLED', `${adder.username} marked your ${amount} in ${name} as paid`, 'You no longer owe it to them.');
+    about(payer.id, 'GROUP_SETTLED', said('%s marked your %s in %s as paid', adder.username, amount, name), said('You no longer owe it to them.'));
   }
   if (bill.kind === 'WRITTEN_OFF') {
     const owedByThem = payer.id === adder.id;
     about(owedByThem ? bill.shares[0].personId : payer.id, 'GROUP_SETTLED',
-      `${adder.username} has closed the account and left ${name}`,
-      `The ${amount} that ${owedByThem ? 'they owed you' : 'you owed them'} is written off.`);
+      said('%s has closed the account and left %s', adder.username, name),
+      said(owedByThem ? 'The %s that they owed you is written off.' : 'The %s that you owed them is written off.', amount));
   }
 }
 
 /** KnownBrowsers.loggedIn: all of them are new, but the first one that somebody uses is no news. */
 function tellAboutDevices({ id: ownerId, devices = [] }) {
-  devices.forEach(({ id, browser, since }) => tell(ownerId, 'NEW_BROWSER', id, {
-    title: `New login with ${browser}`,
-    detail: 'If that was not you, change your password.',
+  devices.forEach((device) => tell(ownerId, 'NEW_BROWSER', device.id, {
+    title: said('New login with %s', labelOf(device)),
+    detail: said('If that was not you, change your password.'),
     link: 'security.html',
-    createdOn: since,
+    createdOn: device.since,
   }));
 }
 

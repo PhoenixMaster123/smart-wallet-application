@@ -2,18 +2,19 @@
 // them. Nobody can owe anything before they have joined, and nobody can leave
 // before they are even. The last one takes the group with them.
 
-import { nowIso, persist, personNamed, rows, uuid } from './store.js?v=2.32.0';
-import { billsIn, groupById, inIt, ownState, personById, settle, stateOf } from './group-book.js?v=2.32.0';
-import { debtsOf } from './debts.js?v=2.32.0';
-import { endRequestsOf } from './settling.js?v=2.32.0';
-import { namesIn } from './requests.js?v=2.32.0';
-import { groupInvitationLink, groupPage, markLinkAsRead, tell } from './notifications.js?v=2.32.0';
+import { nowIso, persist, personNamed, rows, uuid } from './store.js?v=2.33.0';
+import { billsIn, groupById, inIt, ownState, personById, settle, stateOf } from './group-book.js?v=2.33.0';
+import { debtsOf } from './debts.js?v=2.33.0';
+import { endRequestsOf } from './settling.js?v=2.33.0';
+import { namesIn } from './requests.js?v=2.33.0';
+import { groupInvitationLink, groupPage, markLinkAsRead, tell } from './notifications.js?v=2.33.0';
+import { said, t } from './texts.js?v=2.33.0';
 
 const PEOPLE_PER_GROUP = 15;
 
-const NO_INVITATION = { error: 'This invitation is no longer open.' };
-const FULL = 'Fifteen people can be in one group at most.';
-export const NOT_IN_IT = { error: 'You are not in this group.' };
+const NO_INVITATION = { error: t('This invitation is no longer open.') };
+const FULL = t('Fifteen people can be in one group at most.');
+export const NOT_IN_IT = { error: t('You are not in this group.') };
 
 const membersOf = (person) => rows('groupMembers').filter(({ personId }) => personId === person.id);
 const memberIn = (person, groupId) => membersOf(person).find((member) => member.groupId === groupId);
@@ -46,7 +47,7 @@ function otherNamed(person, username, field) {
   if (!user) {
     return problem;
   }
-  return user.id === person.id ? { field, error: "This is your own username. Enter somebody else's." } : { user };
+  return user.id === person.id ? { field, error: t("This is your own username. Enter somebody else's.") } : { user };
 }
 
 function add(group, person, inviter, joinedOn = null) {
@@ -63,7 +64,7 @@ export function createGroup(person, { name, currency, people }) {
     return problem;
   }
   if (new Set(others.map(({ user }) => user.id)).size < others.length) {
-    return { field: 'people', error: 'Enter everybody only once.' };
+    return { field: 'people', error: t('Enter everybody only once.') };
   }
   if (others.length >= PEOPLE_PER_GROUP) {
     return { field: 'people', error: FULL };
@@ -99,10 +100,10 @@ export function inviteToGroup(person, groupId, username) {
     return problem;
   }
   if (inIt(state, user)) {
-    return refused(`${user.username} is already in the group.`);
+    return refused(t('%s is already in the group.', user.username));
   }
   if (state.invited.some(({ id }) => id === user.id)) {
-    return refused(`${user.username} is already invited.`);
+    return refused(t('%s is already invited.', user.username));
   }
   if (state.people.length + state.invited.length >= PEOPLE_PER_GROUP) {
     return refused(FULL);
@@ -113,9 +114,9 @@ export function inviteToGroup(person, groupId, username) {
 }
 
 /** Whoever has left the group since then cannot see it any more, so they are not told either. */
-function tellInviter({ groupId, inviterId }, kind, title) {
+function tellInviter({ id, groupId, inviterId }, kind, title) {
   if (inIt(stateOf(groupById(groupId)), { id: inviterId })) {
-    tell(inviterId, kind, `${groupId}-${nowIso()}-${title}`, { title, detail: null, link: groupPage({ groupId }) });
+    tell(inviterId, kind, `${id}-${nowIso()}`, { title, detail: null, link: groupPage({ groupId }) });
   }
 }
 
@@ -135,7 +136,7 @@ export function joinGroup(person, groupId) {
   if (!member.joinedOn) {
     member.joinedOn = nowIso();
     closeInvitation(member);
-    tellInviter(member, 'GROUP_JOINED', `${person.username} is in ${group.name} now`);
+    tellInviter(member, 'GROUP_JOINED', said('%s is in %s now', person.username, group.name));
   }
   persist();
   return { group };
@@ -148,7 +149,7 @@ export function declineGroup(person, groupId) {
   }
   const group = groupById(groupId);
   closeInvitation(member);
-  tellInviter(member, 'GROUP_DECLINED', `${person.username} declined your invitation to ${group.name}`);
+  tellInviter(member, 'GROUP_DECLINED', said('%s declined your invitation to %s', person.username, group.name));
   remove(member);
   persist();
   return { group };
@@ -189,7 +190,7 @@ export function leaveGroup(person, groupId) {
   }
   const { group } = state;
   if (inIt(state, person).balance !== 0) {
-    return { error: `You can leave ${group.name} when you are even with the others.` };
+    return { error: t('You can leave %s when you are even with the others.', group.name) };
   }
   endRequestsOf(person, groupId);
   takeOut(state, person);

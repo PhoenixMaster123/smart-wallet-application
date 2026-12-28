@@ -3,10 +3,10 @@
 
 import {
   nowIso, persist, planOf, rows, uuid, walletsOf,
-} from './store.js?v=2.32.0';
-import { quote, rateOf } from './rates.js?v=2.32.0';
-import { rateNumber } from './format.js?v=2.32.0';
-import { move } from './exchange.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { quote, rateOf, shorten } from './rates.js?v=2.33.0';
+import { move } from './exchange.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
 
 const LIMIT = 10;
 
@@ -27,27 +27,27 @@ export function createOrder(user, fromId, toId, amount, target) {
   const refused = (field, error) => ({ field, error });
 
   if (!from || !to || from.currency === to.currency) {
-    return refused('rate', 'Choose two wallets with different currencies.');
+    return refused('rate', t('Choose two wallets with different currencies.'));
   }
   const frozen = [from, to].find(({ status }) => status !== 'ACTIVE');
   if (frozen) {
-    return refused('rate', `${frozen.nickname} is frozen. Unfreeze it first.`);
+    return refused('rate', t('%s is frozen. Unfreeze it first.', frozen.nickname));
   }
   // The page shows fewer digits than there are
   const now = rateOf(from.currency, to.currency);
-  if (target <= Math.max(now, Number(rateNumber(now)))) {
-    return refused('rate', `1 ${from.currency} buys that much already. You can exchange it now.`);
+  if (target <= Math.max(now, shorten(now))) {
+    return refused('rate', t('1 %s buys that much already. You can exchange it now.', from.currency));
   }
   if (quote(planOf(user.id).exchangeFee, amount, from.currency, to.currency).received === 0) {
-    return refused('amount', 'This is too little to exchange');
+    return refused('amount', t('This is too little to exchange'));
   }
 
   const waiting = ordersOf(user);
   if (waiting.some((other) => other.fromId === fromId && other.toId === toId && other.amount === amount && other.target === target)) {
-    return refused('rate', 'This exchange is waiting already');
+    return refused('rate', t('This exchange is waiting already'));
   }
   if (waiting.length >= LIMIT) {
-    return refused('rate', `${LIMIT} exchanges are waiting already. Cancel one of them first.`);
+    return refused('rate', t('%d exchanges are waiting already. Cancel one of them first.', LIMIT));
   }
 
   const order = { id: uuid(), ownerId: user.id, fromId, toId, amount, target, createdOn: nowIso() };
