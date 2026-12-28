@@ -3,7 +3,7 @@
 // take it out. But it remembers what came from whom, so everybody gets back what
 // is left of theirs when it is closed.
 
-import { rows } from './store.js?v=2.33.0';
+import { rows } from './store.js?v=2.33.1';
 
 const cents = (amount) => Math.round(amount * 100);
 const sum = (members, part) => members.reduce((all, member) => all + cents(member[part]), 0);

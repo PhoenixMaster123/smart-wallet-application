@@ -109,17 +109,25 @@ public class ExchangeOrderService {
         return order;
     }
 
-    /** For somebody who leaves. */
+    /** For somebody who leaves. The second step finds what was ordered after their transaction had begun. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelAllOf(UUID userId) {
+        cancelAll(orderRepository.findIdsOf(userId));
         orderRepository.deleteAll(orderRepository.lockAllByOwnerId(userId));
     }
 
     /** For somebody who leaves a wallet that they have shared. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelAllWith(UUID userId, UUID walletId) {
-        orderRepository.findIdsWith(walletId, userId)
-                .forEach(id -> orderRepository.findWithLockById(id).ifPresent(orderRepository::delete));
+        cancelAll(orderRepository.findIdsWith(walletId, userId));
+    }
+
+    /**
+     * Locks each order by its key, as whoever makes the exchange does. Found by their owner, MySQL would lock them the
+     * other way round, and the two could wait for each other.
+     */
+    private void cancelAll(List<UUID> orderIds) {
+        orderIds.forEach(id -> orderRepository.findWithLockById(id).ifPresent(orderRepository::delete));
     }
 
     /** Those whose rate is good enough now. Who has waited longest gets the money that is there. */

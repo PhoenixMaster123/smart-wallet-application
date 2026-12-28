@@ -4,13 +4,13 @@
 
 import {
   canReceive, charge, nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
-} from './store.js?v=2.33.0';
+} from './store.js?v=2.33.1';
 import {
   hasMoney, isGone, isInvited, isJoined, membersOf, ownerOf, personOf,
-} from './pocket-members.js?v=2.33.0';
-import { giveBack, pocketsOf, purpose, putIn, walletOf } from './pockets.js?v=2.33.0';
-import { invitationLink, markLinkAsRead, tell } from './notifications.js?v=2.33.0';
-import { said, t } from './texts.js?v=2.33.0';
+} from './pocket-members.js?v=2.33.1';
+import { giveBack, pocketsOf, purpose, putIn, walletOf } from './pockets.js?v=2.33.1';
+import { invitationLink, markLinkAsRead, tell } from './notifications.js?v=2.33.1';
+import { said, t } from './texts.js?v=2.33.1';
 
 const PEOPLE_PER_POCKET = 10;
 

@@ -3,9 +3,9 @@
 
 import {
   charge, decline, nowIso, persist, planOf, rows, transactionsOf, uuid, walletsOf,
-} from './store.js?v=2.33.0';
-import { roundUp } from './pockets.js?v=2.33.0';
-import { count, t } from './texts.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { roundUp } from './pockets.js?v=2.33.1';
+import { count, t } from './texts.js?v=2.33.1';
 
 const FROZEN_CARD_FAILURE_REASON = 'Card is frozen';
 const USED_CARD_FAILURE_REASON = 'Card was already used';

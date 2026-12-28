@@ -3,18 +3,18 @@
 
 import {
   countedFor, hidesAmounts, requireUser, planOf, refresh, switchAmounts, takeNotice, localIso, PLANS, CATEGORIES,
-} from './store.js?v=2.33.0';
-import { dayAndMonth, initials, money, noteText, shareText, tone, walletText } from './format.js?v=2.33.0';
-import { escaped, language, reasonOf, t, translateTemplate } from './texts.js?v=2.33.0';
-import { lastComingDay } from './dates.js?v=2.33.0';
-import { CURRENCIES, currencyName } from './rates.js?v=2.33.0';
-import { countUnread, tellNews } from './notifications.js?v=2.33.0';
-import { FREQUENCIES, runDue } from './schedules.js?v=2.33.0';
-import { runRenewals } from './plans.js?v=2.33.0';
-import { runRecurring } from './recurring.js?v=2.33.0';
-import { runSavings } from './savings.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { dayAndMonth, initials, money, noteText, shareText, tone, walletText } from './format.js?v=2.33.1';
+import { escaped, language, reasonOf, t, translateTemplate } from './texts.js?v=2.33.1';
+import { lastComingDay } from './dates.js?v=2.33.1';
+import { CURRENCIES, currencyName } from './rates.js?v=2.33.1';
+import { countUnread, tellNews } from './notifications.js?v=2.33.1';
+import { FREQUENCIES, runDue } from './schedules.js?v=2.33.1';
+import { runRenewals } from './plans.js?v=2.33.1';
+import { runRecurring } from './recurring.js?v=2.33.1';
+import { runSavings } from './savings.js?v=2.33.1';
 
-const ICONS = 'images/icons.svg?v=2.33.0';
+const ICONS = 'images/icons.svg?v=2.33.1';
 
 /* ------------------------------------------------------------------ markup */
 

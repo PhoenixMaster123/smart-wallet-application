@@ -4,13 +4,13 @@
 // The application is told by events. The demo looks through what is new
 // whenever a page opens, which also covers the history it starts with.
 
-import { nowIso, persist, PLANS, rows } from './store.js?v=2.33.0';
-import { SEEN_UNTIL } from './seed.js?v=2.33.0';
-import { budgetChanges, nameOf } from './budgets.js?v=2.33.0';
-import { labelOf } from './devices.js?v=2.33.0';
-import { shorten } from './rates.js?v=2.33.0';
-import { FREQUENCIES } from './schedules.js?v=2.33.0';
-import { said, whyFailed } from './texts.js?v=2.33.0';
+import { nowIso, persist, PLANS, rows } from './store.js?v=2.33.1';
+import { SEEN_UNTIL } from './seed.js?v=2.33.1';
+import { budgetChanges, nameOf } from './budgets.js?v=2.33.1';
+import { labelOf } from './devices.js?v=2.33.1';
+import { shorten } from './rates.js?v=2.33.1';
+import { FREQUENCIES } from './schedules.js?v=2.33.1';
+import { said, whyFailed } from './texts.js?v=2.33.1';
 
 const SHOWN = 50;
 
