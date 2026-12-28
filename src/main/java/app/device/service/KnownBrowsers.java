@@ -58,7 +58,7 @@ public class KnownBrowsers {
         browserRepository.deleteAllByOwnerIdAndLastLoginBefore(userId, now.minus(REMEMBERED));
 
         if (news) {
-            eventPublisher.publishEvent(new NewBrowserUsed(used.getId()));
+            eventPublisher.publishEvent(new NewBrowserUsed(used.getId(), browser));
         }
     }
 

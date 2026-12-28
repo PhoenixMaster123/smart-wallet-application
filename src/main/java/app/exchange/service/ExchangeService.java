@@ -62,7 +62,7 @@ public class ExchangeService {
         walletService.requireActive(to, "to");
 
         if (!walletService.hasSufficientFunds(from, request.getAmount())) {
-            throw new RejectedException("amount", "There is not that much in %s".formatted(from.getNickname()));
+            throw new RejectedException("amount", "There is not that much in %s", from.getNickname());
         }
 
         Quote quote = quote(user.getPlan(), request.getAmount(), from.getCurrency(), to.getCurrency());
@@ -92,8 +92,7 @@ public class ExchangeService {
         // Nothing may leave the one wallet that cannot arrive in the other
         Transaction paid = walletService.isActiveWallet(to)
                 ? walletService.chargeUnattended(user, fromId, amount, leaving(quote, to))
-                : walletService.decline(user, fromId, amount, leaving(quote, to),
-                        "%s is frozen".formatted(to.getNickname()));
+                : walletService.decline(user, fromId, amount, leaving(quote, to), "%s is frozen");
 
         if (paid.getStatus() == TransactionStatus.SUCCEEDED) {
             walletService.credit(user, toId, quote.received(), arriving(quote, from));

@@ -177,11 +177,11 @@ public class ReportServiceUTest {
                 failed(TODAY, "Not enough funds", 1));
 
         assertThat(report.chart().weeks()).hasSize(8);
-        assertThat(report.chart().weeks().get(0).getLabel()).isEqualTo("2 Nov");
+        assertThat(report.chart().weeks().get(0).getStart()).isEqualTo(LocalDate.of(2026, 11, 2));
         assertThat(report.chart().weeks().subList(6, 8))
-                .extracting(WeeklyTotal::getLabel, WeeklyTotal::getMoneyIn, WeeklyTotal::getMoneyOut).containsExactly(
-                        tuple("14 Dec", new BigDecimal("50.00"), new BigDecimal("0.00")),
-                        tuple("21 Dec", new BigDecimal("100.00"), new BigDecimal("50.00")));
+                .extracting(WeeklyTotal::getStart, WeeklyTotal::getMoneyIn, WeeklyTotal::getMoneyOut).containsExactly(
+                        tuple(monday.minusWeeks(1), new BigDecimal("50.00"), new BigDecimal("0.00")),
+                        tuple(monday, new BigDecimal("100.00"), new BigDecimal("50.00")));
         assertThat(report.chart().range()).isEqualByComparingTo("150.00");
         verify(reportRepository).sumTransactions(LocalDate.of(2026, 11, 2).atStartOfDay());
     }

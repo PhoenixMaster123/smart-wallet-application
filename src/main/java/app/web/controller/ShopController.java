@@ -5,6 +5,7 @@ import app.card.model.Shop;
 import app.card.service.BlockedShopService;
 import app.card.service.RecurringPaymentService;
 import app.exception.NotFoundException;
+import app.language.Texts;
 import app.security.UserData;
 import app.transaction.model.Transaction;
 import app.transaction.service.TransactionService;
@@ -67,8 +68,8 @@ public class ShopController {
 
         blockedShopService.setBlocked(userService.getById(userData.getUserId()), shop, blocked);
 
-        return (blocked ? "%s is blocked. Your cards decline what it charges." : "%s can charge your cards again.")
-                .formatted(shop.getDisplayName());
+        return Texts.of(blocked ? "%s is blocked. Your cards decline what it charges."
+                : "%s can charge your cards again.", shop.getDisplayName());
     }
 
     @DeleteMapping("/cards/recurring/{id}")
@@ -77,7 +78,7 @@ public class ShopController {
         return dialogForms.press(redirectAttributes, CARDS, () -> {
             RecurringPayment ended = recurringService.end(userService.getById(userData.getUserId()), id);
 
-            return "%s no longer charges %s.".formatted(
+            return Texts.of("%s no longer charges %s.",
                     ended.getShop().getDisplayName(), ended.getCard().getName());
         });
     }

@@ -12,11 +12,11 @@
             <section class="panel wallet" aria-labelledby="balance">
                 <div class="pocket">
                     <div class="pocket-text">
-                        <h2 id="balance" th:text="${own.even} ? 'You are even' : (${own.owing} ? 'You owe' : 'You get back')">You get back</h2>
+                        <h2 id="balance" th:text="${own.even ? @texts.of('You are even') : (own.owing ? @texts.of('You owe') : @texts.of('You get back'))}">You get back</h2>
                         <p class="wallet-balance num" th:unless="${own.even}" style="--length: 6" th:style="|--length: ${#strings.length(@format.money(own.balance.abs(), currency))}|"><span th:text="${@format.major(own.balance.abs(), currency)}">€20</span><span class="minor" th:text="${@format.minor(own.balance.abs(), currency)}">.00</span></p>
                     </div>
                     <details class="menu">
-                        <summary class="icon-button" th:aria-label="|More for ${group.name}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
+                        <summary class="icon-button" th:aria-label="${@texts.of('More for %s', group.name)}"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
                         <div class="menu-panel">
                             <button type="button" data-open="rename"><svg th:replace="~{fragments/parts :: icon('pencil')}"></svg>Rename</button>
                             <button type="button" data-open="leave"><svg th:replace="~{fragments/parts :: icon('log-out')}"></svg>Leave</button>
@@ -35,17 +35,17 @@
                     <div class="row row-ask row-whole" th:each="debt : ${debts}" th:with="payer=${debt.from}, receiver=${debt.to}, amount=${@format.exact(debt.amount, currency)}">
                         <span th:replace="~{fragments/parts :: avatar(${debt.toPay ? receiver.username : payer.username}, null)}"></span>
                         <span class="row-text">
-                            <strong th:text="${debt.toPay} ? |You pay ${receiver.username}| : |${payer.username} pays ${debt.toGet ? 'you' : receiver.username}|">boris99 pays you</strong>
-                            <span th:if="${debt.asked != null}" th:text="|Asked${debt.askedFor ? '' : ' for ' + @format.money(debt.asked.amount, currency)} on ${@format.shortDate(debt.asked.askedOn)}|">Asked on 24 Dec</span>
-                            <span th:if="${debt.toPay and debt.choices.empty}" th:text="|${receiver.username} cannot receive money at the moment.|">anna2026 cannot receive money at the moment.</span>
+                            <strong th:text="${debt.toPay ? @texts.of('You pay %s', receiver.username) : (debt.toGet ? @texts.of('%s pays you', payer.username) : @texts.of('%s pays %s', payer.username, receiver.username))}">boris99 pays you</strong>
+                            <span th:if="${debt.asked != null}" th:text="${debt.askedFor ? @texts.of('Asked on %s', @format.shortDate(debt.asked.askedOn)) : @texts.of('Asked for %s on %s', @format.money(debt.asked.amount, currency), @format.shortDate(debt.asked.askedOn))}">Asked on 24 Dec</span>
+                            <span th:if="${debt.toPay and debt.choices.empty}" th:text="${@texts.of('%s cannot receive money at the moment.', receiver.username)}">anna2026 cannot receive money at the moment.</span>
                         </span>
                         <span class="row-end"><strong class="num" th:text="${@format.money(debt.amount, currency)}">€10.00</strong></span>
                         <div class="row-actions" th:if="${debt.toPay and !debt.choices.empty}">
-                            <button class="button button-small" type="button" th:data-open="|pay-${receiver.member}|" th:aria-label="|Pay ${receiver.username}|">Pay</button>
+                            <button class="button button-small" type="button" th:data-open="|pay-${receiver.member}|" th:aria-label="${@texts.of('person|Pay %s', receiver.username)}">Pay</button>
                         </div>
                         <div class="row-actions" th:if="${debt.toGet}">
-                            <button class="button button-small" type="button" th:unless="${debt.askedFor}" th:data-open="|ask-${payer.member}|" th:aria-label="|Request it from ${payer.username}|">Request</button>
-                            <button class="button button-soft button-small" type="button" th:data-open="|settled-${payer.member}|" th:aria-label="|Mark what ${payer.username} owes as paid|">Mark as paid</button>
+                            <button class="button button-small" type="button" th:unless="${debt.askedFor}" th:data-open="|ask-${payer.member}|" th:aria-label="${@texts.of('Request it from %s', payer.username)}">Request</button>
+                            <button class="button button-soft button-small" type="button" th:data-open="|settled-${payer.member}|" th:aria-label="${@texts.of('Mark what %s owes as paid', payer.username)}">Mark as paid</button>
                         </div>
                     </div>
                 </div>
@@ -58,15 +58,15 @@
                     <li th:each="person : ${state.people}" th:with="reader=${person.id == own.id}">
                         <span th:replace="~{fragments/parts :: avatar(${person.username}, null)}"></span>
                         <span class="row-text">
-                            <strong th:text="${reader} ? 'You' : ${person.username}">You</strong>
-                            <span th:text="${person.even} ? (${reader} ? 'Are even' : 'Is even') : (${person.owing} ? (${reader} ? 'Owe' : 'Owes') : (${reader} ? 'Get back' : 'Gets back'))">Get back</span>
+                            <strong th:text="${reader ? @texts.of('You') : person.username}">You</strong>
+                            <span th:text="${person.even ? (reader ? @texts.of('Are even') : @texts.of('Is even')) : (person.owing ? (reader ? @texts.of('Owe') : @texts.of('Owes')) : (reader ? @texts.of('Get back') : @texts.of('Gets back')))}">Get back</span>
                         </span>
                         <strong class="num" th:unless="${person.even}" th:text="${@format.money(person.balance.abs(), currency)}">€20.00</strong>
                     </li>
                     <li th:each="person : ${state.invited}">
                         <span th:replace="~{fragments/parts :: avatar(${person.username}, null)}"></span>
                         <span class="row-text"><strong th:text="${person.username}">dora2026</strong><span>Invited</span></span>
-                        <button class="icon-button" type="button" th:data-open="|withdraw-${person.member}|" th:aria-label="|Withdraw the invitation to ${person.username}|"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
+                        <button class="icon-button" type="button" th:data-open="|withdraw-${person.member}|" th:aria-label="${@texts.of('Withdraw the invitation to %s', person.username)}"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
                     </li>
                 </ul>
             </section>
@@ -80,22 +80,22 @@
             </div>
             <div class="rows" th:unless="${found.bills.empty}">
                 <button class="row" type="button" th:each="bill : ${found.bills}" th:data-open="|bill-${bill.id}|"
-                        th:with="payer=${bill.payer == own.id ? 'You' : bill.paidBy}, share=${bill.getShareOf(own.id)}">
+                        th:with="paid=${bill.payer == own.id ? @texts.of('You paid') : @texts.of('%s paid', bill.paidBy)}, share=${bill.getShareOf(own.id)}">
                     <th:block th:unless="${bill.kind.settlement}"><span th:replace="~{fragments/parts :: avatar(${bill.paidBy}, null)}"></span></th:block>
                     <span class="avatar" aria-hidden="true" th:if="${bill.kind.settlement}"><svg th:replace="~{fragments/parts :: icon(${bill.kind.icon})}"></svg></span>
                     <span class="row-text">
                         <strong th:text="${bill.getTitle(own.id)}">Dinner</strong>
-                        <span th:text="|${bill.kind.settlement ? bill.kind.label : payer + ' paid'}, ${@format.shortDate(bill.paidOn)}|">You paid, 24 Dec</span>
+                        <span th:text="|${bill.kind.settlement ? @texts.of(bill.kind.label) : paid}, ${@format.shortDate(bill.paidOn)}|">You paid, 24 Dec</span>
                     </span>
                     <span class="row-end">
                         <strong class="num" th:text="${@format.money(bill.amount, currency)}">€30.00</strong>
-                        <span th:unless="${bill.kind.settlement}" th:text="${share == null} ? 'Without you' : |Your share ${@format.money(share, currency)}|">Your share €10.00</span>
+                        <span th:unless="${bill.kind.settlement}" th:text="${share == null ? @texts.of('Without you') : @texts.of('Your share %s', @format.money(share, currency))}">Your share €10.00</span>
                     </span>
                 </button>
             </div>
             <nav class="pages" aria-label="Pages" th:if="${found.pages > 1}">
                 <a class="button button-soft button-small" th:if="${found.page > 1}" th:href="@{/groups/{id}(id=${group.id},page=${found.page - 1})}">Newer</a>
-                <span class="muted" th:text="|Page ${found.page} of ${found.pages}|">Page 1 of 2</span>
+                <span class="muted" th:text="${@texts.of('Page %s of %s', found.page, found.pages)}">Page 1 of 2</span>
                 <a class="button button-soft button-small" th:if="${found.page < found.pages}" th:href="@{/groups/{id}(id=${group.id},page=${found.page + 1})}">Older</a>
             </nav>
         </section>
@@ -105,73 +105,73 @@
         <div th:replace="~{fragments/forms :: dialog-head(${dialog}, ${bill.getTitle(own.id)})}"></div>
         <div class="outcome">
             <p class="outcome-amount num" th:text="${@format.money(bill.amount, currency)}">€30.00</p>
-            <p class="muted" th:if="${bill.kind.name() == 'WRITTEN_OFF'}" th:text="|${bill.addedBy} has closed the account, so nobody can settle this any more.|">anna2026 has closed the account, so nobody can settle this any more.</p>
+            <p class="muted" th:if="${bill.kind.name() == 'WRITTEN_OFF'}" th:text="${@texts.of('%s has closed the account, so nobody can settle this any more.', bill.addedBy)}">anna2026 has closed the account, so nobody can settle this any more.</p>
         </div>
         <dl class="facts">
-            <div th:unless="${bill.kind.settlement}"><dt>Paid by</dt><dd th:text="${owner} ? 'You' : ${bill.paidBy}">You</dd></div>
-            <div th:if="${bill.kind.name() == 'CASH' or (!bill.kind.settlement and bill.adder != bill.payer)}"><dt th:text="${bill.kind.settlement} ? 'Marked as paid by' : 'Added by'">Added by</dt><dd th:text="${bill.adder == own.id} ? 'You' : ${bill.addedBy}">boris99</dd></div>
+            <div th:unless="${bill.kind.settlement}"><dt>Paid by</dt><dd th:text="${owner ? @texts.of('You') : bill.paidBy}">You</dd></div>
+            <div th:if="${bill.kind.name() == 'CASH' or (!bill.kind.settlement and bill.adder != bill.payer)}"><dt th:text="${@texts.of(bill.kind.settlement ? 'Marked as paid by' : 'Added by')}">Added by</dt><dd th:text="${bill.adder == own.id ? @texts.of('You') : bill.addedBy}">boris99</dd></div>
             <div><dt>Date</dt><dd th:text="${@format.dateTime(bill.paidOn)}">24 Dec 2026, 18:30</dd></div>
             <div th:if="${owner and bill.payment != null}"><dt>Payment</dt><dd><a th:href="@{/transactions/{id}(id=${bill.payment})}">See it in your activity</a></dd></div>
         </dl>
         <th:block th:unless="${bill.kind.settlement}">
             <h3 class="after">Shares</h3>
             <dl class="facts">
-                <div th:each="share : ${bill.shares}"><dt th:text="${share.person == own.id} ? 'You' : ${share.username}">boris99</dt><dd class="num" th:text="${@format.money(share.amount, currency)}">€10.00</dd></div>
+                <div th:each="share : ${bill.shares}"><dt th:text="${share.person == own.id ? @texts.of('You') : share.username}">boris99</dt><dd class="num" th:text="${@format.money(share.amount, currency)}">€10.00</dd></div>
             </dl>
         </th:block>
         <form class="after" th:if="${state.canRemove(bill, own.id)}" th:action="@{/groups/{id}/bills/{bill}(id=${group.id},bill=${bill.id})}" th:method="delete">
-            <button class="button button-soft button-wide" type="submit" th:text="${bill.kind.settlement} ? 'Remove this payment' : |Remove ${bill.description}|">Remove Dinner</button>
+            <button class="button button-soft button-wide" type="submit" th:text="${bill.kind.settlement ? @texts.of('Remove this payment') : @texts.of('Remove %s', bill.description)}">Remove Dinner</button>
         </form>
     </dialog>
 
     <th:block th:each="debt : ${debts}" th:with="amount=${@format.exact(debt.amount, currency)}">
         <dialog class="dialog" th:if="${debt.toPay and !debt.choices.empty}" th:with="pay=|pay-${debt.to.member}|" th:id="${pay}" th:aria-labelledby="|${pay}-title|" th:data-open-now="${rejected.isFor(pay)} ? 'true'">
-            <div th:replace="~{fragments/forms :: dialog-head(${pay}, |Pay ${debt.to.username}|)}"></div>
+            <div th:replace="~{fragments/forms :: dialog-head(${pay}, ${@texts.of('person|Pay %s', debt.to.username)})}"></div>
             <form class="form" method="post" th:action="@{/groups/{id}/members/{member}/payment(id=${group.id},member=${debt.to.member})}" novalidate>
                 <input type="hidden" name="amount" th:value="${debt.amount.toPlainString()}">
                 <input type="hidden" name="ratesDate" th:value="${ratesDate}">
                 <div class="outcome">
                     <p class="outcome-amount num" th:text="${amount}">€10.00</p>
-                    <p class="muted" th:text="|For ${group.name}|">For Vienna</p>
+                    <p class="muted" th:text="${@texts.of('For %s', group.name)}">For Vienna</p>
                 </div>
                 <div class="field">
                     <label th:for="|${pay}-wallet|">From</label>
                     <select class="input" name="wallet" th:id="|${pay}-wallet|" th:aria-describedby="|${pay}-wallet-error|" th:aria-invalid="${rejected.has(pay, 'wallet')} ? 'true'">
                         <option th:each="choice : ${debt.choices}" th:with="wallet=${choice.wallet}" th:value="${wallet.id}" th:disabled="${!choice.active}"
                                 th:selected="${rejected.isFor(pay) ? #strings.toString(wallet.id) == rejected.value(pay, 'wallet', '') : choice.suggested}"
-                                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${choice.active ? '' : ' (frozen)'}${wallet.currency == currency and choice.price.compareTo(debt.amount) == 0 ? '' : ', you pay ' + @format.exact(choice.price, wallet.currency)}|">Vault Zero, €36.03</option>
+                                th:text="${wallet.currency == currency and choice.price.compareTo(debt.amount) == 0 ? @format.wallet(wallet) : @texts.of('%s, you pay %s', @format.wallet(wallet), @format.exact(choice.price, wallet.currency))}">Vault Zero, €36.03</option>
                     </select>
                     <p class="error" th:id="|${pay}-wallet-error|" th:if="${rejected.has(pay, 'wallet')}" th:text="${rejected.error(pay, 'wallet')}">There is not that much in Vault Zero</p>
                 </div>
-                <button class="button button-wide" type="submit" th:text="|Pay ${amount}|">Pay €10.00</button>
+                <button class="button button-wide" type="submit" th:text="${@texts.of('Pay %s', amount)}">Pay €10.00</button>
             </form>
         </dialog>
 
         <dialog class="dialog" th:if="${debt.toGet and !debt.askedFor}" th:with="ask=|ask-${debt.from.member}|" th:id="${ask}" th:aria-labelledby="|${ask}-title|" th:data-open-now="${rejected.isFor(ask)} ? 'true'">
-            <div th:replace="~{fragments/forms :: dialog-head(${ask}, |Request it from ${debt.from.username}|)}"></div>
+            <div th:replace="~{fragments/forms :: dialog-head(${ask}, ${@texts.of('Request it from %s', debt.from.username)})}"></div>
             <form class="form" method="post" th:action="@{/groups/{id}/members/{member}/request(id=${group.id},member=${debt.from.member})}" novalidate>
                 <input type="hidden" name="amount" th:value="${debt.amount.toPlainString()}">
                 <input type="hidden" name="ratesDate" th:value="${ratesDate}">
                 <div class="outcome">
                     <p class="outcome-amount num" th:text="${amount}">€10.00</p>
-                    <p class="muted" th:text="|For ${group.name}|">For Vienna</p>
+                    <p class="muted" th:text="${@texts.of('For %s', group.name)}">For Vienna</p>
                 </div>
                 <div class="field">
                     <label th:for="|${ask}-wallet|">Into</label>
                     <select class="input" name="wallet" th:id="|${ask}-wallet|" th:aria-describedby="|${ask}-wallet-error|" th:aria-invalid="${rejected.has(ask, 'wallet')} ? 'true'">
                         <option th:each="choice : ${debt.choices}" th:with="wallet=${choice.wallet}" th:value="${wallet.id}" th:disabled="${!choice.active}"
                                 th:selected="${rejected.isFor(ask) ? #strings.toString(wallet.id) == rejected.value(ask, 'wallet', '') : choice.suggested}"
-                                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${choice.active ? '' : ' (frozen)'}${wallet.currency == currency ? '' : ', you get ' + @format.exact(choice.price, wallet.currency)}|">Vault Zero, €36.03</option>
+                                th:text="${wallet.currency == currency ? @format.wallet(wallet) : @texts.of('%s, you get %s', @format.wallet(wallet), @format.exact(choice.price, wallet.currency))}">Vault Zero, €36.03</option>
                     </select>
                     <p class="error" th:id="|${ask}-wallet-error|" th:if="${rejected.has(ask, 'wallet')}" th:text="${rejected.error(ask, 'wallet')}">Choose a wallet</p>
                 </div>
-                <p class="hint" th:if="${debt.asked != null}" th:text="|It replaces your request for ${@format.money(debt.asked.amount, currency)}.|">It replaces your request for €5.00.</p>
-                <button class="button button-wide" type="submit" th:text="|Request ${amount}|">Request €10.00</button>
+                <p class="hint" th:if="${debt.asked != null}" th:text="${@texts.of('It replaces your request for %s.', @format.money(debt.asked.amount, currency))}">It replaces your request for €5.00.</p>
+                <button class="button button-wide" type="submit" th:text="${@texts.of('Request %s', amount)}">Request €10.00</button>
             </form>
         </dialog>
 
         <dialog class="dialog" th:if="${debt.toGet}" th:with="settled=|settled-${debt.from.member}|" th:id="${settled}" th:aria-labelledby="|${settled}-title|">
-            <div th:replace="~{fragments/forms :: dialog-head(${settled}, |Has ${debt.from.username} paid you ${amount}?|)}"></div>
+            <div th:replace="~{fragments/forms :: dialog-head(${settled}, ${@texts.of('Has %s paid you %s?', debt.from.username, amount)})}"></div>
             <p class="muted">Then mark it as paid, for example if you got it in cash. No money moves here.</p>
             <form method="post" th:action="@{/groups/{id}/members/{member}/settled(id=${group.id},member=${debt.from.member})}">
                 <input type="hidden" name="amount" th:value="${debt.amount.toPlainString()}">
@@ -181,34 +181,34 @@
     </th:block>
 
     <dialog class="dialog" id="invite" aria-labelledby="invite-title" th:data-open-now="${rejected.isFor('invite')} ? 'true'">
-        <div th:replace="~{fragments/forms :: dialog-head('invite', |Invite somebody to ${group.name}|)}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head('invite', ${@texts.of('Invite somebody to %s', group.name)})}"></div>
         <form class="form" method="post" th:action="@{/groups/{id}/members(id=${group.id})}" novalidate>
-            <div th:replace="~{fragments/forms :: person('invite', 'username', 'Who shares bills with you?', ${suggestions})}"></div>
+            <div th:replace="~{fragments/forms :: person('invite', 'username', ${@texts.of('Who shares bills with you?')}, ${suggestions})}"></div>
             <p class="hint">Once they have joined, they see all payments in the group, also earlier ones.</p>
             <button class="button button-wide" type="submit">Invite</button>
         </form>
     </dialog>
 
     <dialog class="dialog" id="rename" aria-labelledby="rename-title" th:data-open-now="${rejected.isFor('rename')} ? 'true'">
-        <div th:replace="~{fragments/forms :: dialog-head('rename', |Rename ${group.name}|)}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head('rename', ${@texts.of('Rename %s', group.name)})}"></div>
         <form class="form" th:action="@{/groups/{id}(id=${group.id})}" th:method="patch" novalidate>
-            <div th:replace="~{fragments/forms :: text('rename', 'name', 'Name', ${group.name}, 'Flat, Vienna, dinner', 30)}"></div>
+            <div th:replace="~{fragments/forms :: text('rename', 'name', ${@texts.of('Name')}, ${group.name}, ${@texts.of('Flat, Vienna, dinner')}, 30)}"></div>
             <button class="button button-wide" type="submit">Save changes</button>
         </form>
     </dialog>
 
     <dialog class="dialog" id="leave" aria-labelledby="leave-title">
-        <div th:replace="~{fragments/forms :: dialog-head('leave', |Leave ${group.name}?|)}"></div>
-        <p class="muted" th:if="${own.owing}" th:text="|You still owe ${@format.money(own.balance.abs(), currency)}. Settle it first, then you can leave.|">You still owe €10.00. Settle it first, then you can leave.</p>
-        <p class="muted" th:if="${!own.owing and !own.even}" th:text="|You still get ${@format.money(own.balance, currency)} back. When it is settled, you can leave.|">You still get €10.00 back. When it is settled, you can leave.</p>
-        <p class="muted" th:if="${own.even}" th:text="${alone} ? 'You are the only one in it, so it is deleted with all its payments.' : 'You no longer see its payments then. What you had to do with stays in it for the others.'">You no longer see its payments then. What you had to do with stays in it for the others.</p>
+        <div th:replace="~{fragments/forms :: dialog-head('leave', ${@texts.of('Leave %s?', group.name)})}"></div>
+        <p class="muted" th:if="${own.owing}" th:text="${@texts.of('You still owe %s. Settle it first, then you can leave.', @format.money(own.balance.abs(), currency))}">You still owe €10.00. Settle it first, then you can leave.</p>
+        <p class="muted" th:if="${!own.owing and !own.even}" th:text="${@texts.of('You still get %s back. When it is settled, you can leave.', @format.money(own.balance, currency))}">You still get €10.00 back. When it is settled, you can leave.</p>
+        <p class="muted" th:if="${own.even}" th:text="${@texts.of(alone ? 'You are the only one in it, so it is deleted with all its payments.' : 'You no longer see its payments then. What you had to do with stays in it for the others.')}">You no longer see its payments then. What you had to do with stays in it for the others.</p>
         <form th:if="${own.even}" th:action="@{/groups/{id}/membership(id=${group.id})}" th:method="delete">
-            <button class="button button-danger button-wide" type="submit" th:text="${alone} ? 'Leave and delete it' : 'Leave group'">Leave group</button>
+            <button class="button button-danger button-wide" type="submit" th:text="${@texts.of(alone ? 'Leave and delete it' : 'Leave group')}">Leave group</button>
         </form>
     </dialog>
 
     <dialog class="dialog" th:each="person : ${state.invited}" th:with="withdraw=|withdraw-${person.member}|" th:id="${withdraw}" th:aria-labelledby="|${withdraw}-title|">
-        <div th:replace="~{fragments/forms :: dialog-head(${withdraw}, |Withdraw the invitation to ${person.username}?|)}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head(${withdraw}, ${@texts.of('Withdraw the invitation to %s?', person.username)})}"></div>
         <p class="muted">They can no longer join then, until somebody invites them again.</p>
         <form th:action="@{/groups/{id}/members/{member}(id=${group.id},member=${person.member})}" th:method="delete">
             <button class="button button-wide button-danger" type="submit">Withdraw invitation</button>

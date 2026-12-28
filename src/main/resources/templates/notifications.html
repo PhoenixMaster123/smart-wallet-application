@@ -1,26 +1,26 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Notifications', 'notifications', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Notifications')}, 'notifications', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
     <div class="columns">
         <section class="panel" aria-label="What happened">
             <div class="panel-head" th:unless="${days.isEmpty()}">
-                <p class="muted" th:text="${unread == 0} ? 'Everything is read' : |${unread} unread|">2 unread</p>
+                <p class="muted" th:text="${unread == 0 ? @texts.of('Everything is read') : @texts.of('%s unread', unread)}">2 unread</p>
                 <form th:if="${unread > 0}" th:action="@{/notifications/read}" th:method="patch"><button class="button button-soft button-small" type="submit">Mark all as read</button></form>
             </div>
 
             <section th:each="day : ${days}">
                 <h2 class="day" th:text="${@format.day(day.value[0].createdOn)}">Today</h2>
                 <div class="rows">
-                    <div class="row row-news" th:each="entry : ${day.value}" th:classappend="${entry.unread} ? 'row-unread'">
+                    <div class="row row-news" th:each="entry : ${day.value}" th:with="title=${@format.text(entry.titleText, entry.title)}" th:classappend="${entry.unread} ? 'row-unread'">
                         <span class="avatar" aria-hidden="true" th:classappend="${entry.kind.warning} ? 'tone-4'"><svg th:replace="~{fragments/parts :: icon(${entry.kind.icon})}"></svg></span>
                         <span class="row-text">
-                            <a th:href="@{/notifications/{id}(id=${entry.id})}"><span class="sr-only" th:if="${entry.unread}">Unread: </span><th:block th:text="${@format.masked(entry.title)}">maria_k sent you €12.50</th:block></a>
-                            <span th:text="|${@format.time(entry.createdOn)}${entry.detail == null ? '' : ', ' + @format.masked(entry.detail)}|">12:40, “Pizza night”</span>
+                            <a th:href="@{/notifications/{id}(id=${entry.id})}"><span class="sr-only" th:if="${entry.unread}">Unread: </span><th:block th:text="${title}">maria_k sent you €12.50</th:block></a>
+                            <span th:text="|${@format.time(entry.createdOn)}${entry.detail == null ? '' : ', ' + @format.text(entry.detailText, entry.detail)}|">12:40, “Pizza night”</span>
                         </span>
-                        <form th:if="${entry.unread}" th:action="@{/notifications/{id}/read(id=${entry.id})}" th:method="patch"><button class="icon-button" type="submit" th:aria-label="|Mark as read: ${@format.masked(entry.title)}|" title="Mark as read"><svg th:replace="~{fragments/parts :: icon('check')}"></svg></button></form>
+                        <form th:if="${entry.unread}" th:action="@{/notifications/{id}/read(id=${entry.id})}" th:method="patch"><button class="icon-button" type="submit" th:aria-label="${@texts.of('Mark as read: %s', title)}" title="Mark as read"><svg th:replace="~{fragments/parts :: icon('check')}"></svg></button></form>
                     </div>
                 </div>
             </section>
@@ -38,9 +38,9 @@
                 <span class="badge badge-gain" th:if="${on}">On</span>
                 <span class="badge" th:unless="${on}">Off</span>
             </div>
-            <p th:if="${on}">You get an e-mail for every payment you make, sent to <strong th:text="${email}">maria@example.org</strong>.</p>
+            <p th:if="${on}" th:text="${@texts.of('You get an e-mail for every payment you make, sent to %s.', email)}">You get an e-mail for every payment you make, sent to maria@example.org.</p>
             <p th:unless="${on}">Add an e-mail address to your profile to get a message for every payment you make.</p>
-            <p class="after"><a class="button button-soft" th:href="@{/users/{id}/profile(id=${user.id})}" th:text="${on} ? 'Change address' : 'Add an address'">Change address</a></p>
+            <p class="after"><a class="button button-soft" th:href="@{/users/{id}/profile(id=${user.id})}" th:text="${@texts.of(on ? 'Change address' : 'Add an address')}">Change address</a></p>
         </section>
     </div>
 </main>

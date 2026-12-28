@@ -11,13 +11,14 @@ import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_MEMBERS,
   SEED_REQUESTS, SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SEED_GROUPS, SEED_GROUP_MEMBERS, SEED_BILLS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.32.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.32.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.32.0';
+} from './seed.js?v=2.33.0';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.33.0';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.33.0';
+import { CHOSEN_KEY, count, refusal, t } from './texts.js?v=2.33.0';
 
 export { localIso };
 
-const KEY = 'smart-wallet-demo-v20';
+const KEY = 'smart-wallet-demo-v21';
 
 // Set just before a reload the demo asks for itself, so that reload is not
 // mistaken for the visitor pressing F5.
@@ -28,8 +29,6 @@ const NOTICE_KEY = 'smart-wallet-demo-notice';
 const INACTIVE_WALLET_FAILURE_REASON = 'Inactive wallet';
 const INSUFFICIENT_FUNDS_FAILURE_REASON = 'Not enough funds';
 const WALLET_NOT_OWNED_BY_USER_FAILURE_REASON = 'Wallet not owned by user';
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function freshState() {
   return {
@@ -100,6 +99,8 @@ let state = read();
 export function persist() {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(state));
+    // For the next page, which has to know it before anything else
+    sessionStorage.setItem(CHOSEN_KEY, currentUser()?.language ?? '');
   } catch {
     // Nothing to do - the demo still works, it just will not survive a reload.
   }
@@ -234,23 +235,24 @@ export function accountNamed(username) {
 /** RejectedException.unknownPerson: real names are short, so the beginning of a long text is enough. */
 function unknownPerson(username) {
   const signs = [...username];
-  return `Nobody here is called ${signs.length > 30 ? `${signs.slice(0, 30).join('')}…` : username}. Check the spelling.`;
+  return refusal('Nobody here is called %s. Check the spelling.',
+    signs.length > 30 ? `${signs.slice(0, 30).join('')}…` : username);
 }
 
 /** RejectedException.closedAccount */
-const closedAccount = ({ username }) => `${username} has closed their account.`;
+const closedAccount = ({ username }) => refusal('%s has closed their account.', username);
 
 /** UserService.getByUsername: somebody to have a payment with, or why that is not possible. */
 export function personNamed(username, field) {
   const user = accountNamed(username);
   if (!user) {
-    return { field, error: unknownPerson(username) };
+    return { field, ...unknownPerson(username) };
   }
   if (user.closedOn) {
-    return { field, error: closedAccount(user) };
+    return { field, ...closedAccount(user) };
   }
   // That the account is deactivated is only for its owner to know
-  return user.active ? { user } : { field, error: `Payments with ${user.username} are not possible at the moment.` };
+  return user.active ? { user } : { field, error: t('Payments with %s are not possible at the moment.', user.username) };
 }
 
 /** Returns the page that follows: a link that was opened before, or the home page. */
@@ -262,15 +264,8 @@ export function signIn(user) {
 }
 
 export function register(username, password, country) {
-  const cleanUsername = (username || '').trim();
-  if (!cleanUsername) {
-    return { error: 'Username cannot be blank' };
-  }
-  if (!password) {
-    return { error: 'Password cannot be blank' };
-  }
-  if (state.users.some((u) => u.username.toLowerCase() === cleanUsername.toLowerCase())) {
-    return { error: 'This username is already taken. Choose another one.' };
+  if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+    return { error: t('This username is already taken. Choose another one.') };
   }
 
   const userId = uuid();
@@ -278,7 +273,7 @@ export function register(username, password, country) {
 
   const newUser = {
     id: userId,
-    username: cleanUsername,
+    username,
     password,
     ownPassword: true,
     firstName: '',
@@ -412,14 +407,14 @@ export function transactionsOf(userId) {
 }
 
 /** The latest movements of one wallet that this person has seen, on either side of them. */
-export function latestOfWallet(user, wallet, count) {
+export function latestOfWallet(user, wallet, most) {
   return transactionsOf(user.id)
-    .filter((t) => t.sender === wallet.id || t.receiver === wallet.id)
-    .slice(0, count);
+    .filter((tx) => tx.sender === wallet.id || tx.receiver === wallet.id)
+    .slice(0, most);
 }
 
 export function transactionById(id) {
-  return state.transactions.find((t) => t.id === id) ?? null;
+  return state.transactions.find((tx) => tx.id === id) ?? null;
 }
 
 /** The total of all wallets, in euros. */
@@ -443,11 +438,7 @@ export function planOf(userId) {
 }
 
 export function walletLimitLabel(plan) {
-  return plan.walletLimit === 1 ? '1 wallet' : `${plan.walletLimit} wallets`;
-}
-
-export function exchangeFeeLabel(plan) {
-  return `${plan.exchangeFee / 10}%`;
+  return count(plan.walletLimit, '%d wallet', '%d wallets');
 }
 
 /* --------------------------------------------------------------- analytics */
@@ -526,14 +517,14 @@ export function sumBy(rows, pick) {
 
 /** What really came in or went out. */
 function settledOf(userId) {
-  return transactionsOf(userId).filter((t) => t.status === 'SUCCEEDED' && !CATEGORIES[t.category].internal);
+  return transactionsOf(userId).filter((tx) => tx.status === 'SUCCEEDED' && !CATEGORIES[tx.category].internal);
 }
 
 /** What was spent from that moment on, by category and in euros. If there is a last payment, nothing after it counts. */
 export function spentSince(userId, from, last = null) {
   const settled = settledOf(userId);
   return sumBy(settled.slice(Math.max(settled.indexOf(last), 0))
-    .filter((t) => t.type === 'WITHDRAWAL' && new Date(t.createdOn) >= from), countedFor);
+    .filter((tx) => tx.type === 'WITHDRAWAL' && new Date(tx.createdOn) >= from), countedFor);
 }
 
 /** From the one moment on and before the other. Null leaves that side open. */
@@ -544,8 +535,8 @@ function within({ createdOn }, start, end) {
 
 function totalOf(rows, type) {
   return round(rows
-    .filter((t) => t.type === type)
-    .reduce((sum, t) => sum + inEuro(t.amount, t.currency), 0));
+    .filter((tx) => tx.type === type)
+    .reduce((sum, tx) => sum + inEuro(tx.amount, tx.currency), 0));
 }
 
 /** WeeklyChart: money in and out of the last weeks, the oldest first. */
@@ -558,9 +549,9 @@ export function weeklyChart(transactions) {
     const end = new Date(start);
     end.setDate(end.getDate() + 7);
 
-    const rows = transactions.filter((t) => within(t, start, end));
+    const rows = transactions.filter((tx) => within(tx, start, end));
     weeks.push({
-      label: `${start.getDate()} ${MONTHS[start.getMonth()]}`,
+      start,
       moneyIn: totalOf(rows, 'DEPOSIT'),
       moneyOut: totalOf(rows, 'WITHDRAWAL'),
     });
@@ -584,18 +575,18 @@ export function analyticsOf(userId, days) {
   const settled = settledOf(userId);
   // Whole days, like the activity that a category leads to
   const today = new Date();
-  const daysAgo = (count) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - count);
+  const daysAgo = (number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - number);
   const from = days === null ? null : daysAgo(days - 1);
   const previousFrom = days === null ? null : daysAgo(2 * days - 1);
 
-  const current = settled.filter((t) => within(t, from, null));
-  const previous = from === null ? [] : settled.filter((t) => within(t, previousFrom, from));
+  const current = settled.filter((tx) => within(tx, from, null));
+  const previous = from === null ? [] : settled.filter((tx) => within(tx, previousFrom, from));
 
   const moneyIn = totalOf(current, 'DEPOSIT');
   const moneyOut = totalOf(current, 'WITHDRAWAL');
   const previousOut = totalOf(previous, 'WITHDRAWAL');
 
-  const spent = current.filter((t) => t.type === 'WITHDRAWAL');
+  const spent = current.filter((tx) => tx.type === 'WITHDRAWAL');
   const categories = shareOut(sumBy(spent, categoryOf), moneyOut);
   const everyone = shareOut(sumBy(spent, counterpartyOf), moneyOut);
 
@@ -604,7 +595,7 @@ export function analyticsOf(userId, days) {
   const tail = everyone.slice(COUNTERPARTIES_CHARTED);
   if (tail.length > 0) {
     counterparties.push({
-      name: CATEGORIES.OTHER.label,
+      name: t(CATEGORIES.OTHER.label),
       amount: round(tail.reduce((sum, entry) => sum + entry.amount, 0)),
       share: tail.reduce((sum, entry) => sum + entry.share, 0),
     });
@@ -632,8 +623,8 @@ export function allLike(payment) {
     return [];
   }
   // A pocket can have the name of a shop, and a shop the name of a person
-  return transactionsOf(payment.ownerId).filter((t) => t.counterparty === payment.counterparty
-    && (person ? t.category === 'TRANSFER' : t.card));
+  return transactionsOf(payment.ownerId).filter((tx) => tx.counterparty === payment.counterparty
+    && (person ? tx.category === 'TRANSFER' : tx.card));
 }
 
 /**
@@ -653,7 +644,7 @@ export function dealingsAround(payment) {
     received: totalOf(settled, 'DEPOSIT'),
     payments: settled.length,
     mixed: settled.some(({ currency }) => currency !== 'EUR'),
-    others: all.filter((t) => t !== payment).slice(0, OTHERS_SHOWN),
+    others: all.filter((tx) => tx !== payment).slice(0, OTHERS_SHOWN),
   };
 }
 
@@ -842,21 +833,22 @@ export function canBeSent(recipient, amount, currency) {
 export function transfer(sender, walletId, recipientUsername, amount, note = null) {
   const recipient = accountNamed(recipientUsername);
   if (!recipient) {
-    return { error: unknownPerson(recipientUsername) };
+    return unknownPerson(recipientUsername);
   }
 
   const wallet = ownWallet(sender, walletId);
   const recipientWallet = receivingWallet(recipient, wallet.currency);
   if (!recipientWallet) {
-    return { error: recipient.closedOn ? closedAccount(recipient) : `${recipientUsername} cannot receive money at the moment.` };
+    return recipient.closedOn ? closedAccount(recipient)
+      : refusal('%s cannot receive money at the moment.', recipientUsername);
   }
   if (recipient.id === sender.id) {
-    return { error: "This is your own username. Enter somebody else's." };
+    return refusal("This is your own username. Enter somebody else's.");
   }
 
   const arriving = convert(amount, wallet.currency, recipientWallet.currency);
   if (arriving === 0) {
-    return { field: 'amount', error: `This is too little to convert it for ${recipient.username}` };
+    return { field: 'amount', ...refusal('This is too little to convert it for %s', recipient.username) };
   }
 
   return { transaction: send(sender, wallet, recipient, recipientWallet, amount, arriving, note) };
@@ -870,18 +862,18 @@ export function transfer(sender, walletId, recipientUsername, amount, note = nul
 export function payInto(receiver, into, arriving, sender, walletId, note) {
   const from = ownWallet(sender, walletId);
   if (from.id === into.id) {
-    return { field: 'wallet', error: `The money goes into ${into.nickname}. Choose another wallet.` };
+    return { field: 'wallet', error: t('The money goes into %s. Choose another wallet.', into.nickname) };
   }
   if (from.status !== 'ACTIVE') {
-    return { field: 'wallet', error: `${from.nickname} is frozen. Unfreeze it first.` };
+    return { field: 'wallet', error: t('%s is frozen. Unfreeze it first.', from.nickname) };
   }
   if (!canReceive(into, receiver)) {
-    return { field: 'wallet', error: `${receiver.username} cannot receive money at the moment.` };
+    return { field: 'wallet', error: t('%s cannot receive money at the moment.', receiver.username) };
   }
 
   const needed = price(arriving, into.currency, from.currency);
   if (from.balance < needed) {
-    return { field: 'wallet', error: `There is not that much in ${from.nickname}` };
+    return { field: 'wallet', error: t('There is not that much in %s', from.nickname) };
   }
 
   return { transaction: send(sender, from, receiver, into, needed, arriving, note) };
@@ -943,7 +935,7 @@ export function upgrade(user, type, period, walletId) {
 
   const active = activeSubscriptionOf(user.id);
   if (price > 0 && active?.type === type && active.period === period) {
-    return { error: `You already have the ${planOf(user.id).name} plan. Nothing was charged.` };
+    return { error: t('You already have the %s plan. Nothing was charged.', planOf(user.id).name) };
   }
 
   const chargeTx = chargePrice(user, walletId, price,
@@ -974,7 +966,7 @@ export function switchToFree(user) {
 export function topUp(user, walletId, amount) {
   const wallet = ownWallet(user, walletId);
   if (wallet.status !== 'ACTIVE') {
-    return { error: `${wallet.nickname} is frozen. Unfreeze it before you add money.` };
+    return { error: t('%s is frozen. Unfreeze it before you add money.', wallet.nickname) };
   }
   credit(user, walletId, amount, { description: `Top-up ${amount.toFixed(2)} ${wallet.currency}`, category: 'TOP_UP' });
   return { wallet };
@@ -1010,7 +1002,7 @@ export function createWallet(user, nickname, currency, fields = {}) {
 export function openWallet(user, nickname, currency) {
   if (!canOpenWallet(user.id)) {
     const plan = planOf(user.id);
-    return { error: `Your ${plan.name} plan includes ${walletLimitLabel(plan)}. Switch to a larger plan to open more.` };
+    return { error: t('Your %s plan includes %s. Switch to a larger plan to open more.', plan.name, walletLimitLabel(plan)) };
   }
   return { wallet: createWallet(user, nickname, currency) };
 }

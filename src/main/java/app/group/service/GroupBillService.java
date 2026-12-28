@@ -114,8 +114,8 @@ public class GroupBillService {
 
         Map<GroupPerson, BigDecimal> shares = share(form.getAmount(), paidBy, people);
         if (shares.values().stream().anyMatch(share -> share.signum() == 0)) {
-            throw new RejectedException("amount", "This is too little to split it between %d people"
-                    .formatted(people.size()));
+            throw new RejectedException("amount", "This is too little to split it between %d people",
+                    people.size());
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -160,7 +160,7 @@ public class GroupBillService {
             throw new RejectedException("amount", "Only what was paid with a card can be added from the activity");
         }
         if (billRepository.existsByGroupIdAndTransactionId(state.group().getId(), paymentId)) {
-            throw new RejectedException("amount", "This payment is already in %s".formatted(state.group().getName()));
+            throw new RejectedException("amount", "This payment is already in %s", state.group().getName());
         }
         return payment;
     }
@@ -198,15 +198,15 @@ public class GroupBillService {
         }
         boolean added = user.getId().equals(bill.getAddedBy().getId());
         if (bill.getKind() == BillKind.CASH && !added) {
-            throw new RejectedException("Only %s can take that back.".formatted(bill.getAddedBy().getUsername()));
+            throw new RejectedException(null, "Only %s can take that back.", bill.getAddedBy().getUsername());
         }
         if (!added && !user.getId().equals(bill.getPaidBy().getId())) {
             throw new RejectedException("Only those who have added or paid it can remove it.");
         }
         Stream.concat(Stream.of(bill.getPaidBy()), shares.stream().map(BillShare::getPerson))
                 .filter(person -> !state.hasAll(List.of(person.getId()))).findFirst().ifPresent(person -> {
-                    throw new RejectedException("%s is no longer in the group, so this stays as it is."
-                            .formatted(person.getUsername()));
+                    throw new RejectedException(null, "%s is no longer in the group, so this stays as it is.",
+                            person.getUsername());
                 });
 
         ledger.erase(bill);

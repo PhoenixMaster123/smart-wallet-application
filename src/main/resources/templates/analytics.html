@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Analytics', 'analytics', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Analytics')}, 'analytics', ~{::main})}">
 <body>
 <main class="main" id="main">
     <div class="switches">
@@ -20,9 +20,9 @@
             <div class="figure"><dt>Transactions</dt><dd class="num" th:text="${summary.movements}">10</dd></div>
         </dl>
         <p class="muted insight" th:if="${period != 'all' and summary.outChange != null}"
-           th:text="|You spent ${#numbers.formatInteger(T(java.lang.Math).abs(summary.outChange) * 100, 1)}% ${summary.outChange lt 0 ? 'less' : 'more'} than in the ${period} days before.|">You spent 15% more than in the 30 days before.</p>
+           th:text="${@texts.of(summary.outChange lt 0 ? 'You spent %s less than in the %s days before.' : 'You spent %s more than in the %s days before.', @format.percent(T(java.lang.Math).round(T(java.lang.Math).abs(summary.outChange) * 100)), period)}">You spent 15% more than in the 30 days before.</p>
         <p class="muted insight" th:if="${period != 'all' and summary.outChange == null}"
-           th:text="|Nothing went out in the ${period} days before, so there is nothing to compare with.|">Nothing went out in the 30 days before, so there is nothing to compare with.</p>
+           th:text="${@texts.of('Nothing went out in the %s days before, so there is nothing to compare with.', period)}">Nothing went out in the 30 days before, so there is nothing to compare with.</p>
     </section>
 
     <section th:replace="~{fragments/parts :: weeks(${summary}, null)}"></section>

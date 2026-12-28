@@ -1,6 +1,8 @@
 // ExchangeRates of the application in JavaScript. Amounts are converted as whole
 // cents and with whole numbers as rates, so no part of a cent gets lost on the way.
 
+import { language } from './texts.js?v=2.33.0';
+
 /** The day the rates are from. */
 export const RATES_DATE = '2026-12-24T00:00:00';
 
@@ -9,20 +11,24 @@ const RATES = {
   EUR: 100000n, USD: 106950n, GBP: 83718n, CHF: 92490n, PLN: 442430n, SEK: 1123800n, RON: 534890n,
 };
 
-const NAMES = {
-  EUR: 'Euro', USD: 'US Dollar', GBP: 'British Pound', CHF: 'Swiss Franc',
-  PLN: 'Polish Zloty', SEK: 'Swedish Krona', RON: 'Romanian Leu',
-};
+const NAMES = new Intl.DisplayNames(language, { type: 'currency' });
 
 export const CURRENCIES = Object.keys(RATES);
 
+/** "US Dollar (USD)", as the browser calls it in this language. */
 export function currencyName(currency) {
-  return `${NAMES[currency]} (${currency})`;
+  const name = NAMES.of(currency);
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} (${currency})`;
 }
 
 /** What one unit of the first currency buys of the second. */
 export function rateOf(from, to) {
   return Number(RATES[to]) / Number(RATES[from]);
+}
+
+/** With five digits that count, as the pages show it. */
+export function shorten(rate) {
+  return Number(rate.toPrecision(5));
 }
 
 /** What one unit of a currency buys of each of the others. */

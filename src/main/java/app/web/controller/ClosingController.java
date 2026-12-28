@@ -64,7 +64,8 @@ public class ClosingController {
             closingService.close(userService.getById(userData.getUserId()), confirmRequest.getPassword());
             sessions.end(userData.getUserId());
             new SecurityContextLogoutHandler().logout(request, response, login);
-            redirectAttributes.addFlashAttribute(DialogForms.NOTICE, "Your account is closed.");
+            // The login page says it, because its language is the one of the browser again
+            redirectAttributes.addFlashAttribute("closed", true);
 
             return "/login";
         });

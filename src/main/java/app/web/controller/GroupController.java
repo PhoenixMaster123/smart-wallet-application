@@ -8,6 +8,7 @@ import app.group.service.GroupBillService;
 import app.group.service.GroupLedger;
 import app.group.service.GroupService;
 import app.group.service.SettlementService;
+import app.language.Texts;
 import app.request.service.PaymentRequestService;
 import app.security.UserData;
 import app.user.model.User;
@@ -95,11 +96,11 @@ public class GroupController {
     }
 
     private static String describe(BillGroup group, int invited) {
-        return "%s is ready. ".formatted(group.getName()) + switch (invited) {
-            case 0 -> "Invite those who share bills with you.";
-            case 1 -> "1 person is invited.";
-            default -> "%d people are invited.".formatted(invited);
-        };
+        return Texts.of(switch (invited) {
+            case 0 -> "%s is ready. Invite those who share bills with you.";
+            case 1 -> "%s is ready. %d person is invited.";
+            default -> "%s is ready. %d people are invited.";
+        }, group.getName(), invited);
     }
 
     @GetMapping("/{id}")
@@ -126,7 +127,7 @@ public class GroupController {
     public String rename(@PathVariable UUID id, @Valid GroupRequest groupRequest, BindingResult bindingResult,
                          @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submit("rename", bindingResult, redirectAttributes, pageOf(id), () ->
-                "The group is called %s now.".formatted(
+                Texts.of("The group is called %s now.",
                         groupService.rename(signedIn(userData), id, groupRequest.getName()).getName()));
     }
 
@@ -139,14 +140,14 @@ public class GroupController {
         return dialogForms.submit("invite", bindingResult, redirectAttributes, pageOf(id), () -> {
             GroupMember member = groupService.invite(signedIn(userData), id, invitationRequest.getUsername());
 
-            return "%s is invited to %s.".formatted(member.getPerson().getUsername(), member.getGroup().getName());
+            return Texts.of("%s is invited to %s.", member.getPerson().getUsername(), member.getGroup().getName());
         });
     }
 
     @DeleteMapping("/{id}/members/{memberId}")
     public String withdraw(@PathVariable UUID id, @PathVariable UUID memberId,
                            @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, pageOf(id), () -> "The invitation to %s is withdrawn.".formatted(
+        return dialogForms.press(redirectAttributes, pageOf(id), () -> Texts.of("The invitation to %s is withdrawn.",
                 groupService.withdraw(signedIn(userData), id, memberId).getPerson().getUsername()));
     }
 
@@ -156,7 +157,7 @@ public class GroupController {
         return dialogForms.pressAndLeave(redirectAttributes, PAGE, () -> {
             BillGroup group = groupService.join(signedIn(userData), id);
             redirectAttributes.addFlashAttribute(DialogForms.NOTICE,
-                    "You are in %s now.".formatted(group.getName()));
+                    Texts.of("You are in %s now.", group.getName()));
 
             return pageOf(id);
         });
@@ -165,15 +166,15 @@ public class GroupController {
     @DeleteMapping("/{id}/invitation")
     public String decline(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                           RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "You declined the invitation to %s."
-                .formatted(groupService.decline(signedIn(userData), id).getName()));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("You declined the invitation to %s.",
+                groupService.decline(signedIn(userData), id).getName()));
     }
 
     @DeleteMapping("/{id}/membership")
     public String leave(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                         RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "You have left %s."
-                .formatted(groupService.leave(signedIn(userData), id).getName()));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("You have left %s.",
+                groupService.leave(signedIn(userData), id).getName()));
     }
 
     private static String pageOf(UUID id) {

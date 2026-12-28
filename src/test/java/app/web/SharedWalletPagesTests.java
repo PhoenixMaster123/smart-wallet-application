@@ -132,13 +132,6 @@ public class SharedWalletPagesTests extends SignedInPages {
         return transactionService.getLatestByUserId(user.getId(), 20);
     }
 
-    /** What somebody reads there, on one line. */
-    private static String text(String html) {
-        // A balance is set in two sizes
-        return html.replace("<span class=\"minor\">", "").replaceAll("(?s)<(script|style|svg).*?</\\1>", " ")
-                .replaceAll("(?<=\\d)</span>(?=\\.\\d\\d)", "").replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ");
-    }
-
     private static String dialog(String html, String id) {
         String from = html.substring(html.indexOf("id=\"" + id + "\""));
         return from.substring(0, from.indexOf("</dialog>"));

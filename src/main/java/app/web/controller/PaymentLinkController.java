@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exception.NotFoundException;
+import app.language.Texts;
 import app.request.service.PaymentRequestService;
 import app.security.UserData;
 import app.user.model.User;
@@ -94,7 +95,7 @@ public class PaymentLinkController {
         redirectAttributes.addAttribute("currency", link.getCurrency());
         redirectAttributes.addAttribute("note", link.getNote());
         redirectAttributes.addFlashAttribute(DialogForms.NOTICE,
-                "This is your own link. Send it to somebody who should pay you.");
+                Texts.of("This is your own link. Send it to somebody who should pay you."));
 
         return new ModelAndView("redirect:" + OWN_PAGE);
     }

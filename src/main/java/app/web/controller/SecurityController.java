@@ -1,5 +1,6 @@
 package app.web.controller;
 
+import app.language.Texts;
 import app.security.Sessions;
 import app.security.UserData;
 import app.twostep.model.AuthenticatorKey;
@@ -10,6 +11,7 @@ import app.web.dto.CodeRequest;
 import app.web.dto.ConfirmRequest;
 import app.web.dto.PasswordRequest;
 import app.web.view.QrCode;
+import app.web.view.ViewFormat;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -48,14 +50,16 @@ public class SecurityController {
     private final TwoStepService twoStepService;
     private final Sessions sessions;
     private final DialogForms dialogForms;
+    private final ViewFormat format;
 
     @Autowired
     public SecurityController(UserService userService, TwoStepService twoStepService, Sessions sessions,
-                              DialogForms dialogForms) {
+                              DialogForms dialogForms, ViewFormat format) {
         this.userService = userService;
         this.twoStepService = twoStepService;
         this.sessions = sessions;
         this.dialogForms = dialogForms;
+        this.format = format;
     }
 
     @GetMapping
@@ -73,7 +77,8 @@ public class SecurityController {
     public String logOut(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                          RedirectAttributes redirectAttributes) {
         return dialogForms.press(redirectAttributes, PAGE, () ->
-                "You are logged out in %s.".formatted(sessions.end(userData.getUserId(), id)));
+                Texts.of("You are logged out in %s.",
+                        format.text(sessions.end(userData.getUserId(), id).getLabel())));
     }
 
     @DeleteMapping("/devices")
@@ -82,7 +87,7 @@ public class SecurityController {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
             sessions.endOthers(userData.getUserId(), session.getId());
 
-            return "You are logged out everywhere but here.";
+            return Texts.of("You are logged out everywhere but here.");
         });
     }
 
@@ -95,7 +100,7 @@ public class SecurityController {
             // The new ID shuts out whoever has a copy of the cookie of this session
             sessions.endOthers(userData.getUserId(), request.changeSessionId());
 
-            return "Your password is changed. You are logged out everywhere else.";
+            return Texts.of("Your password is changed. You are logged out everywhere else.");
         });
     }
 
@@ -169,7 +174,7 @@ public class SecurityController {
         return dialogForms.submit("turn-off", bindingResult, redirectAttributes, PAGE, () -> {
             twoStepService.turnOff(userData.getUserId(), confirmRequest.getPassword());
 
-            return "Two-step login is off.";
+            return Texts.of("Two-step login is off.");
         });
     }
 }

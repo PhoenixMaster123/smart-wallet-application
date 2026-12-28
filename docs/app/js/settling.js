@@ -1,12 +1,13 @@
 // SettlementService of the application: settling up in a group, straight away,
 // with a request, or with what was paid in cash.
 
-import { nowIso, payInto, persist, receivingWallet, rows, walletsOf } from './store.js?v=2.32.0';
-import { groupById, inIt, ownState, personById, settle } from './group-book.js?v=2.32.0';
-import { NOT_IN_IT } from './groups.js?v=2.32.0';
-import { debtsOf } from './debts.js?v=2.32.0';
-import { ask, pay, priceFrom, suggestedWallet } from './requests.js?v=2.32.0';
-import { convert } from './rates.js?v=2.32.0';
+import { nowIso, payInto, persist, receivingWallet, rows, walletsOf } from './store.js?v=2.33.0';
+import { groupById, ownState, personById, settle } from './group-book.js?v=2.33.0';
+import { NOT_IN_IT } from './groups.js?v=2.33.0';
+import { debtsOf } from './debts.js?v=2.33.0';
+import { ask, pay, priceFrom, suggestedWallet } from './requests.js?v=2.33.0';
+import { convert } from './rates.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
 
 const requestById = (requestId) => rows('requests').find(({ id }) => id === requestId);
 const openIn = (groupId) => rows('requests').filter(({ status, settles }) => status === 'OPEN' && settles?.groupId === groupId);
@@ -63,9 +64,9 @@ function debtWith(person, groupId, side, memberId) {
   return debt ? { group, debt } : haveChanged(group);
 }
 
-const haveChanged = (group) => ({ error: `The amounts in ${group.name} have changed. Look at them again.` });
+const haveChanged = (group) => ({ error: t('The amounts in %s have changed. Look at them again.', group.name) });
 
-const tooLittle = (currency) => ({ error: `This is too little to convert it to ${currency}.` });
+const tooLittle = (currency) => ({ error: t('This is too little to convert it to %s.', currency) });
 
 /** A request for it is answered with that. */
 export function payDebt(person, groupId, memberId, walletId) {
@@ -75,7 +76,7 @@ export function payDebt(person, groupId, memberId, walletId) {
   }
   const needed = arriving(debt, group.currency);
   if (!needed) {
-    return { error: `${debt.to.username} cannot receive money at the moment.` };
+    return { error: t('%s cannot receive money at the moment.', debt.to.username) };
   }
   if (needed.amount === 0) {
     return tooLittle(needed.currency);
@@ -100,11 +101,11 @@ export function askForDebt(person, groupId, memberId, walletId) {
   }
   const before = requestFor(groupId, debt);
   if (before?.settles.amount === debt.amount) {
-    return { error: `You have already asked ${debt.from.username} for this.` };
+    return { error: t('You have already asked %s for this.', debt.from.username) };
   }
   const wallet = walletsOf(person.id).find(({ id }) => id === walletId);
   if (!wallet) {
-    return { field: 'wallet', error: 'Choose a wallet' };
+    return { field: 'wallet', error: t('Choose a wallet') };
   }
   const amount = convert(debt.amount, group.currency, wallet.currency);
   if (amount === 0) {

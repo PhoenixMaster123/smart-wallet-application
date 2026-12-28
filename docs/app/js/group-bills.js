@@ -1,13 +1,13 @@
 // GroupBillService of the application: what the people of a group have paid for
 // each other.
 
-import { nowIso, persist, rows, transactionById } from './store.js?v=2.32.0';
-import { billsIn, inIt, ownState, personById, write } from './group-book.js?v=2.32.0';
-import { NOT_IN_IT } from './groups.js?v=2.32.0';
-import { latestBills } from './activity.js?v=2.32.0';
-import { groupPage, involvedIn, tell } from './notifications.js?v=2.32.0';
-import { divide } from './split.js?v=2.32.0';
-import { exact } from './format.js?v=2.32.0';
+import { nowIso, persist, rows, transactionById } from './store.js?v=2.33.0';
+import { billsIn, inIt, ownState, personById, write } from './group-book.js?v=2.33.0';
+import { NOT_IN_IT } from './groups.js?v=2.33.0';
+import { latestBills } from './activity.js?v=2.33.0';
+import { groupPage, involvedIn, tell } from './notifications.js?v=2.33.0';
+import { divide } from './split.js?v=2.33.0';
+import { said, t } from './texts.js?v=2.33.0';
 
 const BILLS_PER_PAGE = 20;
 
@@ -22,8 +22,13 @@ export function titleOf(bill, reader) {
     return bill.description;
   }
   const [{ personId: receiverId }] = bill.shares;
-  return `${bill.payerId === reader.id ? 'You' : personById(bill.payerId).username} ${
-    bill.kind === 'WRITTEN_OFF' ? 'owed' : 'paid'} ${receiverId === reader.id ? 'you' : personById(receiverId).username}`;
+  const owed = bill.kind === 'WRITTEN_OFF';
+  const [payer, receiver] = [bill.payerId, receiverId].map((id) => personById(id).username);
+  if (bill.payerId === reader.id) {
+    return t(owed ? 'You owed %s' : 'You paid %s', receiver);
+  }
+  return receiverId === reader.id ? t(owed ? '%s owed you' : '%s paid you', payer)
+    : t(owed ? '%s owed %s' : '%s paid %s', payer, receiver);
 }
 
 /** The latest entries of a group: { bills, page, pages }. After the last page there is only the last one again. */
@@ -66,23 +71,23 @@ export function addBill(person, groupId, { amount, description, paidBy, people: 
   const { group } = state;
   const payment = paymentId ? transactionById(paymentId) : null;
   if (paymentId && !(payment?.ownerId === person.id && isBill(payment))) {
-    return { field: 'amount', error: 'Only what was paid with a card can be added from the activity' };
+    return { field: 'amount', error: t('Only what was paid with a card can be added from the activity') };
   }
   if (paymentId && isKnown(groupId, paymentId)) {
-    return { field: 'amount', error: `This payment is already in ${group.name}` };
+    return { field: 'amount', error: t('This payment is already in %s', group.name) };
   }
 
   const payer = payment ? inIt(state, person) : state.people.find(({ member }) => member === paidBy);
   if (!payer) {
-    return { field: 'paidBy', error: 'Choose who has paid' };
+    return { field: 'paidBy', error: t('Choose who has paid') };
   }
   const people = state.people.filter(({ member }) => wanted.includes(member));
   if (people.length === 0) {
-    return { field: 'people', error: 'Choose who takes part' };
+    return { field: 'people', error: t('Choose who takes part') };
   }
   const shares = shareAmong(amount, payer, people);
   if (shares.some((share) => share.amount === 0)) {
-    return { field: 'amount', error: `This is too little to split it between ${people.length} people` };
+    return { field: 'amount', error: t('This is too little to split it between %d people', people.length) };
   }
 
   const bill = write({
@@ -105,17 +110,17 @@ export function canRemove(state, { kind, payerId, adderId, shares }, person) {
 }
 
 function tellAboutRemoval(bill, by, { currency, name }) {
-  const show = (amount) => exact(amount, currency);
+  const show = (amount) => ({ amount, currency });
   const about = (personId, title, detail) => tell(personId, 'GROUP_BILL_REMOVED', `${bill.id}-${personId}`,
     { title, detail, link: groupPage(bill) });
   if (bill.kind === 'CASH') {
-    about(bill.payerId, `Your ${show(bill.amount)} in ${name} is no longer marked as paid`,
-      `You owe it to ${by.username} again.`);
+    about(bill.payerId, said('Your %s in %s is no longer marked as paid', show(bill.amount), name),
+      said('You owe it to %s again.', by.username));
     return;
   }
   involvedIn(bill).filter(({ personId }) => personId !== by.id).forEach(({ personId, amount }) =>
-    about(personId, `${by.username} removed ${bill.description} from ${name}`,
-      amount === null ? 'You had paid it for the others.' : `Your share of it was ${show(amount)}.`));
+    about(personId, said('%s removed %s from %s', by.username, bill.description, name),
+      amount === null ? said('You had paid it for the others.') : said('Your share of it was %s.', show(amount))));
 }
 
 /** For a mistake. */
@@ -123,7 +128,7 @@ export function removeBill(person, groupId, billId) {
   const state = ownState(person, groupId);
   const bill = state && billsIn(groupId).find(({ id }) => id === billId);
   if (!bill || !canRemove(state, bill, person)) {
-    return { error: 'This cannot be removed.' };
+    return { error: t('This cannot be removed.') };
   }
   tellAboutRemoval(bill, person, state.group);
   rows('bills').splice(rows('bills').indexOf(bill), 1);

@@ -1,6 +1,7 @@
 package app.web.controller;
 
 import app.exception.RejectedException;
+import app.language.Language;
 import app.security.Sessions;
 import app.user.model.User;
 import app.user.service.UserService;
@@ -53,6 +54,7 @@ public class UserController {
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("profile-menu");
         modelAndView.addObject("editProfileRequest", editProfileRequest);
+        modelAndView.addObject("languages", Language.values());
         modelAndView.addObject("user", user);
 
         return modelAndView;
@@ -82,13 +84,14 @@ public class UserController {
 
                 return new ModelAndView("redirect:/home");
             } catch (RejectedException e) {
-                bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+                bindingResult.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
             }
         }
 
         User user = userService.getById(id);
         ModelAndView modelAndView = new ModelAndView();
         modelAndView.setViewName("profile-menu");
+        modelAndView.addObject("languages", Language.values());
         modelAndView.addObject("user", user);
 
         return modelAndView;

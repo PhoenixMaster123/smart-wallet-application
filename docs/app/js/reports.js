@@ -2,9 +2,10 @@
 
 import {
   CATEGORIES, PLANS, rows, shareOut, sumBy, weeklyChart,
-} from './store.js?v=2.32.0';
-import { SPENDING } from './budgets.js?v=2.32.0';
-import { inEuro } from './rates.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { SPENDING } from './budgets.js?v=2.33.0';
+import { inEuro } from './rates.js?v=2.33.0';
+import { reasonOf } from './texts.js?v=2.33.0';
 
 // With today
 const DAYS = 30;
@@ -35,9 +36,11 @@ function reasonsOf(failed) {
   const reasons = new Map();
   failed.forEach(({ failureReason }) => reasons.set(failureReason, (reasons.get(failureReason) ?? 0) + 1));
   return [...reasons]
-    .map(([name, count]) => ({ name, count, share: partOf(count, failed.length) }))
+    .map(([reason, count]) => ({ name: reason, count, share: partOf(count, failed.length) }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .slice(0, REASONS_SHOWN);
+    .slice(0, REASONS_SHOWN)
+    // It is about payments of different people, so there is nobody to name
+    .map((entry) => ({ ...entry, name: reasonOf({ failureReason: entry.name }) }));
 }
 
 /** What is written down twice, because two people share the wallet, counts once. */
@@ -52,7 +55,7 @@ export function platformReport() {
   const users = rows('users').filter(({ closedOn }) => !closedOn);
   const active = rows('subscriptions').filter(({ status }) => status === 'ACTIVE');
   const currencies = currenciesHeld();
-  const payments = recorded().filter((t) => t.type === 'WITHDRAWAL' && SPENDING.includes(t.category) && recent(t));
+  const payments = recorded().filter((tx) => tx.type === 'WITHDRAWAL' && SPENDING.includes(tx.category) && recent(tx));
   const settled = payments.filter(({ status }) => status === 'SUCCEEDED');
   const failed = payments.filter(({ status }) => status !== 'SUCCEEDED');
   const paid = sum(settled.map(({ amount, currency }) => inEuro(amount, currency)));

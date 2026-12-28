@@ -6,8 +6,8 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum TransactionStatus {
-    SUCCEEDED("Completed"),
-    FAILED("Failed");
+    SUCCEEDED("payments|Completed"),
+    FAILED("payments|Failed");
 
     private final String label;
 }

@@ -2,9 +2,10 @@
 // limit of attempts. The codes are real ones, so an authenticator app shows the
 // same. Only the key is not a secret: every account of the demo has this one.
 
-import { logOutElsewhere } from './devices.js?v=2.32.0';
-import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.32.0';
-import { html } from './ui.js?v=2.32.0';
+import { logOutElsewhere } from './devices.js?v=2.33.0';
+import { accountNamed, nowIso, persist, rows, session, signIn } from './store.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
+import { html } from './ui.js?v=2.33.0';
 
 export const KEY = 'SMARTWALLETDEMOKEYNOTASECRETHERE';
 
@@ -19,13 +20,13 @@ const PENDING_LOGIN = 5 * 60_000;
 
 /** LoginProblem: what the login page says, by the end of its address. */
 export const PROBLEMS = {
-  error: 'Wrong username or password. Check both and try again.',
-  wait: 'Too many wrong attempts. Wait 15 minutes, then try again.',
-  deactivated: 'This account is deactivated. Ask an administrator to activate it again.',
-  late: 'That took too long. Log in again.',
-  blocked: 'Your browser blocks the storage that this demo needs. Allow this site to save data, then load the page again.',
+  error: t('Wrong username or password. Check both and try again.'),
+  wait: t('Too many wrong attempts. Wait 15 minutes, then try again.'),
+  deactivated: t('This account is deactivated. Ask an administrator to activate it again.'),
+  late: t('That took too long. Log in again.'),
+  blocked: t('Your browser blocks the storage that this demo needs. Allow this site to save data, then load the page again.'),
 };
-const WRONG_CODE = 'That code did not work. Each one works once, so use the next one your app shows.';
+const WRONG_CODE = t('That code did not work. Each one works once, so use the next one your app shows.');
 
 /* ---------------------------------------------------------------- attempts */
 
@@ -78,29 +79,29 @@ function isEasyToGuess(password) {
 export function newPasswordProblem(password) {
   const length = [...password].length;
   if (password.trim() === '') {
-    return 'Choose a password';
+    return t('Choose a password');
   }
   if (length < 8) {
-    return 'Use at least 8 characters';
+    return t('Use at least %d characters', 8);
   }
   if (length > 64) {
-    return 'Use at most 64 characters';
+    return t('Use at most %d characters', 64);
   }
   if (new TextEncoder().encode(password).length > 72) {
-    return 'This is too long. Emoji and letters like ж or é take more room than others.';
+    return t('This is too long. Emoji and letters like ж or é take more room than others.');
   }
-  return isEasyToGuess(password.toLowerCase()) ? 'This is easy to guess. Choose another one.' : null;
+  return isEasyToGuess(password.toLowerCase()) ? t('This is easy to guess. Choose another one.') : null;
 }
 
 /** UserService.requireWithoutName: whoever tries to get in begins with the name on the account. */
 export function nameProblem(password, username) {
   return password.toLowerCase().includes(username.toLowerCase())
-    ? 'Leave out your username. It is the first that others try.' : null;
+    ? t('Leave out your username. It is the first that others try.') : null;
 }
 
 /** For somebody who had it filled in for them and has never seen it. */
 export function passwordHint(user) {
-  return user.password === 'password123' ? 'This account of the demo has the password password123.' : null;
+  return user.password === 'password123' ? t('This account of the demo has the password password123.') : null;
 }
 
 /** UserService.requirePassword: what is wrong with it, or null. */
@@ -109,7 +110,7 @@ function passwordProblem(user, typed) {
     return PROBLEMS.wait;
   }
   if (!isPassword(user, typed)) {
-    return 'This is not your password.';
+    return t('This is not your password.');
   }
   succeeded(user);
   return null;
@@ -119,7 +120,7 @@ function passwordProblem(user, typed) {
 export function changePassword(user, { currentPassword, newPassword, repeatedPassword }) {
   const errors = {};
   if (currentPassword === '') {
-    errors.currentPassword = 'Enter your current password';
+    errors.currentPassword = t('Enter your current password');
   }
   const tooSimple = newPasswordProblem(newPassword);
   if (tooSimple) {
@@ -129,10 +130,10 @@ export function changePassword(user, { currentPassword, newPassword, repeatedPas
     return errors;
   }
   if (newPassword !== repeatedPassword) {
-    return { repeatedPassword: 'This is not the same as the new password.' };
+    return { repeatedPassword: t('This is not the same as the new password.') };
   }
   if (newPassword === currentPassword) {
-    return { newPassword: 'This is the current one. Choose another password.' };
+    return { newPassword: t('This is the current one. Choose another password.') };
   }
   const problem = passwordProblem(user, currentPassword);
   if (problem) {
@@ -149,7 +150,7 @@ export function changePassword(user, { currentPassword, newPassword, repeatedPas
 
 /** ConfirmRequest: the password, once more, before something that is not for everybody. */
 export function confirm(user, password) {
-  const problem = password === '' ? 'Enter your password' : passwordProblem(user, password);
+  const problem = password === '' ? t('Enter your password') : passwordProblem(user, password);
   return problem && { password: problem };
 }
 
@@ -283,7 +284,7 @@ export function isSettingUp(user) {
 
 export async function turnOn(user, typed) {
   if (typed === '') {
-    return { code: 'Enter the code that your app shows' };
+    return { code: t('Enter the code that your app shows') };
   }
   const twoStep = { usedStep: 0, createdOn: nowIso() };
   if (!await accepts(twoStep, typed.replace(/\s/g, ''))) {

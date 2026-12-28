@@ -3,10 +3,11 @@
 
 import {
   createWallet, nowIso, otherIn, persist, personNamed, rows, walletsOf,
-} from './store.js?v=2.32.0';
-import { markLinkAsRead, tell, walletInvitationLink } from './notifications.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { markLinkAsRead, tell, walletInvitationLink } from './notifications.js?v=2.33.0';
+import { said, t } from './texts.js?v=2.33.0';
 
-const NO_INVITATION = { error: 'This invitation is no longer open.' };
+const NO_INVITATION = { error: t('This invitation is no longer open.') };
 
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
 const hasMoney = ({ balance }) => balance > 0;
@@ -27,20 +28,17 @@ export function invitationsOf(person) {
 /** The name of the one who is invited to it and has not answered yet, or null. */
 export const invitedTo = ({ invitedId }) => (invitedId ? userById(invitedId).username : null);
 
-/** Why this person cannot open or join another one, or null. */
-function otherProblem(person, action) {
+/** Why this person cannot have another one, or null. The sentences are for a wallet that they are in alone, or with somebody. */
+function otherProblem(person, alone, together) {
   const wallet = sharedWalletOf(person);
-  return wallet && {
-    error: `You already have a wallet for two: ${wallet.nickname}. `
-      + `${otherIn(wallet, person.id) ? 'Leave' : 'Close'} it before you ${action} another one.`,
-  };
+  return wallet && { error: t(otherIn(wallet, person.id) ? together : alone, wallet.nickname) };
 }
 
 /** UserService.getOther: anybody but themselves. */
 function somebodyElse(user, username) {
   const found = personNamed(username, 'username');
   return found.user?.id === user.id
-    ? { field: 'username', error: "This is your own username. Enter somebody else's." } : found;
+    ? { field: 'username', error: t("This is your own username. Enter somebody else's.") } : found;
 }
 
 function setInvited(wallet, person) {
@@ -50,7 +48,8 @@ function setInvited(wallet, person) {
 
 /** Opens an empty wallet and invites somebody. It can be used before they have answered. */
 export function openShared(user, { nickname, currency, username }) {
-  const problem = otherProblem(user, 'open');
+  const problem = otherProblem(user, 'You already have a wallet for two: %s. Close it before you open another one.',
+    'You already have a wallet for two: %s. Leave it before you open another one.');
   if (problem) {
     return problem;
   }
@@ -74,10 +73,10 @@ export function invite(user, walletId, username) {
   const refused = (error) => ({ field: 'username', error });
   const other = otherIn(wallet, user.id);
   if (other) {
-    return refused(`Only two people can share a wallet, and ${other.username} is in it.`);
+    return refused(t('Only two people can share a wallet, and %s is in it.', other.username));
   }
   if (invitedTo(wallet)) {
-    return refused(`${invitedTo(wallet)} is invited already. Take that back first.`);
+    return refused(t('%s is invited already. Take that back first.', invitedTo(wallet)));
   }
   setInvited(wallet, person);
   return { wallet, person };
@@ -101,10 +100,10 @@ export function withdraw(user, walletId) {
   const wallet = ownShared(user, walletId);
   const other = otherIn(wallet, user.id);
   if (other) {
-    return { error: `${other.username} is in it already.` };
+    return { error: t('%s is in it already.', other.username) };
   }
   if (!wallet.invitedId) {
-    return { error: 'Nobody is invited.' };
+    return { error: t('Nobody is invited.') };
   }
   const person = endInvitation(wallet);
   persist();
@@ -119,20 +118,21 @@ export function join(person, walletId) {
   if (!wallet) {
     return NO_INVITATION;
   }
-  const problem = otherProblem(person, 'join');
+  const problem = otherProblem(person, 'You already have a wallet for two: %s. Close it before you join another one.',
+    'You already have a wallet for two: %s. Leave it before you join another one.');
   if (problem) {
     return problem;
   }
   Object.assign(wallet, { partnerId: person.id, partnerSince: nowIso() });
   endInvitation(wallet);
-  tellOwner(wallet, 'WALLET_JOINED', `${person.username} shares ${wallet.nickname} with you now`);
+  tellOwner(wallet, 'WALLET_JOINED', said('%s shares %s with you now', person.username, wallet.nickname));
   persist();
   return { wallet, other: userById(wallet.ownerId) };
 }
 
 function refuse(wallet, person) {
   endInvitation(wallet);
-  tellOwner(wallet, 'WALLET_DECLINED', `${person.username} declined your invitation to ${wallet.nickname}`);
+  tellOwner(wallet, 'WALLET_DECLINED', said('%s declined your invitation to %s', person.username, wallet.nickname));
 }
 
 export function declineInvitation(person, walletId) {
@@ -167,8 +167,8 @@ function goOut(person, wallet) {
   if (other) {
     const since = wallet.ownerId === person.id ? wallet.partnerSince : wallet.ownerSince;
     Object.assign(wallet, { ownerId: other.id, ownerSince: since, partnerId: null, partnerSince: null });
-    tellOwner(wallet, 'WALLET_LEFT', `${person.username} has left ${wallet.nickname}`,
-      'What is in it is yours now. You can invite somebody else.');
+    tellOwner(wallet, 'WALLET_LEFT', said('%s has left %s', person.username, wallet.nickname),
+      said('What is in it is yours now. You can invite somebody else.'));
   } else {
     if (wallet.invitedId) {
       endInvitation(wallet);
@@ -187,10 +187,10 @@ export function leave(person, walletId, shown) {
   const wallet = ownShared(person, walletId);
   const alone = !otherIn(wallet, person.id);
   if (shown !== wallet.balance) {
-    return { error: `The balance of ${wallet.nickname} has changed. Look at it again before you leave.` };
+    return { error: t('The balance of %s has changed. Look at it again before you leave.', wallet.nickname) };
   }
   if (alone && hasMoney(wallet)) {
-    return { error: `There is still money in ${wallet.nickname}. Move it to another wallet first.` };
+    return { error: t('There is still money in %s. Move it to another wallet first.', wallet.nickname) };
   }
   goOut(person, wallet);
   persist();

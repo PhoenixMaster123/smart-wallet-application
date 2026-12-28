@@ -8,23 +8,24 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
 <script type="module" blocking="render">
-  import { currentUser, leaveNotice, transactionById } from './js/store.js?v=2.32.0';
+  import { currentUser, leaveNotice, transactionById } from './js/store.js?v=2.33.0';
   import {
     page, html, icon, movement, movementOf, amountProblem, nameProblem, toAmount, paymentTabs, empty, problemWith, onSubmit, open,
-  } from './js/ui.js?v=2.32.0';
-  import { date, exact, money } from './js/format.js?v=2.32.0';
-  import { convert } from './js/rates.js?v=2.32.0';
-  import { countToPay } from './js/requests.js?v=2.32.0';
-  import { inIt, ownState } from './js/group-book.js?v=2.32.0';
-  import { addBill, paymentsToShare, shareAmong, shareOf } from './js/group-bills.js?v=2.32.0';
+  } from './js/ui.js?v=2.33.0';
+  import { asTyped, date, exact, money } from './js/format.js?v=2.33.0';
+  import { convert } from './js/rates.js?v=2.33.0';
+  import { countToPay } from './js/requests.js?v=2.33.0';
+  import { inIt, ownState } from './js/group-book.js?v=2.33.0';
+  import { addBill, paymentsToShare, shareAmong, shareOf } from './js/group-bills.js?v=2.33.0';
+  import { t } from './js/texts.js?v=2.33.0';
 
   const wanted = new URLSearchParams(window.location.search);
   const groupId = wanted.get('id');
@@ -34,7 +35,7 @@
   function start(user, { currency }) {
     const payment = transactionById(wanted.get('payment'));
     return payment?.ownerId !== user.id ? { amount: '', description: '' } : {
-      payment, amount: convert(payment.amount, payment.currency, currency).toFixed(2), description: movementOf(payment).title,
+      payment, amount: asTyped(convert(payment.amount, payment.currency, currency)), description: movementOf(payment).title,
     };
   }
 
@@ -49,15 +50,15 @@
     }
     return html`
       <dl class="facts">
-        ${shareAmong(toAmount(amount), payer, those).map((share) => html`<div><dt>${share.person.id === user.id ? 'You' : share.person.username}</dt><dd class="num">${exact(share.amount, group.currency)}</dd></div>`)}
+        ${shareAmong(toAmount(amount), payer, those).map((share) => html`<div><dt>${share.person.id === user.id ? t('You') : share.person.username}</dt><dd class="num">${exact(share.amount, group.currency)}</dd></div>`)}
       </dl>
-      <button class="button button-wide" type="submit">Add ${exact(toAmount(amount), group.currency)}</button>`;
+      <button class="button button-wide" type="submit">${t('Add %s', exact(toAmount(amount), group.currency))}</button>`;
   }
 
-  page('Add a payment', 'transfers', (user) => {
+  page(t('Add a payment'), 'transfers', (user) => {
     const state = ownState(user, groupId);
     if (!state) {
-      return html`<section class="panel">${empty('users', 'There is nothing here', 'The address may be mistyped, or what it pointed to is gone.',
+      return html`<section class="panel">${empty('users', t('There is nothing here'), t('The address may be mistyped, or what it pointed to is gone.'),
         html`<a class="button" href="groups.html">See your groups</a>`)}</section>`;
     }
 
@@ -72,13 +73,13 @@
       <div class="beside">
         <section class="panel">
           <div class="panel-head">
-            <h2>For ${group.name}</h2>
+            <h2>${t('For %s', group.name)}</h2>
             <a href="${groupPage}">Back to the group</a>
           </div>
           <form class="form" data-do="add" novalidate>
             ${payment && html`<input type="hidden" name="payment" value="${payment.id}">`}
             <div class="field">
-              <label for="amount">Amount in ${group.currency}</label>
+              <label for="amount">${t('Amount in %s', group.currency)}</label>
               <input class="input input-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" id="amount" name="amount" value="${amount}">
             </div>
             <div class="field">
@@ -89,7 +90,7 @@
               <div class="field">
                 <label for="paidBy">Paid by</label>
                 <select class="input" id="paidBy" name="paidBy">
-                  ${everybody.map((person) => html`<option value="${person.member}">${person === own ? 'You' : person.username}</option>`)}
+                  ${everybody.map((person) => html`<option value="${person.member}">${person === own ? t('You') : person.username}</option>`)}
                 </select>
               </div>`}
             <fieldset class="field choices">
@@ -99,7 +100,7 @@
                   <label class="chip choice">
                     <input type="checkbox" id="people-${person.member}" name="people" value="${person.member}" checked>
                     ${icon('plus')}${icon('check')}
-                    ${person === own ? 'You' : person.username}
+                    ${person === own ? t('You') : person.username}
                   </label>`)}
               </div>
             </fieldset>
@@ -130,8 +131,8 @@
       if (amountProblem(amount)) {
         errors.amount = amountProblem(amount);
       }
-      if (nameProblem(description, 'Say what it was for', 60)) {
-        errors.description = nameProblem(description, 'Say what it was for', 60);
+      if (nameProblem(description, t('Say what it was for'), 60)) {
+        errors.description = nameProblem(description, t('Say what it was for'), 60);
       }
       if (Object.keys(errors).length > 0) {
         return errors;
@@ -144,13 +145,14 @@
         return field ? { [field]: error } : problemWith(error);
       }
       const own = shareOf(bill, user);
-      leaveNotice(`${bill.description} is added.${own === null ? '' : ` Your share is ${money(own, group.currency)}.`}`);
+      leaveNotice(own === null ? t('%s is added.', bill.description)
+        : t('%s is added. Your share is %s.', bill.description, money(own, group.currency)));
       return open(groupPage);
     },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.32.0" defer></script>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

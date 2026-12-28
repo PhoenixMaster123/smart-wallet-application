@@ -1,5 +1,7 @@
 package app.group.model;
 
+import app.language.Texts;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,8 +40,14 @@ public record BillEntry(UUID id, BillKind kind, UUID payer, String paidBy, UUID 
         }
         ShareEntry receiver = shares.get(0);
 
-        return "%s %s %s".formatted(payer.equals(reader) ? "You" : paidBy,
-                kind == BillKind.WRITTEN_OFF ? "owed" : "paid",
-                receiver.person().equals(reader) ? "you" : receiver.username());
+        boolean owed = kind == BillKind.WRITTEN_OFF;
+
+        if (payer.equals(reader)) {
+            return Texts.of(owed ? "You owed %s" : "You paid %s", receiver.username());
+        }
+        if (receiver.person().equals(reader)) {
+            return Texts.of(owed ? "%s owed you" : "%s paid you", paidBy);
+        }
+        return Texts.of(owed ? "%s owed %s" : "%s paid %s", paidBy, receiver.username());
     }
 }

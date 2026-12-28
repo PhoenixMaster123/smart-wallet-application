@@ -3,10 +3,12 @@ package app.web;
 import app.user.model.User;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpSession;
 
@@ -47,10 +49,12 @@ public class InstalledAppTests extends LoginPages {
         return found.get(0);
     }
 
-    private JsonNode manifest() throws Exception {
-        String manifest = mockMvc.perform(get(only(MANIFEST, page("/login", session)))).andExpect(status().isOk())
-                .andExpect(content().contentType("application/manifest+json"))
+    private JsonNode manifest(String language) throws Exception {
+        String html = mockMvc.perform(get("/login").header("Accept-Language", language))
                 .andReturn().getResponse().getContentAsString();
+        byte[] manifest = mockMvc.perform(get(only(MANIFEST, html))).andExpect(status().isOk())
+                .andExpect(content().contentType("application/manifest+json"))
+                .andReturn().getResponse().getContentAsByteArray();
 
         return new ObjectMapper().readTree(manifest);
     }
@@ -74,7 +78,7 @@ public class InstalledAppTests extends LoginPages {
     @Test
     @DisplayName("The manifest has a name, a start and icons in the sizes that Android and Chrome ask for")
     void whenABrowserAsks_thenItGetsAllItNeedsToInstallIt() throws Exception {
-        JsonNode manifest = manifest();
+        JsonNode manifest = manifest("en");
 
         assertThat(manifest.path("name").asText()).isEqualTo("Smart Wallet");
         assertThat(manifest.path("display").asText()).isEqualTo("standalone");
@@ -82,6 +86,26 @@ public class InstalledAppTests extends LoginPages {
         assertThat(manifest.path("icons").findValuesAsText("sizes")).contains("192x192", "512x512");
         assertThat(manifest.path("icons").findValuesAsText("purpose")).contains("maskable");
         assertAllIconsAreThere(manifest.path("icons"));
+    }
+
+    @ParameterizedTest
+    @DisplayName("Only its words are in the language of the page that it is installed from")
+    @CsvSource({"de, Geld senden", "bg, Изпрати пари"})
+    void whenThePageIsInAnotherLanguage_thenTheManifestIsToo(String language, String sendMoney) throws Exception {
+        JsonNode manifest = manifest(language);
+
+        assertThat(manifest.path("lang").asText()).isEqualTo(language);
+        assertThat(manifest.path("shortcuts").findValuesAsText("name")).hasSize(3).contains(sendMoney);
+        assertThat(manifest.path("description")).isNotEqualTo(manifest("en").path("description"));
+        assertThat(withoutWords(manifest)).isEqualTo(withoutWords(manifest("en")));
+    }
+
+    private static JsonNode withoutWords(JsonNode manifest) {
+        ObjectNode rest = manifest.deepCopy();
+        rest.remove(List.of("lang", "description"));
+        rest.path("shortcuts").forEach(shortcut -> ((ObjectNode) shortcut).remove("name"));
+
+        return rest;
     }
 
     @Test
@@ -105,7 +129,7 @@ public class InstalledAppTests extends LoginPages {
     @DisplayName("Every shortcut leads to a page that is there, and has its own picture")
     void whenAShortcutIsChosen_thenItsPageOpens() throws Exception {
         MockHttpSession signedIn = logIn(anna);
-        JsonNode shortcuts = manifest().path("shortcuts");
+        JsonNode shortcuts = manifest("en").path("shortcuts");
 
         assertThat(shortcuts.findValuesAsText("url"))
                 .containsExactly("transfers", "requests?open=new-request", "exchange");

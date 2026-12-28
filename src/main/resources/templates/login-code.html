@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Enter your code', 'hero')}"></head>
+<head th:replace="~{fragments/head :: head(${@texts.of('Enter your code')}, 'hero')}"></head>
 <body class="sign">
 <div class="sign-side">
     <a class="brand" translate="no" th:href="@{/}"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</a>
@@ -15,7 +15,7 @@
                 <label for="code">Code</label>
                 <input class="input input-code" type="text" inputmode="numeric" autocomplete="one-time-code" required autofocus id="code" name="code"
                        th:aria-invalid="${problem != null} ? 'true'" aria-describedby="code-error code-hint">
-                <p class="error" id="code-error" th:if="${problem}" th:text="${problem.message}">That code did not work.</p>
+                <p class="error" id="code-error" th:if="${problem}" th:text="${@texts.of(problem.message)}">That code did not work.</p>
                 <p class="hint" id="code-hint">Without your phone, enter one of your recovery codes instead.</p>
             </div>
             <button class="button button-wide" type="submit">Log in</button>
