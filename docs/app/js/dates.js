@@ -1,5 +1,7 @@
 // Dates and times, kept the way the entities store them.
 
+import { t } from './texts.js?v=2.33.0';
+
 /**
  * A LocalDateTime, the way the entities store one: no zone, no offset.
  *
@@ -39,7 +41,7 @@ export function lastComingDay() {
 
 /** What is wrong with a day that is too far away, or null. */
 export function reachProblem(day) {
-  return day > lastComingDay() ? `Choose a day in the next ${YEARS_AHEAD} years` : null;
+  return day > lastComingDay() ? t('Choose a day in the next %d years', YEARS_AHEAD) : null;
 }
 
 export function daysAfter(day, count) {

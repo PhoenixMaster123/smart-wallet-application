@@ -2,14 +2,14 @@
 
 import {
   canBeSent, charge, credit, localIso, nowIso, persist, rows, transfer, uuid, walletsOf,
-} from './store.js?v=2.32.0';
+} from './store.js?v=2.33.0';
 import {
   hasMoney, membersOf, ofOwner, owedBy, ownerOf, personOf, takeFrom,
-} from './pocket-members.js?v=2.32.0';
-import { inEuro } from './rates.js?v=2.32.0';
-import { reachProblem } from './dates.js?v=2.32.0';
-import { exact } from './format.js?v=2.32.0';
-import { tell } from './notifications.js?v=2.32.0';
+} from './pocket-members.js?v=2.33.0';
+import { inEuro } from './rates.js?v=2.33.0';
+import { reachProblem } from './dates.js?v=2.33.0';
+import { tell } from './notifications.js?v=2.33.0';
+import { said, t } from './texts.js?v=2.33.0';
 
 const cents = (amount) => Math.round(amount * 100);
 
@@ -77,8 +77,8 @@ function endSavingIfReached(pocket) {
   if (pocket.saving && progressOf(pocket).reached) {
     pocket.saving = null;
     tell(pocket.ownerId, 'TARGET_REACHED', `${pocket.id}-${nowIso()}`, {
-      title: `${pocket.name} has reached its target`,
-      detail: `You have the ${exact(pocket.targetAmount, walletOf(pocket).currency)} you wanted. Nothing more goes in by itself.`,
+      title: said('%s has reached its target', pocket.name),
+      detail: said('You have the %s you wanted. Nothing more goes in by itself.', { amount: pocket.targetAmount, currency: walletOf(pocket).currency }),
       link: 'pockets.html',
     });
   }
@@ -94,19 +94,19 @@ function dateProblem(date) {
   if (!date) {
     return null;
   }
-  const error = date <= today(new Date()) ? 'Choose a day in the future' : reachProblem(date);
+  const error = date <= today(new Date()) ? t('Choose a day in the future') : reachProblem(date);
   return error && { field: 'targetDate', error };
 }
 
-const frozen = (wallet) => (wallet.status === 'ACTIVE' ? null : `${wallet.nickname} is frozen. Unfreeze it first.`);
+const frozen = (wallet) => (wallet.status === 'ACTIVE' ? null : t('%s is frozen. Unfreeze it first.', wallet.nickname));
 
 export function createPocket(user, { name, wallet, targetAmount, targetDate }) {
   const from = walletsOf(user.id).find(({ id }) => id === wallet);
   if (!from) {
-    return { field: 'wallet', error: 'Choose a wallet' };
+    return { field: 'wallet', error: t('Choose a wallet') };
   }
   if (from.sharedOn) {
-    return { field: 'wallet', error: 'A pocket belongs to one person. Choose a wallet of your own.' };
+    return { field: 'wallet', error: t('A pocket belongs to one person. Choose a wallet of your own.') };
   }
   if (frozen(from)) {
     return { field: 'wallet', error: frozen(from) };
@@ -161,7 +161,7 @@ export function moveIn(user, pocketId, amount) {
     return { error: frozen(wallet) };
   }
   if (wallet.balance < amount) {
-    return { error: `There is not that much in ${wallet.nickname}` };
+    return { error: t('There is not that much in %s', wallet.nickname) };
   }
   putIn(pocket, amount);
   charge(user, wallet.id, amount, purpose(pocket, 'To'));
@@ -172,15 +172,15 @@ export function takeOut(user, pocketId, amount) {
   const pocket = ownPocket(user, pocketId);
   const wallet = walletOf(pocket);
   if (pocket.balance < amount) {
-    return { error: `There is not that much in ${pocket.name}` };
+    return { error: t('There is not that much in %s', pocket.name) };
   }
   if (frozen(wallet)) {
     return { error: frozen(wallet) };
   }
   // That theirs is used is news for the others
   takeFrom(pocket, amount).forEach((member) => tell(member.personId, 'POCKET_USED', `${member.id}-${nowIso()}`, {
-    title: `${user.username} has taken ${exact(amount, wallet.currency)} out of ${pocket.name}`,
-    detail: `${exact(member.remaining, wallet.currency)} of yours is still in it.`,
+    title: said('%s has taken %s out of %s', user.username, { amount, currency: wallet.currency }, pocket.name),
+    detail: said('%s of yours is still in it.', { amount: member.remaining, currency: wallet.currency }),
     link: 'pockets.html',
   }));
   credit(user, wallet.id, amount, purpose(pocket, 'From'));
@@ -238,8 +238,8 @@ function returnMoney(pocket, amount, owed) {
   const wallet = walletOf(pocket);
   const without = owed.find((member) => !canBeSent(personOf(member), member.remaining, wallet.currency));
   if (without) {
-    return `${personOf(without).username} cannot get their money back at the moment, so nothing has changed. `
-      + 'Try it again later, or take it out and settle it with them.';
+    return t('%s cannot get their money back at the moment, so nothing has changed. '
+      + 'Try it again later, or take it out and settle it with them.', personOf(without).username);
   }
   if (amount > 0) {
     if (frozen(wallet)) {
@@ -247,7 +247,7 @@ function returnMoney(pocket, amount, owed) {
     }
     credit(ownerOf(pocket), wallet.id, amount, purpose(pocket, 'From'));
   }
-  owed.forEach((member) => transfer(ownerOf(pocket), wallet.id, personOf(member).username, member.remaining, `From ${pocket.name}`));
+  owed.forEach((member) => transfer(ownerOf(pocket), wallet.id, personOf(member).username, member.remaining, pocket.name));
   return null;
 }
 

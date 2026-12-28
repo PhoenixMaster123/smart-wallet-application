@@ -3,19 +3,20 @@
 
 import {
   nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
-} from './store.js?v=2.32.0';
-import { price } from './rates.js?v=2.32.0';
-import { divide } from './split.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { price } from './rates.js?v=2.33.0';
+import { divide } from './split.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
 
 const ANSWERED_SHOWN = 20;
 const PEOPLE_PER_BILL = 20;
 
-/** PaymentRequestStatus, and how it ended for the one who was asked and the one who asked. */
+/** PaymentRequestStatus: how it ended for the one who was asked and the one who asked, and why it cannot be answered again. */
 const STATUSES = {
-  OPEN: { word: 'open' },
-  PAID: { word: 'paid', toPay: 'You paid', asked: 'Paid' },
-  DECLINED: { word: 'declined', toPay: 'You declined', asked: 'Declined' },
-  CANCELLED: { word: 'cancelled', toPay: 'Taken back', asked: 'You cancelled' },
+  OPEN: {},
+  PAID: { toPay: t('You paid'), asked: t('Paid'), over: t('This request has already been paid.') },
+  DECLINED: { toPay: t('You declined'), asked: t('Declined'), over: t('This request has already been declined.') },
+  CANCELLED: { toPay: t('Taken back'), asked: t('You cancelled'), over: t('This request has already been cancelled.') },
 };
 
 const userById = (userId) => rows('users').find(({ id }) => id === userId);
@@ -77,10 +78,10 @@ export function namesIn(text) {
 function receiving(requester, walletId) {
   const wallet = walletsOf(requester.id).find(({ id }) => id === walletId);
   if (!wallet) {
-    return { field: 'wallet', error: 'Choose a wallet' };
+    return { field: 'wallet', error: t('Choose a wallet') };
   }
   return wallet.status === 'ACTIVE' ? { wallet }
-    : { field: 'wallet', error: `${wallet.nickname} is frozen. Unfreeze it first.` };
+    : { field: 'wallet', error: t('%s is frozen. Unfreeze it first.', wallet.nickname) };
 }
 
 function save(requester, payer, wallet, amount, note) {
@@ -110,7 +111,7 @@ export function ask(requester, { username, amount, wallet, note }) {
     return payer;
   }
   if (payer.user.id === requester.id) {
-    return { field: 'username', error: "This is your own username. Enter somebody else's." };
+    return { field: 'username', error: t("This is your own username. Enter somebody else's.") };
   }
   return { request: save(requester, payer.user, into.wallet, amount, note) };
 }
@@ -119,10 +120,10 @@ export function ask(requester, { username, amount, wallet, note }) {
 export function split(requester, { amount, people, sharing, wallet, note }) {
   const names = namesIn(people);
   if (names.length === 0) {
-    return { field: 'people', error: 'Enter who pays a share' };
+    return { field: 'people', error: t('Enter who pays a share') };
   }
   if (names.length > PEOPLE_PER_BILL) {
-    return { field: 'people', error: `Split it between at most ${PEOPLE_PER_BILL} people` };
+    return { field: 'people', error: t('Split it between at most %d people', PEOPLE_PER_BILL) };
   }
 
   const into = receiving(requester, wallet);
@@ -135,15 +136,15 @@ export function split(requester, { amount, people, sharing, wallet, note }) {
     return unknown;
   }
   if (payers.some(({ user }) => user.id === requester.id)) {
-    return { field: 'people', error: 'Leave out your own username.' };
+    return { field: 'people', error: t('Leave out your own username.') };
   }
   if (new Set(payers.map(({ user }) => user.id)).size < payers.length) {
-    return { field: 'people', error: 'Enter everybody only once.' };
+    return { field: 'people', error: t('Enter everybody only once.') };
   }
 
   const { shares } = divide(amount, names, sharing);
   if (shares.some((share) => share.amount === 0)) {
-    return { field: 'amount', error: `This is too little to split it between ${names.length + (sharing ? 1 : 0)} people` };
+    return { field: 'amount', error: t('This is too little to split it between %d people', names.length + (sharing ? 1 : 0)) };
   }
   return { requests: payers.map(({ user }, i) => save(requester, user, into.wallet, shares[i].amount, note)) };
 }
@@ -152,10 +153,9 @@ export function split(requester, { amount, people, sharing, wallet, note }) {
 function stillOpen(user, requestId, side) {
   const request = rows('requests').find(({ id }) => id === requestId);
   if (request?.[side] !== user.id) {
-    return { error: 'There is no such request.' };
+    return { error: t('There is no such request.') };
   }
-  return request.status === 'OPEN' ? { request }
-    : { error: `This request has already been ${STATUSES[request.status].word}.` };
+  return request.status === 'OPEN' ? { request } : { error: STATUSES[request.status].over };
 }
 
 function answer(user, request, status) {

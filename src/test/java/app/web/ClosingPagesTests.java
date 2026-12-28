@@ -20,6 +20,7 @@ import app.group.service.GroupBillService;
 import app.group.service.GroupLedger;
 import app.group.service.GroupService;
 import app.group.service.SettlementService;
+import app.language.Language;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
@@ -364,10 +365,23 @@ class ClosingPagesTests extends LoginPages {
     }
 
     @Test
+    @DisplayName("The login after it is in the language of the browser again, and so is what it says about the account")
+    void whenAnotherLanguageWasChosen_thenTheLastPageDoesNotMixThem() throws Exception {
+        userService.updateProfile(EditProfileRequest.builder().language(Language.GERMAN).build(), anna.getId());
+        spendEverything(anna);
+
+        MvcResult closed = submit(close(PASSWORD), session).andExpect(redirectedUrl("/login")).andReturn();
+
+        assertThat(mockMvc.perform(get("/login").flashAttrs(closed.getFlashMap())).andReturn()
+                .getResponse().getContentAsString()).contains("lang=\"en\"", "Your account is closed.")
+                .doesNotContain("Dein Konto ist geschlossen.");
+    }
+
+    @Test
     void whenItIsClosed_thenOnlyTheUsernameIsLeftOfThePerson() throws Exception {
         String address = "anna@example.com";
         userService.updateProfile(EditProfileRequest.builder().firstName("Anna").lastName("Petrova").email(address)
-                .profilePicture("https://example.com/anna.png").build(), anna.getId());
+                .profilePicture("https://example.com/anna.png").language(Language.GERMAN).build(), anna.getId());
         spendEverything(anna);
         String password = anna.getPassword();
 
@@ -382,6 +396,7 @@ class ClosingPagesTests extends LoginPages {
         assertThat(closed.getEmail()).isNull();
         assertThat(closed.getProfilePicture()).isNull();
         assertThat(closed.getCountry()).isNull();
+        assertThat(closed.getLanguage()).isNull();
         assertThat(closed.getPassword()).isNotEqualTo(password);
 
         // The address is free again, the name is not: payments of others mention it
@@ -517,10 +532,6 @@ class ClosingPagesTests extends LoginPages {
                 .paidBy(state.of(paidBy.getId()).member())
                 .people(Arrays.stream(people).map(person -> state.of(person.getId()).member()).toList()).build());
         forget();
-    }
-
-    private static String text(String html) {
-        return html.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ");
     }
 
     @Test

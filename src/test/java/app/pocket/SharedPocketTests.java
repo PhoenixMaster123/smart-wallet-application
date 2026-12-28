@@ -332,7 +332,7 @@ public class SharedPocketTests extends CommittedChanges {
         add(emil, holiday, "5");
 
         assertThat(newsOf(dora)).extracting(Notification::getTitle, Notification::getDetail)
-                .contains(tuple("emil2026 sent you €5.00", "“For Holiday”"));
+                .contains(tuple("emil2026 sent you €5.00", "“Holiday”"));
         assertThat(newsOf(emil)).extracting(Notification::getKind).containsExactly(NotificationKind.POCKET_INVITATION);
     }
 
@@ -382,7 +382,7 @@ public class SharedPocketTests extends CommittedChanges {
         pocketService.close(dora, holiday);
 
         assertThat(newsOf(emil)).first().extracting(Notification::getTitle, Notification::getDetail)
-                .containsExactly("dora2026 sent you €5.00", "“From Holiday”");
+                .containsExactly("dora2026 sent you €5.00", "“Holiday”");
         assertThat(newsOf(emil)).allMatch(news -> news.getCreatedOn().isBefore(LocalDateTime.now().plusMinutes(1)));
     }
 }

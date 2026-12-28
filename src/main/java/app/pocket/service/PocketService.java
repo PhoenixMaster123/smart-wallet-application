@@ -122,7 +122,7 @@ public class PocketService {
         Wallet wallet = lockWalletOf(pocket);
 
         if (!walletService.hasSufficientFunds(wallet, amount)) {
-            throw new RejectedException("amount", "There is not that much in %s".formatted(wallet.getNickname()));
+            throw new RejectedException("amount", "There is not that much in %s", wallet.getNickname());
         }
 
         walletService.charge(user, wallet.getId(), amount, purpose(pocket, "To pocket %s"));
@@ -153,7 +153,7 @@ public class PocketService {
         Pocket pocket = lockOwn(user, pocketId);
 
         if (pocket.getBalance().compareTo(amount) < 0) {
-            throw new RejectedException("amount", "There is not that much in %s".formatted(pocket.getName()));
+            throw new RejectedException("amount", "There is not that much in %s", pocket.getName());
         }
 
         returnMoney(pocket, amount);
@@ -314,7 +314,7 @@ public class PocketService {
                     .walletId(pocket.getWallet().getId())
                     .recipientUsername(person.getUsername())
                     .amount(member.getRemaining())
-                    .note("From %s".formatted(pocket.getName()))
+                    .note(pocket.getName())
                     .build());
         } catch (RejectedException e) {
             // Less than a cent in the currency of their wallet
@@ -328,8 +328,8 @@ public class PocketService {
     }
 
     private static RejectedException cannotGetItBack(User person) {
-        return new RejectedException(("%s cannot get their money back at the moment, so nothing has changed. "
-                + "Try it again later, or take it out and settle it with them.").formatted(person.getUsername()));
+        return new RejectedException(null, "%s cannot get their money back at the moment, so nothing has changed. "
+                + "Try it again later, or take it out and settle it with them.", person.getUsername());
     }
 
     /** With the pocket locked, nobody can join, leave or add anything. */

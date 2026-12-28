@@ -199,7 +199,7 @@ public class ExchangeOrderTests extends SignedInPages {
     }
 
     @ParameterizedTest
-    @CsvSource({"Vault Zero, Inactive wallet", "Dollars, Dollars is frozen"})
+    @CsvSource({"Vault Zero, Inactive wallet", "Dollars, %s is frozen"})
     @DisplayName("A frozen wallet on either side leads to a message, and no money is lost")
     void whenAWalletIsFrozen_thenNothingIsExchanged(String frozen, String reason) throws Exception {
         send(order(euros, dollars, "10", "1.3"), anna);
@@ -213,6 +213,7 @@ public class ExchangeOrderTests extends SignedInPages {
         assertBalances("20.00", "100.00");
         assertThat(waiting()).isEmpty();
         assertThat(latest().getFailureReason()).isEqualTo(reason);
+        assertThat(text(page("/transactions/" + latest().getId(), anna))).contains(reason.replace("%s", "Dollars"));
     }
 
     @Test

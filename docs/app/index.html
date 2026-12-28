@@ -8,38 +8,42 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.32.0">
-</head>
-<body class="sign">
-<div class="sign-side">
-  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.32.0#mark"></use></svg>Smart Wallet</a>
-  <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
-    <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
-    <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
-    <path d="M90 26a26 26 0 0 1 52 0V129.7A33 33 0 0 0 90 129.7z"/>
-    <path d="M90 150a26 26 0 0 1 52 0v37a26 26 0 0 1-52 0z"/>
-    <path d="M180 74a26 26 0 0 1 52 0V138.7A33 33 0 0 0 180 138.7z"/>
-    <path d="M180 159a26 26 0 0 1 52 0v75a26 26 0 0 1-52 0z"/>
-  </svg>
-</div>
-<main class="sign-main">
-  <div class="sign-box">
-    <h1>Log in</h1>
-    <noscript><p class="notice notice-loss">This demo runs in your browser and needs JavaScript, which is turned off.</p></noscript>
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.33.0">
+<script type="module" blocking="render">
+  import {
+    canRemember, currentUser, refresh, signOut, takeNotice,
+  } from './js/store.js?v=2.33.0';
+  import { logIn, PROBLEMS } from './js/security.js?v=2.33.0';
+  import { html, icon, onSubmit, open, signPage } from './js/ui.js?v=2.33.0';
+  import { language, preferredLanguage, t } from './js/texts.js?v=2.33.0';
+
+  const query = new URLSearchParams(window.location.search);
+
+  if (query.has('logout')) {
+    signOut();
+  } else if (currentUser()) {
+    open('home.html');
+  }
+  // What somebody has chosen in their profile ends with their visit
+  if (preferredLanguage() !== language) {
+    refresh();
+  }
+
+  signPage(t('Log in'), html`
     <p class="notice" role="status" id="notice" hidden></p>
     <p class="notice notice-loss" role="alert" id="problem" hidden></p>
     <div class="demo-accounts">
       <p>This is a demo. Fill in one of its accounts:</p>
       <div class="button-row">
-        <button class="button button-soft button-small" type="button" data-account="example">example, a user</button>
-        <button class="button button-soft button-small" type="button" data-account="admin">admin, an admin</button>
+        <button class="button button-soft button-small" type="button" data-account="example">${t('%s, a user', 'example')}</button>
+        <button class="button button-soft button-small" type="button" data-account="admin">${t('%s, an admin', 'admin')}</button>
       </div>
     </div>
     <form class="form" data-do="login">
@@ -51,20 +55,13 @@
         <label for="password">Password</label>
         <div class="secret">
           <input class="input" type="password" autocomplete="current-password" required id="password" name="password">
-          <button class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal><svg class="icon" aria-hidden="true"><use href="images/icons.svg?v=2.32.0#eye"></use></svg></button>
+          <button class="icon-button" type="button" aria-label="Show password" aria-pressed="false" data-reveal>${icon('eye')}</button>
         </div>
       </div>
       <button class="button button-wide" type="submit">Log in</button>
     </form>
-    <p class="muted">New here? <a href="register.html">Create an account</a></p>
-  </div>
-</main>
-<script type="module">
-  import { signOut, currentUser, canRemember, takeNotice } from './js/store.js?v=2.32.0';
-  import { logIn, PROBLEMS } from './js/security.js?v=2.32.0';
-  import { onSubmit, open } from './js/ui.js?v=2.32.0';
+    <p class="muted">New here? <a href="register.html">Create an account</a></p>`);
 
-  const query = new URLSearchParams(window.location.search);
   const form = document.querySelector('form');
 
   function show(id, text) {
@@ -77,13 +74,8 @@
     show('problem', PROBLEMS[problem]);
   }
 
-  if (query.has('logout')) {
-    signOut();
-  } else if (currentUser()) {
-    open('home.html');
-  }
   Object.keys(PROBLEMS).filter((problem) => query.has(problem)).forEach(say);
-  const notice = takeNotice();
+  const notice = query.has('closed') ? t('Your account is closed.') : takeNotice();
   if (notice) {
     show('notice', notice);
   }
@@ -108,6 +100,27 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.32.0" defer></script>
+</head>
+<body class="sign">
+<div class="sign-side">
+  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.33.0#mark"></use></svg>Smart Wallet</a>
+  <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
+    <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
+    <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
+    <path d="M90 26a26 26 0 0 1 52 0V129.7A33 33 0 0 0 90 129.7z"/>
+    <path d="M90 150a26 26 0 0 1 52 0v37a26 26 0 0 1-52 0z"/>
+    <path d="M180 74a26 26 0 0 1 52 0V138.7A33 33 0 0 0 180 138.7z"/>
+    <path d="M180 159a26 26 0 0 1 52 0v75a26 26 0 0 1-52 0z"/>
+  </svg>
+</div>
+<main class="sign-main">
+  <div class="sign-box">
+    <noscript>
+      <h1>Log in</h1>
+      <p class="notice notice-loss">This demo runs in your browser and needs JavaScript, which is turned off.</p>
+    </noscript>
+  </div>
+</main>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

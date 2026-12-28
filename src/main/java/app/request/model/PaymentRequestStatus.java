@@ -7,10 +7,11 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum PaymentRequestStatus {
-    OPEN("open"),
-    PAID("paid"),
-    DECLINED("declined"),
-    CANCELLED("cancelled");
+    OPEN(null),
+    PAID("This request has already been paid."),
+    DECLINED("This request has already been declined."),
+    CANCELLED("This request has already been cancelled.");
 
-    private final String word;
+    /** For somebody who still wants to answer it. */
+    private final String refusal;
 }

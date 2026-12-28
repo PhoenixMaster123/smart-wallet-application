@@ -46,7 +46,7 @@
     <label th:for="|${dialog}-frequency|">How often</label>
     <select class="input" name="frequency" th:id="|${dialog}-frequency|"
             th:aria-invalid="${rejected.has(dialog, 'frequency')} ? 'true'" th:aria-describedby="|${dialog}-frequency-error|">
-        <option th:each="frequency : ${frequencies}" th:value="${frequency.name()}" th:selected="${frequency.name() == chosen}" th:text="${frequency.label}">Every month</option>
+        <option th:each="frequency : ${frequencies}" th:value="${frequency.name()}" th:selected="${frequency.name() == chosen}" th:text="${@texts.of(frequency.label)}">Every month</option>
     </select>
     <p class="error" th:id="|${dialog}-frequency-error|" th:if="${rejected.has(dialog, 'frequency')}" th:text="${rejected.error(dialog, 'frequency')}">Choose how often</p>
 </div>
@@ -70,7 +70,7 @@
             th:aria-invalid="${rejected.has(dialog, field)} ? 'true'">
         <option th:each="wallet : ${wallets}" th:with="usable=${wallet.status.name() == 'ACTIVE'}" th:value="${wallet.id}" th:disabled="${!usable}"
                 th:selected="${usable and #strings.toString(wallet.id) == rejected.value(dialog, field, '')}"
-                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${usable ? '' : ' (frozen)'}|">Vault Zero, €36.03</option>
+                th:text="${@format.wallet(wallet)}">Vault Zero, €36.03</option>
     </select>
     <p class="error" th:id="|${dialog}-${field}-error|" th:if="${rejected.has(dialog, field)}" th:text="${rejected.error(dialog, field)}">Choose a wallet</p>
 </div>
@@ -116,7 +116,7 @@
     <div th:replace="~{fragments/forms :: dialog-head(${dialog}, ${title})}"></div>
     <p class="muted" th:text="${explanation}">Logging in then takes no more than your password.</p>
     <form class="form after" th:action="@{${address}}" th:method="${method}" novalidate>
-        <div th:replace="~{fragments/forms :: password(${dialog}, 'password', 'Your password', 'current-password', null, true)}"></div>
+        <div th:replace="~{fragments/forms :: password(${dialog}, 'password', ${@texts.of('Your password')}, 'current-password', null, true)}"></div>
         <button class="button button-wide" type="submit" th:classappend="${method == 'delete'} ? 'button-danger'" th:text="${action}">Turn off</button>
     </form>
 </dialog>

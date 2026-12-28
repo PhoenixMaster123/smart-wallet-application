@@ -2,9 +2,10 @@
 // week or every month. Like the scheduled transfers, it is put aside when a
 // page opens, because there is nobody else to do it here.
 
-import { charge, decline, persist, rows } from './store.js?v=2.32.0';
-import { dateAt, dayOf, lastComingDay, nextAfter, reachProblem } from './dates.js?v=2.32.0';
-import { nextSaving, pocketsOf, progressOf, purpose, putIn } from './pockets.js?v=2.32.0';
+import { charge, decline, persist, rows } from './store.js?v=2.33.0';
+import { dateAt, dayOf, lastComingDay, nextAfter, reachProblem } from './dates.js?v=2.33.0';
+import { nextSaving, pocketsOf, progressOf, purpose, putIn } from './pockets.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
 
 /** Nobody waits longer than thirty years for something. */
 const MOST_DATES = 53 * 30;
@@ -38,7 +39,7 @@ export function reachedOn(pocket) {
 
 /** Begins with it, or changes how much and when. What was paused goes on with that. */
 export function saveRegularly(user, pocketId, { amount, frequency, firstDay }) {
-  const error = firstDay <= today() ? 'Choose a day from tomorrow on' : reachProblem(firstDay);
+  const error = firstDay <= today() ? t('Choose a day from tomorrow on') : reachProblem(firstDay);
   if (error) {
     return { field: 'firstDay', error };
   }

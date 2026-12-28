@@ -1,11 +1,17 @@
 package app.web;
 
+import app.language.Language;
+import app.language.Money;
+import app.language.Text;
 import app.user.model.Country;
+import app.wallet.model.Wallet;
+import app.wallet.model.WalletStatus;
 import app.web.view.ViewFormat;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -13,14 +19,17 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.time.YearMonth;
 import java.util.Currency;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class ViewFormatUTest {
 
     private static final Currency EUR = Currency.getInstance("EUR");
+    private static final Currency USD = Currency.getInstance("USD");
 
     private final ViewFormat format = new ViewFormat();
 
@@ -117,9 +126,161 @@ public class ViewFormatUTest {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
     }
 
+    private static void readIn(Language language) {
+        LocaleContextHolder.setLocale(language.getLocale());
+    }
+
     @AfterEach
     void closePage() {
         RequestContextHolder.resetRequestAttributes();
+        LocaleContextHolder.resetLocaleContext();
+    }
+
+    @Test
+    @DisplayName("In German the currency is behind the amount, a comma before the cents and a dot at the thousands")
+    void whenGerman_thenNumbersAreWrittenTheGermanWay() {
+        readIn(Language.GERMAN);
+
+        assertThat(format.money(new BigDecimal("1234.5"), EUR)).isEqualTo("1.234,50\u00a0€");
+        assertThat(format.money(new BigDecimal("-8.39"), USD)).isEqualTo("-8,39\u00a0$");
+        assertThat(format.money(new BigDecimal("12"), Currency.getInstance("CHF"))).isEqualTo("12,00\u00a0CHF");
+        assertThat(format.major(new BigDecimal("1234.5"))).isEqualTo("1.234");
+        assertThat(format.minor(new BigDecimal("1234.5"))).isEqualTo(",50\u00a0€");
+        assertThat(format.whole(1000, EUR)).isEqualTo("1.000\u00a0€");
+        assertThat(format.rate(new BigDecimal("11.23800000"), EUR, USD)).isEqualTo("1 EUR = 11,238 USD");
+        assertThat(format.percent(new BigDecimal("0.5"))).isEqualTo("0,5\u00a0%");
+        assertThat(format.change(new BigDecimal("1.2"))).isEqualTo("+1,2\u00a0%");
+    }
+
+    @Test
+    @DisplayName("In Bulgarian the thousands are only set apart from five digits on")
+    void whenBulgarian_thenNumbersAreWrittenTheBulgarianWay() {
+        readIn(Language.BULGARIAN);
+
+        assertThat(format.money(new BigDecimal("1234.5"), EUR)).isEqualTo("1234,50\u00a0€");
+        assertThat(format.money(new BigDecimal("1234567.8"), EUR)).isEqualTo("1\u00a0234\u00a0567,80\u00a0€");
+        assertThat(format.major(new BigDecimal("12345.6"))).isEqualTo("12\u00a0345");
+        assertThat(format.percent(80)).isEqualTo("80%");
+    }
+
+    @Test
+    @DisplayName("In a field, an amount has the comma of the language, but nothing between its thousands")
+    void whenTyped_thenItIsWrittenTheWayPeopleTypeIt() {
+        assertThat(format.typed(new BigDecimal("1234.50"))).isEqualTo("1234.50");
+
+        readIn(Language.GERMAN);
+
+        assertThat(format.typed(new BigDecimal("1234.50"))).isEqualTo("1234,50");
+        assertThat(format.typed(new BigDecimal("12345"))).isEqualTo("12345");
+        assertThat(format.typed(null)).isNull();
+    }
+
+    @Test
+    @DisplayName("Hidden amounts keep their currency where the language has it")
+    void whenAmountsAreHiddenInAnotherLanguage_thenOnlyTheCurrencyIsLeft() {
+        readIn(Language.GERMAN);
+        openPageWith(new Cookie("amounts", "hidden"));
+
+        assertThat(format.euro(new BigDecimal("-1234.5"))).isEqualTo("-••••\u00a0€");
+        assertThat(format.major(BigDecimal.TEN) + format.minor(BigDecimal.TEN)).isEqualTo("••••\u00a0€");
+        assertThat(format.exact(new BigDecimal("1234.5"))).isEqualTo("1.234,50\u00a0€");
+    }
+
+    @Test
+    @DisplayName("Dates are written the way each language does it")
+    void whenOtherLanguages_thenDatesAreWrittenTheirWay() {
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        LocalDate christmas = LocalDate.of(2026, 12, 25);
+        LocalDate today = LocalDate.now();
+
+        readIn(Language.GERMAN);
+
+        assertThat(format.date(day)).isEqualTo("7. Dez. 2026");
+        assertThat(format.dayAndMonth(day)).isEqualTo("7. Dez.");
+        assertThat(format.day(day, christmas)).isEqualTo("Montag, 7. Dezember");
+        assertThat(format.day(day, christmas.plusYears(1))).isEqualTo("7. Dezember 2026");
+        assertThat(format.day(day, day)).isEqualTo("Heute");
+        assertThat(format.month(YearMonth.of(2026, 12))).isEqualTo("Dezember 2026");
+        assertThat(format.nameOfMonth(Month.DECEMBER)).isEqualTo("Dezember");
+        assertThat(format.period(day, christmas)).isEqualTo("7. bis 25. Dezember 2026");
+        assertThat(format.moment(day.minusYears(1).atTime(18, 36))).isEqualTo("am 7. Dez. 2025 um 18:36");
+        assertThat(format.moment(today.atTime(9, 5))).isEqualTo("heute um 09:05");
+
+        readIn(Language.BULGARIAN);
+
+        assertThat(format.date(day)).isEqualTo("7 дек 2026");
+        assertThat(format.dayAndMonth(day)).isEqualTo("7 дек");
+        assertThat(format.day(day, christmas)).isEqualTo("Понеделник, 7 декември");
+        assertThat(format.day(day, christmas.plusYears(1))).isEqualTo("7 декември 2026 г.");
+        assertThat(format.day(christmas.minusDays(1), christmas)).isEqualTo("Вчера");
+        assertThat(format.month(YearMonth.of(2026, 12))).isEqualTo("декември 2026 г.");
+        assertThat(format.nameOfMonth(Month.DECEMBER)).isEqualTo("Декември");
+        assertThat(format.period(day, christmas)).isEqualTo("7 до 25 декември 2026 г.");
+        assertThat(format.moment(day.minusYears(1).atTime(18, 36))).isEqualTo("на 7 дек 2025 в 18:36");
+        assertThat(format.moment(today.minusDays(1).atTime(9, 5))).isEqualTo("вчера в 09:05");
+    }
+
+    @Test
+    @DisplayName("What is told now is read later, by somebody whose language only the page knows")
+    void whenSomethingWasWrittenForSomebody_thenItIsInTheirLanguage() {
+        Text sent = Text.of("%s sent you %s", "boris99", new Money(new BigDecimal("1234.5"), EUR));
+
+        assertThat(format.text(sent, "old")).isEqualTo("boris99 sent you €1,234.50");
+
+        readIn(Language.GERMAN);
+
+        assertThat(format.text(sent, "old")).isEqualTo("boris99 hat dir 1.234,50\u00a0€ gesendet");
+        assertThat(format.text(null, "boris99 sent you €2.22")).isEqualTo("boris99 sent you €2.22");
+        assertThat(format.inEnglish(sent)).isEqualTo("boris99 sent you €1,234.50");
+    }
+
+    @Test
+    @DisplayName("Dates, rates and other texts in a text are in the language of the reader, too")
+    void whenATextHasOtherValues_thenTheyAreWrittenLikeEverywhere() {
+        Text text = Text.of("%s and %s", LocalDate.of(2026, 12, 7),
+                Text.of("%s to %s", new BigDecimal("1.069500"), Text.of("Yesterday")));
+
+        assertThat(format.inEnglish(text)).isEqualTo("7 Dec 2026 and 1.0695 to Yesterday");
+
+        readIn(Language.GERMAN);
+
+        assertThat(format.text(text, "old")).isEqualTo("7. Dez. 2026 und 1,0695 an Gestern");
+    }
+
+    @Test
+    @DisplayName("A list has its last word in the language of the reader")
+    void whenThingsAreListed_thenTheLastTwoAreJoined() {
+        assertThat(format.list(List.of())).isEmpty();
+        assertThat(format.list(List.of("bread"))).isEqualTo("bread");
+        assertThat(format.list(List.of("bread", "jam"))).isEqualTo("bread and jam");
+        assertThat(format.list(List.of("bread", "butter", "jam"))).isEqualTo("bread, butter and jam");
+
+        readIn(Language.BULGARIAN);
+
+        assertThat(format.list(List.of("bread", "butter", "jam"))).isEqualTo("bread, butter и jam");
+    }
+
+    @Test
+    @DisplayName("A wallet in a list comes with what is in it, and with the reason why it cannot pay")
+    void whenAWalletIsInAList_thenItsBalanceIsThere() {
+        Wallet wallet = Wallet.builder().nickname("Vault Zero").balance(new BigDecimal("36.03")).currency(EUR)
+                .status(WalletStatus.ACTIVE).build();
+
+        assertThat(format.wallet(wallet)).isEqualTo("Vault Zero, €36.03");
+
+        wallet.setStatus(WalletStatus.INACTIVE);
+
+        assertThat(format.wallet(wallet)).isEqualTo("Vault Zero, €36.03 (frozen)");
+    }
+
+    @Test
+    void whenThereIsANote_thenItIsQuoted() {
+        assertThat(format.note("Pizza night")).isEqualTo(" “Pizza night”");
+        assertThat(format.note(null)).isEmpty();
+
+        readIn(Language.GERMAN);
+
+        assertThat(format.note("Pizza night")).isEqualTo(" „Pizza night“");
     }
 
     @Test
@@ -136,21 +297,25 @@ public class ViewFormatUTest {
                 .isEqualTo("€••••");
         assertThat(format.exact(new BigDecimal("1234.5"))).isEqualTo("€1,234.50");
         assertThat(format.whole(1000, Currency.getInstance("JPY"))).isEqualTo("¥1,000");
-        assertThat(format.masked("You have spent €1,234.50 of CHF\u00a0300.00 in 2026, or 72%, on 1 Jan 2027"))
+        assertThat(format.text(null, "You have spent €1,234.50 of CHF\u00a0300.00 in 2026, or 72%, on 1 Jan 2027"))
                 .isEqualTo("You have spent €•••• of CHF\u00a0•••• in 2026, or 72%, on 1 Jan 2027");
+        assertThat(format.text(Text.of("%s sent you %s", "€5.00", new Money(new BigDecimal("2.22"), euro)), "old"))
+                .isEqualTo("€5.00 sent you €••••");
+        assertThat(format.inEnglish(Text.of("%s sent you %s", "boris99", new Money(new BigDecimal("2.22"), euro))))
+                .isEqualTo("boris99 sent you €2.22");
     }
 
     @Test
     void whenNobodyLooks_orNothingIsHidden_thenAmountsAreThere() {
         String text = "boris99 sent you €2.22";
-        assertThat(format.masked(text)).isEqualTo(text);
+        assertThat(format.text(null, text)).isEqualTo(text);
         assertThat(format.euro(new BigDecimal("2.22"))).isEqualTo("€2.22");
 
         openPageWith();
         assertThat(format.isHiding()).isFalse();
         openPageWith(new Cookie("amounts", "shown"));
         assertThat(format.isHiding()).isFalse();
-        assertThat(format.masked(text)).isEqualTo(text);
+        assertThat(format.text(null, text)).isEqualTo(text);
         assertThat(format.major(new BigDecimal("2.22")) + format.minor(new BigDecimal("2.22"))).isEqualTo("€2.22");
         assertThat(format.whole(50, Currency.getInstance("EUR"))).isEqualTo("€50");
     }

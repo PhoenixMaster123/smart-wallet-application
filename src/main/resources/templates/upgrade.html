@@ -1,26 +1,26 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Plans', 'subscriptions', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Plans')}, 'subscriptions', ~{::main})}">
 <body>
 <main class="main" id="main" th:with="own=${user.subscriptions[0]}, current=${own.type}, lastDay=${@format.date(own.expiryOn)}, yearly=${period.name() == 'YEARLY'}">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
 
     <section class="panel" aria-labelledby="own-title" th:unless="${own.free}">
         <div class="panel-head">
-            <h2 id="own-title" th:text="|Your ${current.displayName} plan|">Your Premium plan</h2>
+            <h2 id="own-title" th:text="${@texts.of('Your %s plan', current.displayName)}">Your Premium plan</h2>
             <form th:action="@{/subscriptions/renewal}" th:method="put">
                 <input type="hidden" name="on" th:value="${!own.renewalAllowed}">
-                <button class="button button-soft button-small" type="submit" th:text="${own.renewalAllowed} ? 'Turn off renewal' : 'Turn on renewal'">Turn off renewal</button>
+                <button class="button button-soft button-small" type="submit" th:text="${@texts.of(own.renewalAllowed ? 'Turn off renewal' : 'Turn on renewal')}">Turn off renewal</button>
             </form>
         </div>
         <th:block th:if="${own.renewalAllowed}" th:with="wallet=${nextPayment.wallet}, foreign=${@format.code(wallet.currency) != 'EUR'}">
-            <p th:text="|Renews on ${lastDay}.|">Renews on 26 Jan 2027.</p>
-            <p class="muted" th:text="|${@format.exact(nextPayment.price)} will be taken from ${wallet.nickname}${foreign ? ', at today’s rate that is ' + @format.exact(nextPayment.amount, wallet.currency) : ''}.|">€19.99 will be taken from Vault Zero.</p>
-            <p class="notice notice-loss after" th:if="${nextPayment.frozen}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="|${wallet.nickname} is frozen. Unfreeze it until then, or the plan ends.|">Vault Zero is frozen.</span></p>
-            <p class="notice notice-loss after" th:unless="${nextPayment.frozen or nextPayment.covered}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="|There is only ${@format.money(wallet.balance, wallet.currency)} in ${wallet.nickname}. Add money until then, or the plan ends.|">There is only €10.00 in Vault Zero.</span></p>
+            <p th:text="${@texts.of('Renews on %s.', lastDay)}">Renews on 26 Jan 2027.</p>
+            <p class="muted" th:text="${foreign ? @texts.of('%s will be taken from %s, at today’s rate that is %s.', @format.exact(nextPayment.price), wallet.nickname, @format.exact(nextPayment.amount, wallet.currency)) : @texts.of('%s will be taken from %s.', @format.exact(nextPayment.price), wallet.nickname)}">€19.99 will be taken from Vault Zero.</p>
+            <p class="notice notice-loss after" th:if="${nextPayment.frozen}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="${@texts.of('%s is frozen. Unfreeze it until then, or the plan ends.', wallet.nickname)}">Vault Zero is frozen.</span></p>
+            <p class="notice notice-loss after" th:unless="${nextPayment.frozen or nextPayment.covered}"><svg th:replace="~{fragments/parts :: icon('circle-alert')}"></svg><span th:text="${@texts.of('There is only %s in %s. Add money until then, or the plan ends.', @format.money(wallet.balance, wallet.currency), wallet.nickname)}">There is only €10.00 in Vault Zero.</span></p>
         </th:block>
         <th:block th:unless="${own.renewalAllowed}">
-            <p th:text="|Ends on ${lastDay}.|">Ends on 26 Jan 2027.</p>
+            <p th:text="${@texts.of('Ends on %s.', lastDay)}">Ends on 26 Jan 2027.</p>
             <p class="muted">You have the Standard plan from then on.</p>
         </th:block>
     </section>
@@ -35,18 +35,18 @@
     <div class="plans">
         <section class="panel plan" th:each="plan : ${plans}" th:classappend="${plan.name() == 'ULTIMATE'} ? 'plan-top'"
                  th:with="price=${plan.priceFor(period)}, chosen=${plan == current and (plan.name() == 'DEFAULT' or period == own.period)},
-                          action=${plan == current ? (yearly ? 'Switch to yearly billing' : 'Switch to monthly billing') : 'Switch to ' + plan.displayName}">
+                          action=${@texts.of(plan != current ? 'Switch to %s' : (yearly ? 'Switch to yearly billing' : 'Switch to monthly billing'), plan.displayName)}">
             <div class="plan-head">
                 <h2 th:text="${plan.displayName}">Premium</h2>
                 <span class="badge badge-iris" th:if="${chosen}">Your plan</span>
             </div>
-            <p><span class="plan-price num" th:text="${price.signum() == 0} ? 'Free' : ${@format.exact(price)}">€19.99</span>
-                <span class="muted" th:unless="${price.signum() == 0}" th:text="${yearly} ? 'a year' : 'a month'">a month</span></p>
+            <p><span class="plan-price num" th:text="${price.signum() == 0 ? @texts.of('Free') : @format.exact(price)}">€19.99</span>
+                <span class="muted" th:unless="${price.signum() == 0}" th:text="${@texts.of(yearly ? 'a year' : 'a month')}">a month</span></p>
             <ul>
-                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.walletLimit == 1} ? '1 wallet' : |Up to ${plan.walletLimit} wallets|">Up to 2 wallets</span></li>
-                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.cardLimit == 1} ? '1 virtual card' : |Up to ${plan.cardLimit} virtual cards|">Up to 3 virtual cards</span></li>
+                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.walletLimit == 1 ? @texts.of('1 wallet') : @texts.of('Up to %s wallets', plan.walletLimit)}">Up to 2 wallets</span></li>
+                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.cardLimit == 1 ? @texts.of('1 virtual card') : @texts.of('Up to %s virtual cards', plan.cardLimit)}">Up to 3 virtual cards</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Free transfers to other users</li>
-                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.exchangeFee.signum() == 0} ? 'No fee when you exchange money' : |${plan.exchangeFeeLabel} fee when you exchange money|">0.5% fee when you exchange money</span></li>
+                <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg><span th:text="${plan.exchangeFee.signum() == 0 ? @texts.of('No fee when you exchange money') : @texts.of('%s fee when you exchange money', @format.percent(plan.exchangeFeePercent))}">0.5% fee when you exchange money</span></li>
                 <li><svg th:replace="~{fragments/parts :: icon('check')}"></svg>Spending analytics</li>
             </ul>
             <button class="button" type="button" th:unless="${chosen}" th:classappend="${plan.ordinal() < current.ordinal()} ? 'button-soft'"
@@ -57,7 +57,7 @@
                     <h2 th:id="|plan-${plan.name()}-title|" th:text="${action}">Switch to Premium</h2>
                     <button class="icon-button" type="button" data-close aria-label="Close"><svg th:replace="~{fragments/parts :: icon('x')}"></svg></button>
                 </div>
-                <p class="muted"><th:block th:text="|Your ${current.displayName} plan ends as soon as you switch.|">Your Premium plan ends as soon as you switch.</th:block><th:block th:unless="${own.free}"> Time you have already paid for is not refunded.<th:block th:if="${plan.name() == 'DEFAULT'}" th:text="${own.renewalAllowed ? ' To keep it until ' + lastDay + ', turn off its renewal instead.' : ' You could keep it until ' + lastDay + '.'}"> You could keep it until 26 Jan 2027.</th:block></th:block></p>
+                <p class="muted"><th:block th:text="${@texts.of('Your %s plan ends as soon as you switch.', current.displayName)}">Your Premium plan ends as soon as you switch.</th:block><th:block th:unless="${own.free}"> Time you have already paid for is not refunded.<th:block th:if="${plan.name() == 'DEFAULT'}" th:text="' ' + ${@texts.of(own.renewalAllowed ? 'To keep it until %s, turn off its renewal instead.' : 'You could keep it until %s.', lastDay)}"> You could keep it until 26 Jan 2027.</th:block></th:block></p>
                 <form class="form" th:action="@{/subscriptions}" method="post">
                     <input type="hidden" name="subscriptionType" th:value="${plan.name()}">
                     <input type="hidden" name="period" th:value="${period.name()}" th:unless="${price.signum() == 0}">
@@ -66,10 +66,10 @@
                         <label th:for="|wallet-${plan.name()}|">Pay from</label>
                         <select class="input" name="walletId" th:id="|wallet-${plan.name()}|">
                             <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}"
-                                    th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}${@format.code(wallet.currency) == 'EUR' ? '' : ', you pay ' + @format.exact(rates.price(price, wallet.currency), wallet.currency)}|">Vault Zero, €36.03</option>
+                                    th:text="${@format.code(wallet.currency) == 'EUR' ? @format.wallet(wallet) : @texts.of('%s, you pay %s', @format.wallet(wallet), @format.exact(rates.price(price, wallet.currency), wallet.currency))}">Vault Zero, €36.03</option>
                         </select>
                     </div>
-                    <button class="button button-wide" type="submit" th:text="${price.signum() == 0} ? ${action} : |Pay ${@format.exact(price)}|">Pay €19.99</button>
+                    <button class="button button-wide" type="submit" th:text="${price.signum() == 0 ? action : @texts.of('Pay %s', @format.exact(price))}">Pay €19.99</button>
                 </form>
             </dialog>
         </section>

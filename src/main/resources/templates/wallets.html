@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Wallets', 'wallets', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Wallets')}, 'wallets', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -12,19 +12,19 @@
         <div class="rows">
             <div class="row row-ask" th:each="invitation : ${invitations}" th:id="${invitation.id}">
                 <span th:replace="~{fragments/parts :: avatar(${invitation.from}, null)}"></span>
-                <span class="row-text"><strong th:text="${invitation.name}">Household</strong><span th:text="|${invitation.from} invites you to share this wallet in ${@format.name(invitation.currency)}.|">maria_k invites you to share this wallet in Euro (EUR).</span></span>
+                <span class="row-text"><strong th:text="${invitation.name}">Household</strong><span th:text="${@texts.of('%s invites you to share this wallet in %s.', invitation.from, @format.name(invitation.currency))}">maria_k invites you to share this wallet in Euro (EUR).</span></span>
                 <div class="row-actions">
                     <form th:if="${shared == null}" th:action="@{/wallets/{id}/membership(id=${invitation.id})}" th:method="put">
-                        <button class="button button-small" type="submit" th:aria-label="|Join ${invitation.name}|">Join</button>
+                        <button class="button button-small" type="submit" th:aria-label="${@texts.of('Join %s', invitation.name)}">Join</button>
                     </form>
                     <form th:action="@{/wallets/{id}/invitation(id=${invitation.id})}" th:method="delete">
-                        <button class="button button-soft button-small" type="submit" th:aria-label="|Decline the invitation to ${invitation.name}|">Decline</button>
+                        <button class="button button-soft button-small" type="submit" th:aria-label="${@texts.of('Decline the invitation to %s', invitation.name)}">Decline</button>
                     </form>
                 </div>
             </div>
         </div>
         <p class="hint" th:if="${shared == null}">You both see what happens in it from the moment you join, and each of you can use all of its money. Share one only with somebody you trust.</p>
-        <p class="hint" th:unless="${shared == null}" th:text="|You can be in one wallet for two at a time. ${shared.getOther(me.id).empty ? 'Close' : 'Leave'} ${shared.nickname} before you join another.|">You can be in one wallet for two at a time. Leave Household before you join another.</p>
+        <p class="hint" th:unless="${shared == null}" th:text="${@texts.of(shared.getOther(me.id).empty ? 'You can be in one wallet for two at a time. Close %s before you join another.' : 'You can be in one wallet for two at a time. Leave %s before you join another.', shared.nickname)}">You can be in one wallet for two at a time. Leave Household before you join another.</p>
     </section>
 
     <div class="wallets">
@@ -37,10 +37,10 @@
                     <h2 th:id="|name-${wallet.id}|" th:text="${wallet.nickname}">Vault Zero</h2>
                     <span class="badge badge-iris" th:if="${wallet.main}">Main</span>
                     <span class="badge" th:if="${wallet.shared}"><svg th:replace="~{fragments/parts :: icon('users')}"></svg>For two</span>
-                    <span class="badge" th:if="${frozen}"><svg th:replace="~{fragments/parts :: icon('snowflake')}"></svg>Frozen</span>
+                    <span class="badge" th:if="${frozen}"><svg th:replace="~{fragments/parts :: icon('snowflake')}"></svg><th:block th:text="${@texts.of('wallet|Frozen')}">Frozen</th:block></span>
                 </div>
                 <details class="menu">
-                    <summary class="icon-button" th:aria-label="|More for ${wallet.nickname}|"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
+                    <summary class="icon-button" th:aria-label="${@texts.of('More for %s', wallet.nickname)}"><svg th:replace="~{fragments/parts :: icon('ellipsis')}"></svg></summary>
                     <div class="menu-panel">
                         <a th:href="@{/wallets/{id}/statement(id=${wallet.id})}"><svg th:replace="~{fragments/parts :: icon('file-text')}"></svg>Statement</a>
                         <button type="button" th:data-open="${rename}"><svg th:replace="~{fragments/parts :: icon('pencil')}"></svg>Rename</button>
@@ -54,26 +54,26 @@
                         <form th:action="@{/wallets/{id}/invited(id=${wallet.id})}" th:method="delete" th:if="${wallet.shared and invited != null}">
                             <button type="submit"><svg th:replace="~{fragments/parts :: icon('x')}"></svg>Take back the invitation</button>
                         </form>
-                        <button type="button" th:if="${wallet.shared}" th:data-open="${leave}"><svg th:replace="~{fragments/parts :: icon(${other == null ? 'trash-2' : 'log-out'})}"></svg><th:block th:text="${other == null} ? 'Close' : 'Leave'">Leave</th:block></button>
+                        <button type="button" th:if="${wallet.shared}" th:data-open="${leave}"><svg th:replace="~{fragments/parts :: icon(${other == null ? 'trash-2' : 'log-out'})}"></svg><th:block th:text="${@texts.of(other == null ? 'Close' : 'Leave')}">Leave</th:block></button>
                     </div>
                 </details>
             </div>
 
             <div class="wallet-amount" th:with="aside=${inPockets.get(wallet.id)}">
                 <p class="wallet-balance num" style="--length: 6" th:style="|--length: ${#strings.length(@format.money(wallet.balance, wallet.currency))}|"><span th:text="${@format.major(wallet.balance, wallet.currency)}">€36</span><span class="minor" th:text="${@format.minor(wallet.balance, wallet.currency)}">.03</span></p>
-                <p th:if="${aside != null and aside.signum() > 0}"><a th:href="@{/pockets}" th:text="|${@format.money(aside, wallet.currency)} more in pockets|">€140.00 more in pockets</a></p>
+                <p th:if="${aside != null and aside.signum() > 0}"><a th:href="@{/pockets}" th:text="${@texts.of('%s more in pockets', @format.money(aside, wallet.currency))}">€140.00 more in pockets</a></p>
             </div>
 
             <div class="wallet-people" th:if="${wallet.shared}">
                 <th:block th:if="${other != null}"><span th:replace="~{fragments/parts :: avatar(${other.username}, null)}"></span></th:block>
-                <p th:text="${other != null} ? |Shared with ${other.username}.| : (${invited != null} ? |${invited} is invited and has not answered yet.| : 'Only you are in it.')">Shared with maria_k.</p>
-                <button class="button button-soft button-small" type="button" th:data-open="${invite}" th:if="${other == null and invited == null}" th:aria-label="|Invite somebody to ${wallet.nickname}|">Invite</button>
+                <p th:text="${other != null ? @texts.of('Shared with %s.', other.username) : (invited != null ? @texts.of('%s is invited and has not answered yet.', invited) : @texts.of('Only you are in it.'))}">Shared with maria_k.</p>
+                <button class="button button-soft button-small" type="button" th:data-open="${invite}" th:if="${other == null and invited == null}" th:aria-label="${@texts.of('Invite somebody to %s', wallet.nickname)}">Invite</button>
             </div>
 
             <div class="button-row" th:unless="${frozen}">
                 <button class="button button-small" type="button" th:data-open="${add}">Add money</button>
                 <a class="button button-soft button-small" th:href="@{/transfers(wallet=${wallet.id})}">Send</a>
-                <a class="button button-soft button-small" th:if="${canExchange}" th:href="@{/exchange(from=${wallet.id})}">Exchange</a>
+                <a class="button button-soft button-small" th:if="${canExchange}" th:href="@{/exchange(from=${wallet.id})}" th:text="${@texts.of('button|Exchange')}">Exchange</a>
             </div>
             <form class="button-row" th:if="${frozen}" th:action="@{/wallets/{id}/frozen(id=${wallet.id})}" th:method="patch">
                 <input type="hidden" name="frozen" value="false">
@@ -89,9 +89,9 @@
             </div>
 
             <dialog class="dialog" th:id="${add}" th:aria-labelledby="|${add}-title|" th:data-open-now="${rejected.isFor(add)} ? 'true'">
-                <div th:replace="~{fragments/forms :: dialog-head(${add}, |Add money to ${wallet.nickname}|)}"></div>
+                <div th:replace="~{fragments/forms :: dialog-head(${add}, ${@texts.of('Add money to %s', wallet.nickname)})}"></div>
                 <form class="form" method="post" th:action="@{/wallets/{id}/top-ups(id=${wallet.id})}" novalidate>
-                    <div th:replace="~{fragments/forms :: amount(${add}, 'amount', 'Amount')}"></div>
+                    <div th:replace="~{fragments/forms :: amount(${add}, 'amount', ${@texts.of('Amount')})}"></div>
                     <div class="chips" role="group" aria-label="Common amounts">
                         <button class="chip num" type="button" th:each="preset : ${ {20, 50, 100, 250} }" th:data-fill="|${add}-amount|" th:value="${preset}"
                                 th:text="${@format.whole(preset, wallet.currency)}">€20</button>
@@ -102,17 +102,17 @@
             </dialog>
 
             <dialog class="dialog" th:id="${rename}" th:aria-labelledby="|${rename}-title|" th:data-open-now="${rejected.isFor(rename)} ? 'true'">
-                <div th:replace="~{fragments/forms :: dialog-head(${rename}, |Rename ${wallet.nickname}|)}"></div>
+                <div th:replace="~{fragments/forms :: dialog-head(${rename}, ${@texts.of('Rename %s', wallet.nickname)})}"></div>
                 <form class="form" th:action="@{/wallets/{id}/nickname(id=${wallet.id})}" th:method="put" novalidate>
-                    <div th:replace="~{fragments/forms :: text(${rename}, 'nickname', 'Name', ${wallet.nickname}, 'Rent, holiday, savings', 30)}"></div>
+                    <div th:replace="~{fragments/forms :: text(${rename}, 'nickname', ${@texts.of('Name')}, ${wallet.nickname}, ${@texts.of('Rent, holiday, savings')}, 30)}"></div>
                     <button class="button button-wide" type="submit">Save name</button>
                 </form>
             </dialog>
 
             <dialog class="dialog" th:if="${wallet.shared and other == null and invited == null}" th:id="${invite}" th:aria-labelledby="|${invite}-title|" th:data-open-now="${rejected.isFor(invite)} ? 'true'">
-                <div th:replace="~{fragments/forms :: dialog-head(${invite}, |Invite somebody to ${wallet.nickname}|)}"></div>
+                <div th:replace="~{fragments/forms :: dialog-head(${invite}, ${@texts.of('Invite somebody to %s', wallet.nickname)})}"></div>
                 <form class="form" method="post" th:action="@{/wallets/{id}/invited(id=${wallet.id})}" novalidate>
-                    <div th:replace="~{fragments/forms :: person(${invite}, 'username', 'Who shares it with you?', ${suggestions})}"></div>
+                    <div th:replace="~{fragments/forms :: person(${invite}, 'username', ${@texts.of('Who shares it with you?')}, ${suggestions})}"></div>
                     <p class="hint">They have to accept. Then you both see everything that happens in it from that moment on, and each of you can use all of its money.</p>
                     <button class="button button-wide" type="submit">Invite</button>
                 </form>
@@ -121,47 +121,47 @@
             <!--/* With somebody else in it the money stays. Alone, it has to be taken out first. */-->
             <dialog class="dialog" th:if="${wallet.shared}" th:id="${leave}" th:aria-labelledby="|${leave}-title|"
                     th:with="full=${other == null and wallet.hasMoney()}, money=${@format.money(wallet.balance, wallet.currency)}">
-                <div th:replace="~{fragments/forms :: dialog-head(${leave}, |${other == null ? 'Close' : 'Leave'} ${wallet.nickname}?|)}"></div>
+                <div th:replace="~{fragments/forms :: dialog-head(${leave}, ${@texts.of(other == null ? 'Close %s?' : 'Leave %s?', wallet.nickname)})}"></div>
                 <th:block th:if="${full}">
-                    <p class="muted" th:text="|There is still ${money} in it. ${frozen ? 'Unfreeze it, and then move' : 'Move'} it to another wallet or send it to somebody first.|">There is still €5.00 in it. Move it to another wallet or send it to somebody first.</p>
-                    <a class="button button-wide after" th:unless="${frozen}" th:href="${canExchange} ? @{/exchange(from=${wallet.id})} : @{/transfers(wallet=${wallet.id})}" th:text="${canExchange} ? 'Move the money' : 'Send the money'">Move the money</a>
+                    <p class="muted" th:text="${@texts.of(frozen ? 'There is still %s in it. Unfreeze it, and then move it to another wallet or send it to somebody first.' : 'There is still %s in it. Move it to another wallet or send it to somebody first.', money)}">There is still €5.00 in it. Move it to another wallet or send it to somebody first.</p>
+                    <a class="button button-wide after" th:unless="${frozen}" th:href="${canExchange} ? @{/exchange(from=${wallet.id})} : @{/transfers(wallet=${wallet.id})}" th:text="${@texts.of(canExchange ? 'Move the money' : 'Send the money')}">Move the money</a>
                 </th:block>
                 <form th:unless="${full}" th:action="@{/wallets/{id}/membership(id=${wallet.id})}" th:method="delete">
                     <input type="hidden" name="balance" th:value="${wallet.balance}">
                     <ul class="points">
-                        <li th:if="${other != null}" th:text="${wallet.hasMoney()} ? |The ${money} in it stays with ${other.username}.| : |${other.username} keeps it.|">The €40.00 in it stays with maria_k.</li>
+                        <li th:if="${other != null}" th:text="${wallet.hasMoney() ? @texts.of('The %s in it stays with %s.', money, other.username) : @texts.of('%s keeps it.', other.username)}">The €40.00 in it stays with maria_k.</li>
                         <li th:if="${other != null}">You no longer see what happens in it, and can only come back with an invitation.</li>
-                        <li th:if="${invited != null}" th:text="|${invited} can no longer join it.|">maria_k can no longer join it.</li>
+                        <li th:if="${invited != null}" th:text="${@texts.of('%s can no longer join it.', invited)}">maria_k can no longer join it.</li>
                         <li>Your cards for it are deleted, and so are your scheduled transfers and planned exchanges with it. Your requests for money into it end.</li>
                         <li>What you have paid stays in your activity.</li>
                     </ul>
-                    <button class="button button-danger button-wide after" type="submit" th:text="${other == null} ? 'Close wallet' : 'Leave wallet'">Leave wallet</button>
+                    <button class="button button-danger button-wide after" type="submit" th:text="${@texts.of(other == null ? 'Close wallet' : 'Leave wallet')}">Leave wallet</button>
                 </form>
             </dialog>
         </section>
 
         <section class="wallet-more">
             <svg th:replace="~{fragments/parts :: icon('wallet')}"></svg>
-            <p th:text="|${ownWallets == 1 ? '1 wallet' : ownWallets + ' wallets'} open. Your ${plan.displayName} plan includes ${plan.walletLimitLabel}, and one for two people.|">1 wallet open. Your Premium plan includes 2 wallets, and one for two people.</p>
+            <p th:text="${@texts.of('%s open. Your %s plan includes %s, and one for two people.', @texts.count(ownWallets, '%d wallet', '%d wallets'), plan.displayName, @texts.count(plan.walletLimit, '%d wallet', '%d wallets'))}">1 wallet open. Your Premium plan includes 2 wallets, and one for two people.</p>
             <button class="button button-soft" type="button" data-open="open-wallet" th:if="${canOpen}">Open another wallet</button>
             <button class="button button-soft" type="button" data-open="open-shared" th:if="${shared == null}">Open a wallet for two</button>
             <a class="button button-soft" th:href="@{/subscriptions}" th:unless="${canOpen or plan.name() == 'ULTIMATE'}">See larger plans</a>
 
             <dialog class="dialog" id="open-wallet" aria-labelledby="open-wallet-title" th:if="${canOpen}" th:data-open-now="${rejected.isFor('open-wallet')} ? 'true'">
-                <div th:replace="~{fragments/forms :: dialog-head('open-wallet', 'Open another wallet')}"></div>
+                <div th:replace="~{fragments/forms :: dialog-head('open-wallet', ${@texts.of('Open another wallet')})}"></div>
                 <form class="form" method="post" th:action="@{/wallets}" novalidate>
-                    <div th:replace="~{fragments/forms :: text('open-wallet', 'nickname', 'Name', '', 'Rent, holiday, savings', 30)}"></div>
-                    <div th:replace="~{fragments/forms :: currency('open-wallet', 'Currency', ${currencies}, 'EUR')}"></div>
+                    <div th:replace="~{fragments/forms :: text('open-wallet', 'nickname', ${@texts.of('Name')}, '', ${@texts.of('Rent, holiday, savings')}, 30)}"></div>
+                    <div th:replace="~{fragments/forms :: currency('open-wallet', ${@texts.of('Currency')}, ${currencies}, 'EUR')}"></div>
                     <button class="button button-wide" type="submit">Open wallet</button>
                 </form>
             </dialog>
 
             <dialog class="dialog" id="open-shared" aria-labelledby="open-shared-title" th:if="${shared == null}" th:data-open-now="${rejected.isFor('open-shared')} ? 'true'">
-                <div th:replace="~{fragments/forms :: dialog-head('open-shared', 'Open a wallet for two')}"></div>
+                <div th:replace="~{fragments/forms :: dialog-head('open-shared', ${@texts.of('Open a wallet for two')})}"></div>
                 <form class="form" method="post" th:action="@{/wallets/shared}" novalidate>
-                    <div th:replace="~{fragments/forms :: text('open-shared', 'nickname', 'Name', '', 'Household, holiday, rent', 30)}"></div>
-                    <div th:replace="~{fragments/forms :: currency('open-shared', 'Currency', ${currencies}, 'EUR')}"></div>
-                    <div th:replace="~{fragments/forms :: person('open-shared', 'username', 'Who shares it with you?', ${suggestions})}"></div>
+                    <div th:replace="~{fragments/forms :: text('open-shared', 'nickname', ${@texts.of('Name')}, '', ${@texts.of('Household, holiday, rent')}, 30)}"></div>
+                    <div th:replace="~{fragments/forms :: currency('open-shared', ${@texts.of('Currency')}, ${currencies}, 'EUR')}"></div>
+                    <div th:replace="~{fragments/forms :: person('open-shared', 'username', ${@texts.of('Who shares it with you?')}, ${suggestions})}"></div>
                     <p class="hint">They have to accept. Then you both see everything that happens in it from that moment on, and each of you can use all of its money.</p>
                     <button class="button button-wide" type="submit">Open wallet</button>
                 </form>

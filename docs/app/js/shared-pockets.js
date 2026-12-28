@@ -4,18 +4,18 @@
 
 import {
   canReceive, charge, nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
-} from './store.js?v=2.32.0';
+} from './store.js?v=2.33.0';
 import {
   hasMoney, isGone, isInvited, isJoined, membersOf, ownerOf, personOf,
-} from './pocket-members.js?v=2.32.0';
-import { giveBack, pocketsOf, purpose, putIn, walletOf } from './pockets.js?v=2.32.0';
-import { invitationLink, markLinkAsRead, tell } from './notifications.js?v=2.32.0';
-import { exact } from './format.js?v=2.32.0';
+} from './pocket-members.js?v=2.33.0';
+import { giveBack, pocketsOf, purpose, putIn, walletOf } from './pockets.js?v=2.33.0';
+import { invitationLink, markLinkAsRead, tell } from './notifications.js?v=2.33.0';
+import { said, t } from './texts.js?v=2.33.0';
 
 const PEOPLE_PER_POCKET = 10;
 
-const NO_INVITATION = { error: 'This invitation is no longer open.' };
-const NOT_IN_IT = { error: 'You are not in this pocket.' };
+const NO_INVITATION = { error: t('This invitation is no longer open.') };
+const NOT_IN_IT = { error: t('You are not in this pocket.') };
 
 const cents = (amount) => Math.round(amount * 100);
 const pocketOf = ({ pocketId }) => rows('pockets').find(({ id }) => id === pocketId);
@@ -60,16 +60,16 @@ export function invite(owner, pocketId, username) {
     return problem;
   }
   if (person.id === owner.id) {
-    return refused("This is your own username. Enter somebody else's.");
+    return refused(t("This is your own username. Enter somebody else's."));
   }
 
   const members = membersOf(pocket);
   const known = members.find(({ personId }) => personId === person.id);
   if (known && !isGone(known)) {
-    return refused(isInvited(known) ? `${person.username} is already invited.` : `${person.username} already saves with you.`);
+    return refused(isInvited(known) ? t('%s is already invited.', person.username) : t('%s already saves with you.', person.username));
   }
   if (members.filter((member) => !isGone(member)).length >= PEOPLE_PER_POCKET - 1) {
-    return refused('Ten people can save in one pocket at most.');
+    return refused(t('Ten people can save in one pocket at most.'));
   }
   if (members.length === 0) {
     // Nobody who comes now has to know what was taken out before
@@ -96,7 +96,7 @@ export function join(person, pocketId) {
   if (isInvited(member)) {
     member.status = 'JOINED';
     closeInvitation(member);
-    tellOwner(member, 'POCKET_JOINED', `${person.username} saves for ${pocket.name} with you now`);
+    tellOwner(member, 'POCKET_JOINED', said('%s saves for %s with you now', person.username, pocket.name));
   }
   persist();
   return { pocket, owner: ownerOf(pocket) };
@@ -109,7 +109,7 @@ export function declineInvitation(person, pocketId) {
   }
   const pocket = pocketOf(member);
   closeInvitation(member);
-  tellOwner(member, 'POCKET_DECLINED', `${person.username} declined your invitation to ${pocket.name}`);
+  tellOwner(member, 'POCKET_DECLINED', said('%s declined your invitation to %s', person.username, pocket.name));
   end(member);
   persist();
   return { pocket };
@@ -122,8 +122,9 @@ export function leave(person, pocketId) {
     return NOT_IN_IT;
   }
   const pocket = pocketOf(member);
-  tellOwner(member, 'POCKET_LEFT', `${person.username} no longer saves for ${pocket.name}`, hasMoney(member)
-    ? `${exact(member.remaining, walletOf(pocket).currency)} of theirs is still in it. They get it back when you close it.` : null);
+  tellOwner(member, 'POCKET_LEFT', said('%s no longer saves for %s', person.username, pocket.name), hasMoney(member)
+    ? said('%s of theirs is still in it. They get it back when you close it.', { amount: member.remaining, currency: walletOf(pocket).currency })
+    : null);
   end(member);
   persist();
   return { pocket };
@@ -158,13 +159,13 @@ export function contribute(person, pocketId, { amount, wallet }) {
   }
   const pocket = pocketOf(member);
   if (!isOpen(pocket)) {
-    return { error: `Nothing can be added to ${pocket.name} at the moment.` };
+    return { error: t('Nothing can be added to %s at the moment.', pocket.name) };
   }
   if (walletsOf(person.id).find(({ id }) => id === wallet).sharedOn) {
     // What is left of it goes back to this person, not to both
-    return { field: 'wallet', error: 'What you save is yours alone. Choose a wallet of your own.' };
+    return { field: 'wallet', error: t('What you save is yours alone. Choose a wallet of your own.') };
   }
-  const payment = payInto(ownerOf(pocket), walletOf(pocket), amount, person, wallet, `For ${pocket.name}`);
+  const payment = payInto(ownerOf(pocket), walletOf(pocket), amount, person, wallet, pocket.name);
   if (payment.error) {
     return payment;
   }

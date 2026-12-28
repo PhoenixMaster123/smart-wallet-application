@@ -2,10 +2,12 @@ package app.notification.service;
 
 import app.event.AccountClosed;
 import app.exception.NotFoundException;
+import app.language.Text;
 import app.notification.model.Notification;
 import app.notification.model.NotificationKind;
 import app.notification.repository.NotificationRepository;
 import app.user.model.User;
+import app.web.view.ViewFormat;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Limit;
@@ -24,9 +26,12 @@ public class NotificationCentre {
 
     private final NotificationRepository notificationRepository;
 
+    private final ViewFormat format;
+
     @Autowired
-    public NotificationCentre(NotificationRepository notificationRepository) {
+    public NotificationCentre(NotificationRepository notificationRepository, ViewFormat format) {
         this.notificationRepository = notificationRepository;
+        this.format = format;
     }
 
     /** The latest first. */
@@ -39,15 +44,17 @@ public class NotificationCentre {
     }
 
     /** @param detail null if there is nothing more to say */
-    public void tell(User person, NotificationKind kind, String title, String detail, String link,
+    public void tell(User person, NotificationKind kind, Text title, Text detail, String link,
                      LocalDateTime createdOn) {
         // They may have closed their account at the same moment
         if (!person.isClosed()) {
             notificationRepository.save(Notification.builder()
                     .owner(person)
                     .kind(kind)
-                    .title(title)
-                    .detail(detail)
+                    .title(format.inEnglish(title))
+                    .detail(detail == null ? null : format.inEnglish(detail))
+                    .titleText(title)
+                    .detailText(detail)
                     .link(link)
                     .createdOn(createdOn)
                     .build());

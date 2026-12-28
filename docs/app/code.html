@@ -8,30 +8,20 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
-  <link rel="stylesheet" href="css/demo.css?v=2.32.0">
-</head>
-<body class="sign">
-<div class="sign-side">
-  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.32.0#mark"></use></svg>Smart Wallet</a>
-  <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
-    <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
-    <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
-    <path d="M90 26a26 26 0 0 1 52 0V129.7A33 33 0 0 0 90 129.7z"/>
-    <path d="M90 150a26 26 0 0 1 52 0v37a26 26 0 0 1-52 0z"/>
-    <path d="M180 74a26 26 0 0 1 52 0V138.7A33 33 0 0 0 180 138.7z"/>
-    <path d="M180 159a26 26 0 0 1 52 0v75a26 26 0 0 1-52 0z"/>
-  </svg>
-</div>
-<main class="sign-main">
-  <div class="sign-box">
-    <h1>Enter your code</h1>
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
+  <link rel="stylesheet" href="css/demo.css?v=2.33.0">
+<script type="module" blocking="render">
+  import { enterCode, pendingUser, showCode } from './js/security.js?v=2.33.0';
+  import { html, onSubmit, open, signPage } from './js/ui.js?v=2.33.0';
+  import { t } from './js/texts.js?v=2.33.0';
+
+  signPage(t('Enter your code'), html`
     <p class="muted">Your authenticator app shows six digits for Smart Wallet.</p>
     <div class="demo-accounts">
       <p>This is a demo. If you have no app, fill in what it would show:</p>
@@ -45,12 +35,7 @@
       </div>
       <button class="button button-wide" type="submit">Log in</button>
     </form>
-    <p class="muted"><a href="index.html">Log in with another account</a></p>
-  </div>
-</main>
-<script type="module">
-  import { enterCode, pendingUser, showCode } from './js/security.js?v=2.32.0';
-  import { onSubmit, open } from './js/ui.js?v=2.32.0';
+    <p class="muted"><a href="index.html">Log in with another account</a></p>`);
 
   if (pendingUser()) {
     showCode(pendingUser(), 'code');
@@ -69,6 +54,22 @@
     },
   });
 </script>
-<script src="js/app.js?v=2.32.0" defer></script>
+</head>
+<body class="sign">
+<div class="sign-side">
+  <a class="brand" translate="no" href="../index.html"><svg class="brand-mark" aria-hidden="true"><use href="images/icons.svg?v=2.33.0#mark"></use></svg>Smart Wallet</a>
+  <svg class="front-mark" viewBox="0 0 232 260" aria-hidden="true">
+    <path d="M0 74a26 26 0 0 1 52 0v84a26 26 0 0 1-52 0z"/>
+    <path d="M0 178.3A33 33 0 0 0 52 178.3V234a26 26 0 0 1-52 0z"/>
+    <path d="M90 26a26 26 0 0 1 52 0V129.7A33 33 0 0 0 90 129.7z"/>
+    <path d="M90 150a26 26 0 0 1 52 0v37a26 26 0 0 1-52 0z"/>
+    <path d="M180 74a26 26 0 0 1 52 0V138.7A33 33 0 0 0 180 138.7z"/>
+    <path d="M180 159a26 26 0 0 1 52 0v75a26 26 0 0 1-52 0z"/>
+  </svg>
+</div>
+<main class="sign-main">
+  <div class="sign-box"></div>
+</main>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

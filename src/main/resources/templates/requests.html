@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Requests', 'transfers', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Requests')}, 'transfers', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -33,11 +33,11 @@
         <div class="rows">
             <div class="row row-ask" th:each="request : ${toPay}" th:id="${request.id}">
                 <span th:replace="~{fragments/parts :: avatar(${request.person}, null)}"></span>
-                <span class="row-text"><strong th:text="${request.person}">maria_k</strong><span th:text="|Asked on ${@format.date(request.createdOn)}${request.note == null ? '' : ' “' + request.note + '”'}|">Asked on 24 Dec 2026 “Pizza night”</span></span>
+                <span class="row-text"><strong th:text="${request.person}">maria_k</strong><span th:text="|${@texts.of('Asked on %s', @format.date(request.createdOn))}${@format.note(request.note)}|">Asked on 24 Dec 2026 “Pizza night”</span></span>
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€12.50</strong></span>
                 <div class="row-actions">
-                    <button class="button button-small" type="button" th:data-open="|pay-${request.id}|" th:aria-label="|Pay ${request.person}|">Pay</button>
-                    <button class="button button-soft button-small" type="button" th:data-open="|decline-${request.id}|" th:aria-label="|Decline the request from ${request.person}|">Decline</button>
+                    <button class="button button-small" type="button" th:data-open="|pay-${request.id}|" th:aria-label="${@texts.of('person|Pay %s', request.person)}">Pay</button>
+                    <button class="button button-soft button-small" type="button" th:data-open="|decline-${request.id}|" th:aria-label="${@texts.of('Decline the request from %s', request.person)}">Decline</button>
                 </div>
             </div>
         </div>
@@ -48,10 +48,10 @@
         <div class="rows">
             <div class="row row-ask" th:each="request : ${asked}" th:id="${request.id}">
                 <span th:replace="~{fragments/parts :: avatar(${request.person}, null)}"></span>
-                <span class="row-text"><strong th:text="${request.person}">ivan123</strong><span th:text="|Asked on ${@format.date(request.createdOn)}${request.note == null ? '' : ' “' + request.note + '”'}|">Asked on 24 Dec 2026 “Concert”</span></span>
+                <span class="row-text"><strong th:text="${request.person}">ivan123</strong><span th:text="|${@texts.of('Asked on %s', @format.date(request.createdOn))}${@format.note(request.note)}|">Asked on 24 Dec 2026 “Concert”</span></span>
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€8.00</strong></span>
                 <div class="row-actions">
-                    <button class="button button-soft button-small" type="button" th:data-open="|cancel-${request.id}|" th:aria-label="|Cancel the request to ${request.person}|">Cancel</button>
+                    <button class="button button-soft button-small" type="button" th:data-open="|cancel-${request.id}|" th:aria-label="${@texts.of('Cancel the request to %s', request.person)}">Cancel</button>
                 </div>
             </div>
         </div>
@@ -62,7 +62,7 @@
         <div class="rows">
             <div class="row" th:each="request : ${answered}" th:id="${request.id}" th:classappend="${request.status.name() != 'PAID'} ? 'row-failed'">
                 <span th:replace="~{fragments/parts :: avatar(${request.person}, null)}"></span>
-                <span class="row-text"><strong th:text="${request.person}">ivan123</strong><span th:text="|${request.outcome}, ${@format.date(request.answeredOn)}${request.note == null ? '' : ' “' + request.note + '”'}|">Paid, 20 Dec 2026 “Concert”</span></span>
+                <span class="row-text"><strong th:text="${request.person}">ivan123</strong><span th:text="|${@texts.of(request.outcome)}, ${@format.date(request.answeredOn)}${@format.note(request.note)}|">Paid, 20 Dec 2026 “Concert”</span></span>
                 <span class="row-end"><strong class="num" th:text="${@format.money(request.amount, request.currency)}">€8.00</strong></span>
             </div>
         </div>
@@ -70,49 +70,49 @@
 
     <dialog class="dialog" th:each="request : ${toPay}" th:with="pay=|pay-${request.id}|, amount=${@format.exact(request.amount, request.currency)}"
             th:id="${pay}" th:aria-labelledby="|${pay}-title|" th:data-open-now="${rejected.isFor(pay)} ? 'true'">
-        <div th:replace="~{fragments/forms :: dialog-head(${pay}, |Pay ${request.person}|)}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head(${pay}, ${@texts.of('person|Pay %s', request.person)})}"></div>
         <form class="form" method="post" th:action="@{/requests/{id}/payment(id=${request.id})}" novalidate>
             <input type="hidden" name="ratesDate" th:value="${ratesDate}">
             <div class="outcome">
                 <p class="outcome-amount num" th:text="${amount}">€12.50</p>
-                <p class="muted" th:if="${request.note}" th:text="|“${request.note}”|">“Pizza night”</p>
+                <p class="muted" th:if="${request.note}" th:text="${@texts.of('“%s”', request.note)}">“Pizza night”</p>
             </div>
             <div class="field">
                 <label th:for="|${pay}-wallet|">From</label>
                 <select class="input" name="wallet" th:id="|${pay}-wallet|" th:aria-describedby="|${pay}-wallet-error|" th:aria-invalid="${rejected.has(pay, 'wallet')} ? 'true'">
                     <option th:each="choice : ${choices.get(request.id)}" th:with="wallet=${choice.wallet}" th:value="${wallet.id}" th:disabled="${!choice.active}"
                             th:selected="${rejected.isFor(pay) ? #strings.toString(wallet.id) == rejected.value(pay, 'wallet', '') : choice.suggested}"
-                            th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${choice.active ? '' : ' (frozen)'}${wallet.currency == request.currency ? '' : ', you pay ' + @format.exact(choice.price, wallet.currency)}|">Vault Zero, €36.03</option>
+                            th:text="${wallet.currency == request.currency ? @format.wallet(wallet) : @texts.of('%s, you pay %s', @format.wallet(wallet), @format.exact(choice.price, wallet.currency))}">Vault Zero, €36.03</option>
                 </select>
                 <p class="error" th:id="|${pay}-wallet-error|" th:if="${rejected.has(pay, 'wallet')}" th:text="${rejected.error(pay, 'wallet')}">There is not that much in Vault Zero</p>
             </div>
-            <button class="button button-wide" type="submit" th:text="|Pay ${amount}|">Pay €12.50</button>
+            <button class="button button-wide" type="submit" th:text="${@texts.of('Pay %s', amount)}">Pay €12.50</button>
         </form>
     </dialog>
 
     <dialog class="dialog" th:each="request : ${toPay}" th:with="decline=|decline-${request.id}|" th:id="${decline}" th:aria-labelledby="|${decline}-title|">
-        <div th:replace="~{fragments/forms :: dialog-head(${decline}, |Decline the request from ${request.person}?|)}"></div>
-        <p class="muted" th:text="|${request.person} is told that you do not pay ${@format.exact(request.amount, request.currency)}${request.note == null ? '' : ' “' + request.note + '”'}.|">maria_k is told that you do not pay €12.50 “Pizza night”.</p>
+        <div th:replace="~{fragments/forms :: dialog-head(${decline}, ${@texts.of('Decline the request from %s?', request.person)})}"></div>
+        <p class="muted" th:text="${@texts.of('%s is told that you do not pay %s%s.', request.person, @format.exact(request.amount, request.currency), @format.note(request.note))}">maria_k is told that you do not pay €12.50 “Pizza night”.</p>
         <form th:action="@{/requests/{id}/declined(id=${request.id})}" th:method="patch">
             <button class="button button-danger button-wide" type="submit">Decline request</button>
         </form>
     </dialog>
 
     <dialog class="dialog" th:each="request : ${asked}" th:with="cancel=|cancel-${request.id}|" th:id="${cancel}" th:aria-labelledby="|${cancel}-title|">
-        <div th:replace="~{fragments/forms :: dialog-head(${cancel}, |Cancel your request to ${request.person}?|)}"></div>
-        <p class="muted" th:text="|${request.person} can no longer pay ${@format.exact(request.amount, request.currency)}${request.note == null ? '' : ' “' + request.note + '”'}. You can ask again at any time.|">ivan123 can no longer pay €8.00 “Concert”. You can ask again at any time.</p>
+        <div th:replace="~{fragments/forms :: dialog-head(${cancel}, ${@texts.of('Cancel your request to %s?', request.person)})}"></div>
+        <p class="muted" th:text="${@texts.of('%s can no longer pay %s%s. You can ask again at any time.', request.person, @format.exact(request.amount, request.currency), @format.note(request.note))}">ivan123 can no longer pay €8.00 “Concert”. You can ask again at any time.</p>
         <form th:action="@{/requests/{id}/cancelled(id=${request.id})}" th:method="patch">
             <button class="button button-danger button-wide" type="submit">Cancel request</button>
         </form>
     </dialog>
 
     <dialog class="dialog" id="new-request" aria-labelledby="new-request-title" th:data-open-now="${rejected.isFor('new-request')} ? 'true'">
-        <div th:replace="~{fragments/forms :: dialog-head('new-request', 'Request money')}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head('new-request', ${@texts.of('Request money')})}"></div>
         <form class="form" method="post" th:action="@{/requests}" novalidate>
-            <div th:replace="~{fragments/forms :: amount('new-request', 'amount', 'Amount')}"></div>
-            <div th:replace="~{fragments/forms :: person('new-request', 'username', 'From', ${suggestions})}"></div>
-            <div th:replace="~{fragments/forms :: wallet('new-request', 'wallet', 'Into', ${wallets})}"></div>
-            <div th:replace="~{fragments/forms :: text('new-request', 'note', 'Note (optional)', '', 'What it is for', 140)}"></div>
+            <div th:replace="~{fragments/forms :: amount('new-request', 'amount', ${@texts.of('Amount')})}"></div>
+            <div th:replace="~{fragments/forms :: person('new-request', 'username', ${@texts.of('From')}, ${suggestions})}"></div>
+            <div th:replace="~{fragments/forms :: wallet('new-request', 'wallet', ${@texts.of('Into')}, ${wallets})}"></div>
+            <div th:replace="~{fragments/forms :: text('new-request', 'note', ${@texts.of('Note (optional)')}, '', ${@texts.of('What it is for')}, 140)}"></div>
             <button class="button button-wide" type="submit">Request money</button>
         </form>
     </dialog>

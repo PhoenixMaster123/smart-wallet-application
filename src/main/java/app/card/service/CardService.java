@@ -8,6 +8,7 @@ import app.card.repository.CardRepository;
 import app.card.repository.RecurringPaymentRepository;
 import app.exception.NotFoundException;
 import app.exception.RejectedException;
+import app.language.Texts;
 import app.pocket.model.Pocket;
 import app.pocket.service.PocketService;
 import app.transaction.model.CardUsed;
@@ -92,8 +93,9 @@ public class CardService {
 
         walletService.requireActive(wallet, "wallet");
         if (!canCreate(user)) {
-            throw new RejectedException("name", "Your %s plan includes %s. Switch to a larger plan to create more."
-                    .formatted(user.getPlan().getDisplayName(), user.getPlan().getCardLimitLabel()));
+            throw new RejectedException("name", "Your %s plan includes %s. Switch to a larger plan to create more.",
+                    user.getPlan().getDisplayName(),
+                    Texts.count(user.getPlan().getCardLimit(), "%d card", "%d cards"));
         }
 
         return cardRepository.save(Card.builder()
@@ -114,7 +116,7 @@ public class CardService {
         Card card = lockOwn(user, cardId);
 
         if (card.getStatus() == CardStatus.USED) {
-            throw new RejectedException("frozen", "%s was already used.".formatted(card.getName()));
+            throw new RejectedException("frozen", "%s was already used.", card.getName());
         }
         card.setStatus(frozen ? CardStatus.FROZEN : CardStatus.ACTIVE);
 

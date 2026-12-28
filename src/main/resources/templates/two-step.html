@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Two-step login', 'security', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Two-step login')}, 'security', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -14,7 +14,7 @@
                 <p>Is the app on this device? <a th:href="${link}">Open it with your key</a></p>
                 <div>
                     <p>Or type the key into the app:</p>
-                    <button type="button" class="id" th:data-copy="${key}" aria-label="Copy the key"><span th:text="${@format.inFours(key)}">GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span>
+                    <button type="button" class="id" th:data-copy="${key}" aria-label="Copy the key"><span th:text="${@format.inFours(key)}">GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status" data-text="Copied"></span>
                 </div>
             </li>
             <li th:with="wrong=${rejected.has('two-step', 'code')}">

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Home', 'home', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Home')}, 'home', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -9,15 +9,15 @@
         <div>
             <div class="hero-head">
                 <p class="hero-note" id="balance-label">Balance</p>
-                <button class="icon-button" type="button" th:data-amounts="${@format.hiding} ? 'shown' : 'hidden'" th:title="${@format.hiding} ? 'Show amounts' : 'Hide amounts'" th:aria-label="${@format.hiding} ? 'Show amounts' : 'Hide amounts'"><svg th:replace="~{fragments/parts :: icon(${@format.hiding ? 'eye' : 'eye-off'})}"></svg></button>
+                <button class="icon-button" type="button" th:data-amounts="${@format.hiding} ? 'shown' : 'hidden'" th:title="${@texts.of(@format.hiding ? 'Show amounts' : 'Hide amounts')}" th:aria-label="${@texts.of(@format.hiding ? 'Show amounts' : 'Hide amounts')}"><svg th:replace="~{fragments/parts :: icon(${@format.hiding ? 'eye' : 'eye-off'})}"></svg></button>
             </div>
             <p class="hero-amount num"><span th:text="${@format.major(balance)}">€1,204</span><span class="minor" th:text="${@format.minor(balance)}">.50</span></p>
-            <p class="hero-note"><span th:text="${#lists.size(user.wallets) == 1} ? |In ${primaryWallet.nickname}| : |Across ${#lists.size(user.wallets)} wallets${user.multiCurrency ? ', in euros' : ''}|">In Vault Zero</span><th:block th:if="${sharedWith != null}">. <a th:href="@{/wallets}" th:text="|${@format.euro(sharedBalance)} of it shared with ${sharedWith}|">€40.00 of it shared with maria_k</a></th:block><th:block th:if="${inPockets.signum() > 0}">. <a th:href="@{/pockets}" th:text="|${@format.euro(inPockets)} more in pockets|">€140.00 more in pockets</a></th:block></p>
+            <p class="hero-note"><span th:text="${#lists.size(user.wallets) == 1 ? @texts.of('In %s', primaryWallet.nickname) : @texts.of(user.multiCurrency ? 'Across %d wallets, in euros' : 'Across %d wallets', #lists.size(user.wallets))}">In Vault Zero</span><th:block th:if="${sharedWith != null}">. <a th:href="@{/wallets}" th:text="${@texts.of('%s of it shared with %s', @format.euro(sharedBalance), sharedWith)}">€40.00 of it shared with maria_k</a></th:block><th:block th:if="${inPockets.signum() > 0}">. <a th:href="@{/pockets}" th:text="${@texts.of('%s more in pockets', @format.euro(inPockets))}">€140.00 more in pockets</a></th:block></p>
             <div class="actions">
                 <a class="action" th:href="@{/transfers}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('send')}"></svg></span>Send</a>
                 <a class="action" th:href="@{/requests(open='new-request')}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg></span>Request</a>
                 <a class="action" th:href="@{/wallets(open=|add-${primaryWallet.id}|)}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('plus')}"></svg></span>Add money</a>
-                <a class="action" th:href="@{/exchange}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('repeat')}"></svg></span>Exchange</a>
+                <a class="action" th:href="@{/exchange}"><span class="action-dot"><svg th:replace="~{fragments/parts :: icon('repeat')}"></svg></span><th:block th:text="${@texts.of('button|Exchange')}">Exchange</th:block></a>
             </div>
         </div>
         <div>
@@ -30,10 +30,10 @@
         <th:block th:if="${count == 1}"><span th:replace="~{fragments/parts :: avatar(${first.person}, null)}"></span></th:block>
         <span class="avatar" aria-hidden="true" th:if="${count > 1}"><svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg></span>
         <p class="row-text">
-            <strong th:text="${count == 1} ? |${first.person} asks for ${@format.money(first.amount, first.currency)}| : |${count} requests are waiting for you|">maria_k asks for €12.50</strong>
-            <span th:if="${count == 1 and first.note != null}" th:text="|“${first.note}”|">“Pizza night”</span>
+            <strong th:text="${count == 1 ? @texts.of('%s asks for %s', first.person, @format.money(first.amount, first.currency)) : @texts.of('%s requests are waiting for you', count)}">maria_k asks for €12.50</strong>
+            <span th:if="${count == 1 and first.note != null}" th:text="${@texts.of('“%s”', first.note)}">“Pizza night”</span>
         </p>
-        <a class="button button-small" th:href="@{/requests}" th:text="${count == 1} ? 'Answer' : 'Answer them'">Answer</a>
+        <a class="button button-small" th:href="@{/requests}" th:text="${@texts.of(count == 1 ? 'Answer' : 'Answer them')}">Answer</a>
     </section>
 
     <div class="columns">
@@ -82,22 +82,22 @@
                 <ul class="ranked">
                     <li th:each="budget : ${budgets}" th:with="left=${@format.euro(budget.left.abs())}">
                         <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon(${budget.icon})}"></svg></span>
-                        <span class="ranked-name" th:text="${budget.name}">Groceries</span>
-                        <span class="num" th:text="|${left} ${budget.left.signum() < 0 ? 'over' : 'left'}|">€115.80 left</span>
+                        <span class="ranked-name" th:text="${@texts.of(budget.name)}">Groceries</span>
+                        <span class="num-text" th:text="${@texts.of(budget.left.signum() < 0 ? '%s over' : '%s left', left)}">€115.80 left</span>
                         <span th:replace="~{fragments/parts :: budget-bar(${budget})}"></span>
-                        <span class="ranked-share" th:text="|${budget.percent}%|">42%</span>
+                        <span class="ranked-share" th:text="${@format.percent(budget.percent)}">42%</span>
                     </li>
                 </ul>
             </section>
 
             <section class="panel" th:if="${!user.subscriptions.isEmpty()}" th:with="plan=${user.subscriptions[0]}">
                 <div class="panel-head">
-                    <h2 th:text="|${plan.type.displayName} plan|">Premium plan</h2>
+                    <h2 th:text="${@texts.of('%s plan', plan.type.displayName)}">Premium plan</h2>
                     <a th:href="@{/subscriptions}">Change</a>
                 </div>
                 <p class="muted" th:if="${plan.free}">Free</p>
                 <p class="muted" th:unless="${plan.free}"
-                   th:text="|${@format.exact(plan.price)} ${plan.period.name() == 'YEARLY' ? 'a year' : 'a month'}, ${plan.renewalAllowed ? 'renews' : 'ends'} on ${@format.date(plan.expiryOn)}|">€19.99 a month, renews on 11 Jan 2027</p>
+                   th:text="${@texts.of(plan.renewalAllowed ? '%s, renews on %s' : '%s, ends on %s', @texts.of(plan.period.name() == 'YEARLY' ? '%s a year' : '%s a month', @format.exact(plan.price)), @format.date(plan.expiryOn))}">€19.99 a month, renews on 11 Jan 2027</p>
             </section>
         </div>
     </div>

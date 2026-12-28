@@ -11,11 +11,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -209,6 +212,20 @@ public class PagesTests extends SignedInPages {
                         .param("username", username).param("password", "river-77").param("country", "BULGARIA"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Use only letters, digits, dots, dashes and underscores")));
+    }
+
+    @Test
+    @DisplayName("Without a username, the form says how long one has to be, whichever rule is asked first")
+    void whenRegister_andTheUsernameIsMissing_thenTheFormSaysWhatItHasToBe() throws Exception {
+        Map<String, Object> page = mockMvc.perform(post("/register").with(csrf())
+                        .param("username", "").param("password", "river-77").param("country", "BULGARIA"))
+                .andExpect(status().isOk())
+                .andReturn().getModelAndView().getModel();
+
+        BindingResult problems = (BindingResult) page.get(BindingResult.MODEL_KEY_PREFIX + "registerRequest");
+
+        assertThat(problems.getFieldErrors("username")).extracting(FieldError::getDefaultMessage)
+                .containsOnly("Username must be between 6 and 20 characters");
     }
 
     @ParameterizedTest

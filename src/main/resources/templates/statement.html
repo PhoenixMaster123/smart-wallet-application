@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page('Statement', 'wallets', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Statement')}, 'wallets', ~{::main})}">
 <body>
 <main class="main" id="main">
     <div class="stack sheet" th:with="wallet=${statement.wallet}, other=${wallet.getOther(me.id).orElse(null)}, months=${statement.months()}, month=${@format.month(statement.month)}">
@@ -29,13 +29,13 @@
             <p class="brand on-paper" translate="no"><svg class="brand-mark" aria-hidden="true"><use th:href="@{/images/icons.svg} + '#mark'"></use></svg>Smart Wallet</p>
             <div class="statement-head">
                 <div>
-                    <h2 id="statement-title" th:text="|Statement for ${month}|">Statement for December 2026</h2>
+                    <h2 id="statement-title" th:text="${@texts.of('Statement for %s', month)}">Statement for December 2026</h2>
                     <p class="muted" th:text="${@format.period(statement.from(), statement.to())}">1 to 26 December 2026</p>
                 </div>
                 <div>
                     <p><strong th:text="${me.displayName}">Viktor Todorov</strong> <span class="muted" th:unless="${me.displayName == me.username}" th:text="${me.username}">Vik1234</span></p>
                     <p class="muted" th:text="|${wallet.nickname}, ${@format.name(wallet.currency)}|">Vault Zero, Euro (EUR)</p>
-                    <p class="muted" th:if="${other != null}" th:text="|Shared with ${other.username}|">Shared with maria_k</p>
+                    <p class="muted" th:if="${other != null}" th:text="${@texts.of('Shared with %s', other.username)}">Shared with maria_k</p>
                 </div>
             </div>
 
@@ -54,15 +54,15 @@
                 <tbody role="rowgroup">
                     <tr role="row" th:each="row, place : ${rows}">
                         <td role="cell" th:text="${@format.dayAndMonth(row.createdOn.toLocalDate())}">1 Dec</td>
-                        <td role="cell"><strong th:text="${row.title}">Corner Market</strong> <span class="muted" th:text="${row.card ?: row.action} + ${row.by ?: ''} + ${row.note == null ? '' : ' “' + row.note + '”'}">Everyday •• 4821</span></td>
+                        <td role="cell"><strong th:text="${row.title}">Corner Market</strong> <span class="muted" th:text="|${row.means}${@format.note(row.note)}|">Everyday •• 4821</span></td>
                         <td role="cell" class="num" th:classappend="${row.incoming} ? 'gain'" th:text="${(row.incoming ? '+' : '-') + @format.money(row.amount, row.currency)}">-€27.30</td>
                         <td role="cell" class="num" th:text="${@format.money(balances[place.index], row.currency)}">€684.92</td>
                     </tr>
                 </tbody>
             </table>
-            <p th:if="${rows.empty}" th:text="|Nothing moved in this wallet in ${month}.|">Nothing moved in this wallet in December 2026.</p>
+            <p th:if="${rows.empty}" th:text="${@texts.of('Nothing moved in this wallet in %s.', month)}">Nothing moved in this wallet in December 2026.</p>
 
-            <p class="muted small" th:text="|Created on ${@format.dateTime(now)}. Smart Wallet is not a bank. The money in this app is made up.|">Created on 26 Dec 2026, 18:36. Smart Wallet is not a bank. The money in this app is made up.</p>
+            <p class="muted small" th:text="${@texts.of('Created on %s. Smart Wallet is not a bank. The money in this app is made up.', @format.dateTime(now))}">Created on 26 Dec 2026, 18:36. Smart Wallet is not a bank. The money in this app is made up.</p>
         </section>
     </div>
 </main>

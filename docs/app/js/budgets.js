@@ -3,8 +3,9 @@
 
 import {
   countedFor, nowIso, persist, rows, spentSince, uuid, CATEGORIES,
-} from './store.js?v=2.32.0';
-import { inEuro } from './rates.js?v=2.32.0';
+} from './store.js?v=2.33.0';
+import { inEuro } from './rates.js?v=2.33.0';
+import { t } from './texts.js?v=2.33.0';
 
 /** From how many percent on it is time to be careful. */
 const CLOSE_FROM = 80;
@@ -96,10 +97,10 @@ export function withoutBudget(user) {
 
 export function createBudget(user, category, amount) {
   if (category !== null && !SPENDING.includes(category)) {
-    return { field: 'category', error: 'Choose what the budget is for' };
+    return { field: 'category', error: t('Choose what the budget is for') };
   }
   if (!withoutBudget(user).includes(category)) {
-    return { field: 'category', error: 'You already have a budget for that. Change it instead.' };
+    return { field: 'category', error: t('You already have a budget for that. Change it instead.') };
   }
   const budget = { id: uuid(), ownerId: user.id, category, amount, createdOn: nowIso() };
   rows('budgets').push(budget);

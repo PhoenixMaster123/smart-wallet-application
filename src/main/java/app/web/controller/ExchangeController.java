@@ -111,7 +111,7 @@ public class ExchangeController {
 
                 return new ModelAndView("redirect:/transactions/" + transaction.getId());
             } catch (RejectedException e) {
-                bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+                bindingResult.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
             }
         }
 

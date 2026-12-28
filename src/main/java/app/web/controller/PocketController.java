@@ -3,6 +3,7 @@ package app.web.controller;
 import app.card.model.CardStatus;
 import app.card.service.CardService;
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.pocket.model.Pocket;
 import app.pocket.model.SavingPlan;
 import app.pocket.model.SharedPocket;
@@ -41,7 +42,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Currency;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -130,7 +130,7 @@ public class PocketController {
     public String create(@Valid PocketRequest pocketRequest, BindingResult bindingResult,
                          @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submit("new-pocket", bindingResult, redirectAttributes, PAGE, () ->
-                "%s is ready. Move some money into it.".formatted(
+                Texts.of("%s is ready. Move some money into it.",
                         pocketService.create(signedIn(userData), pocketRequest).getName()));
     }
 
@@ -138,7 +138,7 @@ public class PocketController {
     public String edit(@PathVariable UUID id, @Valid PocketRequest pocketRequest, BindingResult bindingResult,
                        @AuthenticationPrincipal UserData userData, RedirectAttributes redirectAttributes) {
         return dialogForms.submit("edit-" + id, bindingResult, redirectAttributes, PAGE, () ->
-                "%s is saved.".formatted(pocketService.edit(signedIn(userData), id, pocketRequest).getName()));
+                Texts.of("%s is saved.", pocketService.edit(signedIn(userData), id, pocketRequest).getName()));
     }
 
     @PostMapping("/{id}/deposits")
@@ -147,7 +147,7 @@ public class PocketController {
         return dialogForms.submit("in-" + id, bindingResult, redirectAttributes, PAGE, () -> {
             Pocket pocket = pocketService.moveIn(signedIn(userData), id, topUpRequest.getAmount());
 
-            return "%s moved to %s.".formatted(money(topUpRequest.getAmount(), pocket), pocket.getName());
+            return Texts.of("%s moved to %s.", money(topUpRequest.getAmount(), pocket), pocket.getName());
         });
     }
 
@@ -157,7 +157,7 @@ public class PocketController {
         return dialogForms.submit("out-" + id, bindingResult, redirectAttributes, PAGE, () -> {
             Pocket pocket = pocketService.takeOut(signedIn(userData), id, topUpRequest.getAmount());
 
-            return "%s moved back to %s.".formatted(
+            return Texts.of("%s moved back to %s.",
                     money(topUpRequest.getAmount(), pocket), pocket.getWallet().getNickname());
         });
     }
@@ -169,8 +169,8 @@ public class PocketController {
             Pocket pocket = pocketService.setRoundUps(signedIn(userData), id, on);
             String wallet = pocket.getWallet().getNickname();
 
-            return on ? "Card payments from %s are now rounded up into %s.".formatted(wallet, pocket.getName())
-                    : "Card payments from %s are no longer rounded up.".formatted(wallet);
+            return on ? Texts.of("Card payments from %s are now rounded up into %s.", wallet, pocket.getName())
+                    : Texts.of("Card payments from %s are no longer rounded up.", wallet);
         });
     }
 
@@ -180,8 +180,8 @@ public class PocketController {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
             String name = pocketService.setRoundUpTimes(signedIn(userData), id, times).getName();
 
-            return times == 1 ? "%s now gets the change of card payments once.".formatted(name)
-                    : "%s now gets %d times the change of card payments.".formatted(name, times);
+            return times == 1 ? Texts.of("%s now gets the change of card payments once.", name)
+                    : Texts.of("%s now gets %d times the change of card payments.", name, times);
         });
     }
 
@@ -198,22 +198,22 @@ public class PocketController {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
             Pocket pocket = savingService.setPaused(signedIn(userData), id, paused);
 
-            return paused ? "Regular saving into %s is paused.".formatted(pocket.getName()) : describeSaving(pocket);
+            return paused ? Texts.of("Regular saving into %s is paused.", pocket.getName()) : describeSaving(pocket);
         });
     }
 
     @DeleteMapping("/{id}/saving")
     public String stopSaving(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                              RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "Nothing more goes into %s by itself.".formatted(
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("Nothing more goes into %s by itself.",
                 savingService.stop(signedIn(userData), id).getName()));
     }
 
     private String describeSaving(Pocket pocket) {
         SavingPlan plan = pocket.getSaving();
 
-        return "%s goes into %s %s, from %s on.".formatted(money(plan.amount(), pocket), pocket.getName(),
-                plan.frequency().getLabel().toLowerCase(Locale.ENGLISH), format.date(plan.nextDate()));
+        return Texts.of("%s goes into %s %s, from %s on.", money(plan.amount(), pocket), pocket.getName(),
+                Texts.inSentence(plan.frequency().getLabel()), format.date(plan.nextDate()));
     }
 
     @DeleteMapping("/{id}")
@@ -222,7 +222,9 @@ public class PocketController {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
             SharedPocket closed = pocketService.close(signedIn(userData), id);
 
-            return "%s is closed. %s".formatted(closed.pocket().getName(), format.wentBack(closed)).strip();
+            String notice = Texts.of("pocket|%s is closed.", closed.pocket().getName());
+
+            return (notice + " " + format.wentBack(closed)).strip();
         });
     }
 

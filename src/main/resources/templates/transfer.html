@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Send money', 'transfers', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Send money')}, 'transfers', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -12,7 +12,7 @@
                 <!--/* From a link. After a mistake it is still there. */-->
                 <div class="notice notice-plain" th:if="${link.asked != null}">
                     <svg th:replace="~{fragments/parts :: icon('hand-coins')}"></svg>
-                    <span th:text="|${link.to} asks for ${@format.exact(link.asked, link.currency)}.${converted ? ' Below is what that is in the currency of your wallet.' : ''}|">anna2026 asks for €12.50.</span>
+                    <span th:text="${@texts.of('%s asks for %s.', link.to, @format.exact(link.asked, link.currency))} + (${converted} ? ' ' + ${@texts.of('Below is what that is in the currency of your wallet.')} : '')">anna2026 asks for €12.50.</span>
                     <input type="hidden" name="to" th:value="${link.to}">
                     <input type="hidden" name="asked" th:value="${link.asked}">
                     <input type="hidden" name="currency" th:value="${link.currency}">
@@ -35,8 +35,8 @@
                 <div class="field">
                     <label for="walletId">From</label>
                     <select class="input" data-prices="amount" th:field="*{walletId}" th:aria-invalid="${#fields.hasErrors('walletId')} ? 'true'" aria-describedby="wallet-hint wallet-error">
-                        <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}" th:data-price="${prices[wallet.id]}"
-                                th:text="|${wallet.nickname}, ${@format.money(wallet.balance, wallet.currency)}${wallet.status.name() == 'INACTIVE' ? ' (frozen)' : ''}|">Vault Zero, €36.03</option>
+                        <option th:each="wallet : ${user.wallets}" th:value="${wallet.id}" th:disabled="${wallet.status.name() == 'INACTIVE'}" th:data-price="${@format.typed(prices[wallet.id])}"
+                                th:text="${@format.wallet(wallet)}">Vault Zero, €36.03</option>
                     </select>
                     <p class="hint" id="wallet-hint" th:if="${user.multiCurrency}">The amount is in the currency of this wallet. If the other person has none in it, it is converted without a fee.</p>
                     <p class="error" id="wallet-error" th:if="${#fields.hasErrors('walletId')}" th:text="${#fields.errors('walletId')[0]}">Choose a wallet</p>

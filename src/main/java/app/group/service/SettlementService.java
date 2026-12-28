@@ -121,7 +121,7 @@ public class SettlementService {
         String receiver = debt.to().username();
         Wallet from = getWallet(payer, form);
         Wallet into = walletService.findReceivingWallet(receiver, group.getCurrency()).orElseThrow(
-                () -> new RejectedException("%s cannot receive money at the moment.".formatted(receiver)));
+                () -> new RejectedException(null, "%s cannot receive money at the moment.", receiver));
         BigDecimal arriving = convert(debt.amount(), group.getCurrency(), into.getCurrency(), form.getRatesDate());
         exchangeRates.requireShown(form.getRatesDate(), into.getCurrency(), from.getCurrency(), WALLET);
 
@@ -148,7 +148,7 @@ public class SettlementService {
         Optional<AskedDebt> before = findFor(debt, settlementRepository.findOpenIn(groupId));
 
         if (before.filter(request -> request.amount().compareTo(debt.amount()) == 0).isPresent()) {
-            throw new RejectedException("You have already asked %s for this.".formatted(debt.from().username()));
+            throw new RejectedException(null, "You have already asked %s for this.", debt.from().username());
         }
 
         User debtor = userService.getOther(creditor, debt.from().username(), null);
@@ -247,7 +247,7 @@ public class SettlementService {
 
     private static RejectedException haveChanged(GroupState state) {
         return new RejectedException(
-                "The amounts in %s have changed. Look at them again.".formatted(state.group().getName()));
+                null, "The amounts in %s have changed. Look at them again.", state.group().getName());
     }
 
     private Wallet getWallet(User owner, SettleRequest form) {
@@ -263,7 +263,7 @@ public class SettlementService {
         BigDecimal converted = exchangeRates.convert(amount, from, to);
 
         if (converted.signum() == 0) {
-            throw new RejectedException("This is too little to convert it to %s.".formatted(to));
+            throw new RejectedException(null, "This is too little to convert it to %s.", to);
         }
         return converted;
     }

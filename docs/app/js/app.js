@@ -28,7 +28,9 @@
 
 function label(button) {
   const dark = document.documentElement.dataset.theme === 'dark';
-  button.querySelector('span').textContent = dark ? 'Use light theme' : 'Use dark theme';
+  const [toDark, toLight] = button.querySelectorAll('span');
+  toDark.hidden = dark;
+  toLight.hidden = !dark;
 }
 
 function names(field) {
@@ -70,7 +72,8 @@ function showCopied(copied) {
   document.querySelectorAll('[data-copy]').forEach((button) => {
     const symbol = button.querySelector('use');
     symbol.setAttribute('href', symbol.getAttribute('href').replace(/#.*/, button === copied ? '#check' : '#copy'));
-    button.nextElementSibling.textContent = button === copied ? 'Copied' : '';
+    const word = button.nextElementSibling;
+    word.textContent = button === copied ? word.dataset.text : '';
   });
 }
 

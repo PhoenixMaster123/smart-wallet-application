@@ -1,5 +1,7 @@
 package app.security;
 
+import app.language.Texts;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -40,21 +42,22 @@ public final class PasswordRules {
     public static String findProblem(String password) {
 
         if (password == null || password.isBlank()) {
-            return "Choose a password";
+            return Texts.of("Choose a password");
         }
 
         int length = password.codePointCount(0, password.length());
         if (length < SHORTEST) {
-            return "Use at least %d characters".formatted(SHORTEST);
+            return Texts.of("Use at least %d characters", SHORTEST);
         }
         if (length > LONGEST) {
-            return "Use at most %d characters".formatted(LONGEST);
+            return Texts.of("Use at most %d characters", LONGEST);
         }
         if (password.getBytes(StandardCharsets.UTF_8).length > MOST_BYTES) {
-            return "This is too long. Emoji and letters like \u0436 or \u00E9 take more room than others.";
+            return Texts.of("This is too long. Emoji and letters like \u0436 or \u00E9 take more room than others.");
         }
 
-        return isEasyToGuess(password.toLowerCase(Locale.ROOT)) ? "This is easy to guess. Choose another one." : null;
+        return isEasyToGuess(password.toLowerCase(Locale.ROOT))
+                ? Texts.of("This is easy to guess. Choose another one.") : null;
     }
 
     /** Whoever tries to get in begins with the name on the account. */

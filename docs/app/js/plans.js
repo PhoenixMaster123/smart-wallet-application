@@ -4,14 +4,16 @@
 // looks every hour. There is nobody to do that here, so every page does it when
 // it opens.
 
-import { activeSubscriptionOf, chargePrice, mainWalletOf, openPlan, persist, PLANS, rows } from './store.js?v=2.32.0';
-import { tell } from './notifications.js?v=2.32.0';
-import { dayOf, daysAfter, periodAfter } from './dates.js?v=2.32.0';
-import { date, exact } from './format.js?v=2.32.0';
-import { priceIn } from './rates.js?v=2.32.0';
+import { activeSubscriptionOf, chargePrice, mainWalletOf, openPlan, persist, PLANS, rows } from './store.js?v=2.33.0';
+import { tell } from './notifications.js?v=2.33.0';
+import { dayOf, daysAfter, periodAfter } from './dates.js?v=2.33.0';
+import { priceIn } from './rates.js?v=2.33.0';
+import { said, whyFailed } from './texts.js?v=2.33.0';
 
 /** At least so many days before, so there is time to do something about it. */
 const NOTICE_DAYS = 3;
+
+const FREE_PLAN = PLANS[0].name;
 
 const ownerOf = ({ ownerId }) => rows('users').find(({ id }) => id === ownerId);
 const planIn = ({ type }) => PLANS.find((plan) => plan.type === type);
@@ -27,8 +29,9 @@ export function nextPayment(subscription) {
 }
 
 function describe({ price, wallet, frozen, covered }) {
-  const problem = (frozen && ' It is still frozen.') || (!covered && ' There is not enough in it yet.') || '';
-  return `${exact(price)} will be taken from ${wallet.nickname}.${problem}`;
+  const sentence = frozen ? '%s will be taken from %s. It is still frozen.'
+    : covered ? '%s will be taken from %s.' : '%s will be taken from %s. There is not enough in it yet.';
+  return said(sentence, { amount: price, currency: 'EUR' }, wallet.nickname);
 }
 
 /** If this comes late, the last day waits for it. */
@@ -41,9 +44,9 @@ function announce(subscription, day) {
   subscription.price = price[subscription.period];
 
   tell(subscription.ownerId, 'PLAN_DUE', `${subscription.id}-${day}`, {
-    title: `Your ${name} plan ${renews ? 'renews' : 'ends'} on ${date(day)}`,
+    title: said(renews ? 'Your %s plan renews on %s' : 'Your %s plan ends on %s', name, { day }),
     detail: renews ? describe(nextPayment(subscription))
-      : `You have the Standard plan from then on. Turn on the renewal to keep ${name}.`,
+      : said('You have the %s plan from then on. Turn on the renewal to keep %s.', FREE_PLAN, name),
     link: 'subscriptions.html',
   });
 }
@@ -69,10 +72,10 @@ function end(subscription, status, today, failed) {
   subscription.expiryOn = `${today}T00:00:00`;
   openPlan(ownerOf(subscription), 'DEFAULT', 'MONTHLY');
 
-  const now = 'You have the Standard plan now.';
   tell(subscription.ownerId, failed ? 'PLAN_UNPAID' : 'PLAN_ENDED', subscription.id, {
-    title: `Your ${planIn(subscription).name} plan has ended`,
-    detail: failed ? `${exact(failed.amount, failed.currency)} could not be paid: ${failed.failureReason}. ${now}` : now,
+    title: said('Your %s plan has ended', planIn(subscription).name),
+    detail: failed ? said('%s could not be paid: %s. You have the %s plan now.', { amount: failed.amount, currency: failed.currency }, whyFailed(failed), FREE_PLAN)
+      : said('You have the %s plan now.', FREE_PLAN),
     link: 'subscriptions.html',
   });
 }

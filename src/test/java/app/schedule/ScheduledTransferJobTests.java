@@ -3,6 +3,7 @@ package app.schedule;
 import app.CommittedChanges;
 import app.exception.RejectedException;
 import app.job.ScheduledTransferJob;
+import app.language.Texts;
 import app.schedule.model.Frequency;
 import app.schedule.model.ScheduledTransfer;
 import app.schedule.repository.ScheduledTransferRepository;
@@ -205,7 +206,8 @@ public class ScheduledTransferJobTests extends CommittedChanges {
 
         assertThat(find(toEmil).getLastPayment()).satisfies(payment -> {
             assertThat(payment.getStatus()).isEqualTo(TransactionStatus.FAILED);
-            assertThat(payment.getFailureReason()).isEqualTo("emil2026 cannot receive money at the moment.");
+            assertThat(Texts.reason(payment.getFailureReason(), payment.getCounterparty()))
+                    .isEqualTo("emil2026 cannot receive money at the moment.");
             assertThat(payment.getCounterparty()).isEqualTo("emil2026");
             assertThat(payment.getAmount()).isEqualByComparingTo("5.00");
             assertThat(payment.getCategory()).isEqualTo(TransactionCategory.TRANSFER);

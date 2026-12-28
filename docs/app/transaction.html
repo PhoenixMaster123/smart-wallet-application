@@ -8,36 +8,36 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="images/app-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="js/theme.js?v=2.32.0"></script>
+  <script src="js/theme.js?v=2.33.0"></script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/onest-latin.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/unbounded-latin.woff2">
-  <link rel="stylesheet" href="css/tokens.css?v=2.32.0">
-  <link rel="stylesheet" href="css/base.css?v=2.32.0">
-  <link rel="stylesheet" href="css/components.css?v=2.32.0">
-  <link rel="stylesheet" href="css/shell.css?v=2.32.0">
+  <link rel="stylesheet" href="css/tokens.css?v=2.33.0">
+  <link rel="stylesheet" href="css/base.css?v=2.33.0">
+  <link rel="stylesheet" href="css/components.css?v=2.33.0">
+  <link rel="stylesheet" href="css/shell.css?v=2.33.0">
 <script type="module" blocking="render">
   import {
     countedFor, currentUser, dealingsAround, refresh, transactionById, transactionsOf, walletsOf, CATEGORIES,
-  } from './js/store.js?v=2.32.0';
+  } from './js/store.js?v=2.33.0';
   import {
-    page, html, icon, amount, avatar, iconAvatar, movementOf, byOf, headingOf, empty, dialog, onSubmit,
-  } from './js/ui.js?v=2.32.0';
-  import { date, dateTime, money, rateText } from './js/format.js?v=2.32.0';
-  import { SPENDING } from './js/budgets.js?v=2.32.0';
-  import { canChange, categoryForAll, changeAll, changeCategory } from './js/categories.js?v=2.32.0';
-  import { blockedShopsOf, setShopBlocked, shopOf } from './js/cards.js?v=2.32.0';
-  import { recurringOf } from './js/recurring.js?v=2.32.0';
-  import { groupsOf, groupsWith } from './js/groups.js?v=2.32.0';
-  import { isBill } from './js/group-bills.js?v=2.32.0';
+    page, html, icon, amount, avatar, iconAvatar, movementOf, isByTheOther, meansOf, headingOf, empty, dialog, onSubmit,
+  } from './js/ui.js?v=2.33.0';
+  import { date, dateTime, money, noteText, rateText } from './js/format.js?v=2.33.0';
+  import { SPENDING } from './js/budgets.js?v=2.33.0';
+  import { canChange, categoryForAll, changeAll, changeCategory } from './js/categories.js?v=2.33.0';
+  import { blockedShopsOf, setShopBlocked, shopOf } from './js/cards.js?v=2.33.0';
+  import { recurringOf } from './js/recurring.js?v=2.33.0';
+  import { groupsOf, groupsWith } from './js/groups.js?v=2.33.0';
+  import { isBill } from './js/group-bills.js?v=2.33.0';
+  import { inSentence, t } from './js/texts.js?v=2.33.0';
 
   const shown = () => transactionById(new URLSearchParams(window.location.search).get('id'));
-  const paidTo = ({ person, name }) => `All payments ${person ? 'to' : 'at'} ${name}`;
 
   /** Who it was with is in the heading, so a row begins with its day. */
   function earlier(row) {
     return html`
       <a class="row row-plain${row.failed && ' row-failed'}" href="transaction.html?id=${encodeURIComponent(row.id)}">
-        <span class="row-text"><strong>${date(row.createdOn)}</strong><span>${row.failed ? row.failureReason : row.card ?? row.action}${byOf(row)}${row.note && ` “${row.note}”`}</span></span>
+        <span class="row-text"><strong>${date(row.createdOn)}</strong><span>${meansOf(row)}${noteText(row.note)}</span></span>
         <span class="row-end">
           ${amount(row)}
           ${row.failed && html`<span>Failed</span>`}
@@ -52,11 +52,11 @@
     return html`
       <section class="panel">
         <div class="panel-head">
-          <h2>${person ? `You and ${name}` : `At ${name}`}</h2>
+          <h2>${person ? t('You and %s', name) : t('At %s', name)}</h2>
           ${others.length > 0 && html`<a href="transactions.html?q=${encodeURIComponent(name)}">See all</a>`}
         </div>
         <dl class="figures">
-          <div class="figure"><dt>${person ? 'Sent' : 'Paid'}</dt><dd class="num">${money(paid)}</dd></div>
+          <div class="figure"><dt>${person ? t('Sent') : t('Paid')}</dt><dd class="num">${money(paid)}</dd></div>
           ${person
             ? html`<div class="figure"><dt>Received</dt><dd class="num">${money(received)}</dd></div>`
             : html`<div class="figure"><dt>Payments</dt><dd class="num">${payments}</dd></div>`}
@@ -64,11 +64,12 @@
         ${mixed && html`<p class="hint after">In euros, at the rates of those days.</p>`}
         ${others.length === 0 && html`<p class="muted after">This is the first one.</p>`}
         ${recurringOf(user).filter((contract) => contract.shop === shop).map(({ amount: price, currency, label, card, obstacle, nextDate }) => html`
-          <p class="after"><span>${money(price, currency)} ${label.toLowerCase()} with ${card.name} •• ${card.lastFour}, ${obstacle ? 'will be declined' : 'next'} on ${date(nextDate)}.</span> <a href="cards.html#recurring">Manage</a></p>`)}
+          <p class="after"><span>${t(obstacle ? '%s %s with %s, will be declined on %s.' : '%s %s with %s, next on %s.',
+            money(price, currency), inSentence(label), `${card.name} •• ${card.lastFour}`, date(nextDate))}</span> <a href="cards.html#recurring">Manage</a></p>`)}
         ${others.length > 0 && html`<div class="rows after">${others.map((other) => earlier(movementOf(other)))}</div>`}
         ${shop && html`
           ${isBlocked && html`<p class="hint after">This shop is blocked. That stops its payments, not a contract with it.</p>`}
-          <form class="after" data-do="${isBlocked ? 'unblock' : 'block'}"><button class="button button-soft button-small" type="submit">${isBlocked ? 'Unblock this shop' : 'Block this shop'}</button></form>`}
+          <form class="after" data-do="${isBlocked ? 'unblock' : 'block'}"><button class="button button-soft button-small" type="submit">${isBlocked ? t('Unblock this shop') : t('Block this shop')}</button></form>`}
       </section>`;
   }
 
@@ -78,23 +79,23 @@
   /** With one group it is clear which one is meant. */
   function shareInGroup(groups, transaction) {
     return groups.length === 1
-      ? html`<a class="button button-soft" href="${billPage(groups[0], transaction)}">Add to ${groups[0].name}</a>`
+      ? html`<a class="button button-soft" href="${billPage(groups[0], transaction)}">${t('Add to %s', groups[0].name)}</a>`
       : groups.length > 1 && html`<button class="button button-soft" type="button" data-open="choose-group">Add to a group</button>`;
   }
 
-  const groupDialog = (groups, transaction) => dialog('choose-group', 'Which group?', html`
+  const groupDialog = (groups, transaction) => dialog('choose-group', t('Which group?'), html`
     <div class="rows">
       ${groups.map((group) => html`
         <a class="row" href="${billPage(group, transaction)}">
           ${avatar(group.name)}
-          <span class="row-text"><strong>${group.name}</strong><span>${group.people === 1 ? '1 person' : `${group.people} people`}</span></span>
+          <span class="row-text"><strong>${group.name}</strong><span>${group.people === 1 ? t('1 person') : t('%s people', group.people)}</span></span>
         </a>`)}
     </div>`);
 
   function categoryDialog(user, transaction, dealings) {
     const forAll = dealings && categoryForAll(user, dealings);
 
-    return dialog('change-category', 'Change the category', html`
+    return dialog('change-category', t('Change the category'), html`
       <form class="form" data-do="change" novalidate>
         <fieldset class="field choices">
           <legend class="sr-only">Category</legend>
@@ -103,25 +104,25 @@
               <label class="chip choice">
                 <input type="radio" name="category" value="${name}" ${name === countedFor(transaction) && 'checked'}>
                 ${icon(CATEGORIES[name].icon)}${icon('check')}
-                ${CATEGORIES[name].label}
+                ${t(CATEGORIES[name].label)}
               </label>`)}
           </div>
         </fieldset>
         ${dealings && html`
           <div class="field">
-            <label class="switch">${paidTo(dealings)}, also new ones<input type="checkbox" name="all" value="true" ${forAll && html`aria-describedby="change-category-all"`}></label>
-            ${forAll && html`<p class="hint" id="change-category-all">At the moment, new ones are put into ${CATEGORIES[forAll].label}.</p>`}
+            <label class="switch">${t(dealings.person ? 'All payments to %s, also new ones' : 'All payments at %s, also new ones', dealings.name)}<input type="checkbox" name="all" value="true" ${forAll && html`aria-describedby="change-category-all"`}></label>
+            ${forAll && html`<p class="hint" id="change-category-all">${t('At the moment, new ones are put into %s.', t(CATEGORIES[forAll].label))}</p>`}
           </div>`}
         <button class="button button-wide" type="submit">Save</button>
       </form>`);
   }
 
-  page('Transaction', 'transactions', (user) => {
+  page(t('Transaction'), 'transactions', (user) => {
     const transaction = shown();
 
     // Somebody else's transaction is as good as none, as in the application.
     if (!transaction || transaction.ownerId !== user.id) {
-      return html`<section class="panel">${empty('receipt-text', 'There is nothing here', 'The address may be mistyped, or what it pointed to is gone.',
+      return html`<section class="panel">${empty('receipt-text', t('There is nothing here'), t('The address may be mistyped, or what it pointed to is gone.'),
         html`<a class="button" href="transactions.html">See your activity</a>`)}</section>`;
     }
 
@@ -133,10 +134,11 @@
     // A card payment and its change are two entries that belong together.
     const roundUp = transactionsOf(user.id).find(({ roundUpOf }) => roundUpOf === row.id);
     const payment = row.roundUpOf && transactionById(row.roundUpOf);
+    const category = t(CATEGORIES[countedFor(transaction)].label);
     const sharedIn = groupsWith(user, transaction.id);
     const groups = isBill(transaction)
       ? groupsOf(user).filter((group) => !sharedIn.some(({ id }) => id === group.id)) : [];
-    const linkTo = (entry, text) => html`<a href="transaction.html?id=${encodeURIComponent(entry.id)}">${money(entry.amount, entry.currency)} ${text} ${entry.counterparty}</a>`;
+    const linkTo = (entry, text) => html`<a href="transaction.html?id=${encodeURIComponent(entry.id)}">${t(text, money(entry.amount, entry.currency), entry.counterparty)}</a>`;
     return html`
       <div class="beside">
         <div class="stack">
@@ -151,15 +153,15 @@
             </div>
             <dl class="facts">
               ${row.failed && html`<div><dt>Reason</dt><dd>${row.failureReason}</dd></div>`}
-              ${byOf(row) && html`<div><dt>${row.person && row.incoming ? 'Requested by' : 'Made by'}</dt><dd>${row.madeBy}</dd></div>`}
+              ${isByTheOther(row) && html`<div><dt>${row.person && row.incoming ? t('Requested by') : t('Made by')}</dt><dd>${row.madeBy}</dd></div>`}
               ${row.note && html`<div><dt>Note</dt><dd>${row.note}</dd></div>`}
               ${row.conversion && html`
                 <div><dt>${row.otherSide}</dt><dd class="num">${money(row.conversion.amount, row.conversion.currency)}</dd></div>
                 <div><dt>Rate</dt><dd class="num">${rateText(row.conversion.rate, row.paidIn, row.arrivedIn)}</dd></div>
                 ${row.conversion.fee > 0 && html`<div><dt>Fee</dt><dd class="num">${money(row.conversion.fee, row.paidIn)}</dd></div>`}`}
-              ${roundUp && html`<div><dt>Round-up</dt><dd class="num">${linkTo(roundUp, 'to')}</dd></div>`}
-              ${payment && html`<div><dt>Payment</dt><dd class="num">${linkTo(payment, 'at')}</dd></div>`}
-              ${canChange(transaction) && html`<div><dt>Category</dt><dd><button type="button" class="id" data-open="change-category" aria-label="${CATEGORIES[countedFor(transaction)].label}, change the category"><span>${CATEGORIES[countedFor(transaction)].label}</span>${icon('pencil')}</button></dd></div>`}
+              ${roundUp && html`<div><dt>Round-up</dt><dd class="num">${linkTo(roundUp, 'wallet|%s to %s')}</dd></div>`}
+              ${payment && html`<div><dt>Payment</dt><dd class="num">${linkTo(payment, 'shop|%s at %s')}</dd></div>`}
+              ${canChange(transaction) && html`<div><dt>Category</dt><dd><button type="button" class="id" data-open="change-category" aria-label="${t('%s, change the category', category)}"><span>${category}</span>${icon('pencil')}</button></dd></div>`}
               ${sharedIn.map((group) => html`<div><dt>Group</dt><dd><a href="group.html?id=${encodeURIComponent(group.id)}">${group.name}</a></dd></div>`)}
               <div><dt>Date</dt><dd>${dateTime(row.createdOn)}</dd></div>
               ${row.card && html`<div><dt>Card</dt><dd>${row.card}</dd></div>`}
@@ -167,7 +169,7 @@
               <div><dt>Balance after</dt><dd class="num">${money(row.balanceLeft, row.currency)}</dd></div>
               <div>
                 <dt>Transaction ID</dt>
-                <dd><button type="button" class="id" data-copy="${row.id}" aria-label="Copy the transaction ID"><span>${row.id}</span>${icon('copy')}</button><span class="sr-only" role="status"></span></dd>
+                <dd><button type="button" class="id" data-copy="${row.id}" aria-label="Copy the transaction ID"><span>${row.id}</span>${icon('copy')}</button><span class="sr-only" role="status" data-text="Copied"></span></dd>
               </div>
             </dl>
           </section>
@@ -176,7 +178,7 @@
             ${row.card && !row.failed && own && html`<a class="button button-soft" href="split.html?bill=${encodeURIComponent(row.id)}">Split this bill</a>`}
             ${shareInGroup(groups, transaction)}
             ${row.card && own && html`<a class="button button-soft" href="cards.html">See your cards</a>`}
-            ${row.person && own && html`<a class="button button-soft" href="transfers.html?again=${encodeURIComponent(row.id)}">${row.failed ? 'Try again' : row.incoming ? 'Send money' : 'Send again'}</a>`}
+            ${row.person && own && html`<a class="button button-soft" href="transfers.html?again=${encodeURIComponent(row.id)}">${row.failed ? t('Try again') : row.incoming ? t('Send money') : t('Send again')}</a>`}
           </div>
         </div>
         ${dealings && besideIt(user, own ? shopOf(transaction) : undefined, dealings)}
@@ -192,21 +194,22 @@
     unblock: () => setBlocked(false),
     change({ category, all }) {
       const transaction = shown();
-      const { label } = CATEGORIES[category];
+      const label = t(CATEGORIES[category].label);
 
       if (all) {
         const dealings = dealingsAround(transaction);
         changeAll(currentUser(), transaction, dealings, category);
-        refresh(`${paidTo(dealings)} are in ${label} now. New ones will be, too.`);
+        refresh(t(dealings.person ? 'All payments to %s are in %s now. New ones will be, too.'
+          : 'All payments at %s are in %s now. New ones will be, too.', dealings.name, label));
       } else {
         changeCategory(transaction, category);
-        refresh(`This payment is in ${label} now.`);
+        refresh(t('This payment is in %s now.', label));
       }
     },
   });
 </script>
 </head>
 <body>
-<script src="js/app.js?v=2.32.0" defer></script>
+<script src="js/app.js?v=2.33.0" defer></script>
 </body>
 </html>

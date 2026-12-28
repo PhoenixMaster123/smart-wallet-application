@@ -106,8 +106,8 @@ public class SharedPocketService {
                 .filter(member -> member.getPerson().getId().equals(person.getId())).findFirst();
 
         known.filter(Predicate.not(PocketMember::isGone)).ifPresent(member -> {
-            throw new RejectedException("username", (member.isInvited()
-                    ? "%s is already invited." : "%s already saves with you.").formatted(person.getUsername()));
+            throw new RejectedException("username", member.isInvited()
+                    ? "%s is already invited." : "%s already saves with you.", person.getUsername());
         });
         if (members.stream().filter(Predicate.not(PocketMember::isGone)).count() >= PEOPLE_PER_POCKET - 1) {
             throw new RejectedException("username", "Ten people can save in one pocket at most.");
@@ -203,7 +203,7 @@ public class SharedPocketService {
         BigDecimal amount = form.getAmount();
 
         if (!walletService.canReceive(into)) {
-            throw new RejectedException("Nothing can be added to %s at the moment.".formatted(pocket.getName()));
+            throw new RejectedException(null, "Nothing can be added to %s at the moment.", pocket.getName());
         }
 
         Wallet from = walletService.getOwn(person, form.getWallet());
@@ -213,8 +213,7 @@ public class SharedPocketService {
         }
         exchangeRates.requireShown(form.getRatesDate(), into.getCurrency(), from.getCurrency(), "wallet");
 
-        walletService.payInto(pocket.getOwner(), into, amount, person, from.getId(),
-                "For %s".formatted(pocket.getName()));
+        walletService.payInto(pocket.getOwner(), into, amount, person, from.getId(), pocket.getName());
         walletService.charge(pocket.getOwner(), into.getId(), amount,
                 PocketService.purpose(pocket, "To pocket %s"));
         member.add(amount);

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Transaction', 'transactions', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Transaction')}, 'transactions', ~{::main})}">
 <body>
 <main class="main" id="main" th:with="own=${movement.madeBy == null}">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -17,7 +17,7 @@
                 </div>
 
                 <dl class="facts">
-                    <div th:if="*{by != null}"><dt th:text="*{requested} ? 'Requested by' : 'Made by'">Made by</dt><dd th:text="*{madeBy}">maria_k</dd></div>
+                    <div th:if="*{byTheOther}"><dt th:text="*{@texts.of(requested ? 'Requested by' : 'Made by')}">Made by</dt><dd th:text="*{madeBy}">maria_k</dd></div>
                     <div th:if="*{failed}"><dt>Reason</dt><dd th:text="*{failureReason}">Not enough funds</dd></div>
                     <div th:if="*{note}"><dt>Note</dt><dd th:text="*{note}">Pizza night</dd></div>
                     <th:block th:if="*{conversion}">
@@ -25,9 +25,9 @@
                         <div><dt>Rate</dt><dd class="num" th:text="${@format.rate(movement.conversion.rate, movement.paidIn, movement.arrivedIn)}">1 EUR = 1.0695 USD</dd></div>
                         <div th:if="${movement.conversion.fee != null and movement.conversion.fee.signum() > 0}"><dt>Fee</dt><dd class="num" th:text="${@format.money(movement.conversion.fee, movement.paidIn)}">€0.50</dd></div>
                     </th:block>
-                    <div th:if="${roundUp}"><dt>Round-up</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${roundUp.id})}" th:text="|${@format.money(roundUp.amount, roundUp.currency)} ${#strings.unCapitalize(roundUp.title)}|">€0.70 to Holiday</a></dd></div>
-                    <div th:if="${payment}"><dt>Payment</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${payment.id})}" th:text="|${@format.money(payment.amount, payment.currency)} at ${payment.title}|">€4.30 at Corner Market</a></dd></div>
-                    <div th:unless="${categories.empty}"><dt>Category</dt><dd><button type="button" class="id" data-open="change-category" th:aria-label="|*{category.label}, change the category|"><span th:text="*{category.label}">Groceries</span><svg th:replace="~{fragments/parts :: icon('pencil')}"></svg></button></dd></div>
+                    <div th:if="${roundUp}"><dt>Round-up</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${roundUp.id})}" th:text="${@texts.of('wallet|%s to %s', @format.money(roundUp.amount, roundUp.currency), roundUp.counterparty)}">€0.70 to Holiday</a></dd></div>
+                    <div th:if="${payment}"><dt>Payment</dt><dd class="num"><a th:href="@{/transactions/{id}(id=${payment.id})}" th:text="${@texts.of('shop|%s at %s', @format.money(payment.amount, payment.currency), payment.title)}">€4.30 at Corner Market</a></dd></div>
+                    <div th:unless="${categories.empty}"><dt>Category</dt><dd><button type="button" class="id" data-open="change-category" th:aria-label="*{@texts.of('%s, change the category', @texts.of(category.label))}"><span th:text="*{@texts.of(category.label)}">Groceries</span><svg th:replace="~{fragments/parts :: icon('pencil')}"></svg></button></dd></div>
                     <div th:each="group : ${sharedIn}"><dt>Group</dt><dd><a th:href="@{/groups/{id}(id=${group.id})}" th:text="${group.name}">Vienna</a></dd></div>
                     <div><dt>Date</dt><dd th:text="${@format.dateTime(movement.createdOn)}">24 Dec 2026, 18:30</dd></div>
                     <div th:if="*{card}"><dt>Card</dt><dd th:text="*{card}">Everyday •• 0421</dd></div>
@@ -35,40 +35,40 @@
                     <div><dt>Balance after</dt><dd class="num" th:text="${@format.money(movement.balanceLeft, movement.currency)}">€7.25</dd></div>
                     <div>
                         <dt>Transaction ID</dt>
-                        <dd><button type="button" class="id" th:data-copy="*{id}" aria-label="Copy the transaction ID"><span th:text="*{id}">0642dd9b-bd24-48c6-b874-87d02be410ec</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status"></span></dd>
+                        <dd><button type="button" class="id" th:data-copy="*{id}" aria-label="Copy the transaction ID"><span th:text="*{id}">0642dd9b-bd24-48c6-b874-87d02be410ec</span><svg th:replace="~{fragments/parts :: icon('copy')}"></svg></button><span class="sr-only" role="status" data-text="Copied"></span></dd>
                     </div>
                 </dl>
             </section>
             <div class="button-row">
                 <a class="button" th:href="@{/home}">Done</a>
                 <a class="button button-soft" th:href="@{/requests/split(bill=${movement.id})}" th:if="${movement.card != null and !movement.failed and own}">Split this bill</a>
-                <a class="button button-soft" th:each="group : ${groups}" th:if="${#lists.size(groups) == 1}" th:href="@{/groups/{id}/bill(id=${group.id},payment=${movement.id})}" th:text="|Add to ${group.name}|">Add to Vienna</a>
+                <a class="button button-soft" th:each="group : ${groups}" th:if="${#lists.size(groups) == 1}" th:href="@{/groups/{id}/bill(id=${group.id},payment=${movement.id})}" th:text="${@texts.of('Add to %s', group.name)}">Add to Vienna</a>
                 <button class="button button-soft" type="button" data-open="choose-group" th:if="${#lists.size(groups) > 1}">Add to a group</button>
                 <a class="button button-soft" th:href="@{/cards}" th:if="${movement.card != null and own}">See your cards</a>
                 <a class="button button-soft" th:href="@{/transfers(again=${movement.id})}" th:if="${movement.person and own}"
-                   th:text="${movement.failed} ? 'Try again' : (${movement.incoming} ? 'Send money' : 'Send again')">Send again</a>
+                   th:text="${movement.failed ? @texts.of('Try again') : (movement.incoming ? @texts.of('Send money') : @texts.of('Send again'))}">Send again</a>
             </div>
         </div>
 
         <section class="panel" th:if="${dealings != null}">
             <div class="panel-head">
-                <h2 th:text="${dealings.person} ? |You and ${dealings.name}| : |At ${dealings.name}|">You and ivan123</h2>
+                <h2 th:text="${dealings.person ? @texts.of('You and %s', dealings.name) : @texts.of('At %s', dealings.name)}">You and ivan123</h2>
                 <a th:href="@{/transactions(q=${dealings.name})}" th:unless="${others.empty}">See all</a>
             </div>
             <dl class="figures">
-                <div class="figure"><dt th:text="${dealings.person} ? 'Sent' : 'Paid'">Sent</dt><dd class="num" th:text="${@format.euro(dealings.paid)}">€86.84</dd></div>
+                <div class="figure"><dt th:text="${@texts.of(dealings.person ? 'Sent' : 'Paid')}">Sent</dt><dd class="num" th:text="${@format.euro(dealings.paid)}">€86.84</dd></div>
                 <div class="figure" th:if="${dealings.person}"><dt>Received</dt><dd class="num" th:text="${@format.euro(dealings.received)}">€15.00</dd></div>
                 <div class="figure" th:unless="${dealings.person}"><dt>Payments</dt><dd class="num" th:text="${dealings.payments}">4</dd></div>
             </dl>
             <p class="hint after" th:if="${dealings.mixed}">In euros, at the rates of those days.</p>
             <p class="muted after" th:if="${others.empty}">This is the first one.</p>
-            <p class="after" th:each="payment : ${recurring}"><span th:text="|${@format.money(payment.amount, payment.card.wallet.currency)} ${#strings.toLowerCase(payment.frequency.label)} with ${payment.card.name} •• ${payment.card.lastFour}, ${payment.getObstacle(blocked) == null ? 'next' : 'will be declined'} on ${@format.date(payment.nextDate)}.|">€9.99 every month with Everyday •• 0421, next on 31 Jan 2027.</span> <a th:href="@{/cards#recurring}">Manage</a></p>
+            <p class="after" th:each="payment : ${recurring}"><span th:text="${@texts.of(payment.getObstacle(blocked) == null ? '%s %s with %s, next on %s.' : '%s %s with %s, will be declined on %s.', @format.money(payment.amount, payment.card.wallet.currency), @texts.inSentence(payment.frequency.label), payment.card.name + ' •• ' + payment.card.lastFour, @format.date(payment.nextDate))}">€9.99 every month with Everyday •• 0421, next on 31 Jan 2027.</span> <a th:href="@{/cards#recurring}">Manage</a></p>
             <!--/* Who it was with is in the heading, so a row begins with its day. */-->
             <div class="rows after" th:unless="${others.empty}">
                 <a class="row row-plain" th:each="row : ${others}" th:classappend="${row.failed} ? 'row-failed'" th:href="@{/transactions/{id}(id=${row.id})}">
                     <span class="row-text">
                         <strong th:text="${@format.date(row.createdOn)}">22 Dec 2026</strong>
-                        <span th:text="|${row.failed ? row.failureReason : (row.card ?: row.action)}${row.by ?: ''}${row.note == null ? '' : ' “' + row.note + '”'}|">Sent “Museum tickets”</span>
+                        <span th:text="|${row.means}${@format.note(row.note)}|">Sent “Museum tickets”</span>
                     </span>
                     <span class="row-end">
                         <strong th:replace="~{fragments/parts :: amount(${row})}">-€24.00</strong>
@@ -80,25 +80,25 @@
                 <p class="hint after" th:if="${isBlocked}">This shop is blocked. That stops its payments, not a contract with it.</p>
                 <form class="after" th:action="@{/transactions/{id}/shop(id=${movement.id})}" th:method="patch">
                     <input type="hidden" name="blocked" th:value="${!isBlocked}">
-                    <button class="button button-soft button-small" type="submit" th:text="${isBlocked} ? 'Unblock this shop' : 'Block this shop'">Block this shop</button>
+                    <button class="button button-soft button-small" type="submit" th:text="${@texts.of(isBlocked ? 'Unblock this shop' : 'Block this shop')}">Block this shop</button>
                 </form>
             </th:block>
         </section>
     </div>
 
     <dialog class="dialog" id="choose-group" aria-labelledby="choose-group-title" th:if="${#lists.size(groups) > 1}">
-        <div th:replace="~{fragments/forms :: dialog-head('choose-group', 'Which group?')}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head('choose-group', ${@texts.of('Which group?')})}"></div>
         <div class="rows">
             <a class="row" th:each="group : ${groups}" th:href="@{/groups/{id}/bill(id=${group.id},payment=${movement.id})}">
                 <span th:replace="~{fragments/parts :: avatar(${group.name}, null)}"></span>
-                <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="${group.people == 1} ? '1 person' : |${group.people} people|">3 people</span></span>
+                <span class="row-text"><strong th:text="${group.name}">Vienna</strong><span th:text="${group.people == 1 ? @texts.of('1 person') : @texts.of('%s people', group.people)}">3 people</span></span>
             </a>
         </div>
     </dialog>
 
     <dialog class="dialog" id="change-category" aria-labelledby="change-category-title" th:unless="${categories.empty}"
             th:data-open-now="${rejected.isFor('change-category')} ? 'true'">
-        <div th:replace="~{fragments/forms :: dialog-head('change-category', 'Change the category')}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head('change-category', ${@texts.of('Change the category')})}"></div>
         <form class="form" method="post" th:action="@{/transactions/{id}/category(id=${movement.id})}" th:method="put" novalidate>
             <fieldset class="field choices" aria-describedby="change-category-error">
                 <legend class="sr-only">Category</legend>
@@ -106,14 +106,14 @@
                     <label class="chip choice" th:each="category : ${categories}">
                         <input type="radio" name="category" th:value="${category.name()}" th:checked="${category == movement.category}">
                         <svg th:replace="~{fragments/parts :: icon(${category.icon})}"></svg><svg th:replace="~{fragments/parts :: icon('check')}"></svg>
-                        <th:block th:text="${category.label}">Groceries</th:block>
+                        <th:block th:text="${@texts.of(category.label)}">Groceries</th:block>
                     </label>
                 </div>
                 <p class="error" id="change-category-error" th:if="${rejected.has('change-category', 'category')}" th:text="${rejected.error('change-category', 'category')}">Choose a category</p>
             </fieldset>
             <div class="field" th:if="${dealings != null}">
-                <label class="switch"><th:block th:text="|All payments ${dealings.person ? 'to' : 'at'} ${dealings.name}, also new ones|">All payments at Corner Market, also new ones</th:block><input type="checkbox" name="all" value="true" th:aria-describedby="${categoryForAll == null ? null : 'change-category-all'}" th:checked="${rejected.value('change-category', 'all', '') == 'true'}"></label>
-                <p class="hint" id="change-category-all" th:if="${categoryForAll != null}" th:text="|At the moment, new ones are put into ${categoryForAll.label}.|">At the moment, new ones are put into Shopping.</p>
+                <label class="switch"><th:block th:text="${@texts.of(dealings.person ? 'All payments to %s, also new ones' : 'All payments at %s, also new ones', dealings.name)}">All payments at Corner Market, also new ones</th:block><input type="checkbox" name="all" value="true" th:aria-describedby="${categoryForAll == null ? null : 'change-category-all'}" th:checked="${rejected.value('change-category', 'all', '') == 'true'}"></label>
+                <p class="hint" id="change-category-all" th:if="${categoryForAll != null}" th:text="${@texts.of('At the moment, new ones are put into %s.', @texts.of(categoryForAll.label))}">At the moment, new ones are put into Shopping.</p>
             </div>
             <button class="button button-wide" type="submit">Save</button>
         </form>

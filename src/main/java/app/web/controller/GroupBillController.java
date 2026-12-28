@@ -8,6 +8,7 @@ import app.group.model.GroupPerson;
 import app.group.model.GroupState;
 import app.group.service.GroupBillService;
 import app.group.service.GroupLedger;
+import app.language.Texts;
 import app.request.service.PaymentRequestService;
 import app.security.UserData;
 import app.transaction.model.Transaction;
@@ -113,7 +114,7 @@ public class GroupBillController {
 
                 return new ModelAndView("redirect:" + PAGE.formatted(id));
             } catch (RejectedException e) {
-                bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+                bindingResult.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
             }
         }
 
@@ -125,8 +126,9 @@ public class GroupBillController {
         GroupState state = ledger.getOwn(userData.getUserId(), bill.getGroup().getId());
         BigDecimal own = share(state, form, userData).get(state.of(userData.getUserId()));
 
-        return "%s is added.%s".formatted(bill.getDescription(), own == null ? ""
-                : " Your share is %s.".formatted(format.money(own, bill.getGroup().getCurrency())));
+        return own == null ? Texts.of("%s is added.", bill.getDescription())
+                : Texts.of("%s is added. Your share is %s.", bill.getDescription(),
+                        format.money(own, bill.getGroup().getCurrency()));
     }
 
     private ModelAndView getForm(GroupState state, BillRequest form, boolean amountIsFine, UserData userData) {
@@ -164,8 +166,8 @@ public class GroupBillController {
         return dialogForms.press(redirectAttributes, PAGE.formatted(id), () -> {
             GroupBill bill = billService.remove(signedIn(userData), id, billId);
 
-            return bill.getKind() == BillKind.CASH ? "This is no longer marked as paid."
-                    : "%s is removed.".formatted(bill.getDescription());
+            return bill.getKind() == BillKind.CASH ? Texts.of("This is no longer marked as paid.")
+                    : Texts.of("%s is removed.", bill.getDescription());
         });
     }
 

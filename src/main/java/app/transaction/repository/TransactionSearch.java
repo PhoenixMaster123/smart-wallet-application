@@ -1,5 +1,6 @@
 package app.transaction.repository;
 
+import app.language.Texts;
 import app.subscription.model.SubscriptionType;
 import app.transaction.model.Transaction;
 import app.transaction.model.TransactionCategory;
@@ -80,10 +81,10 @@ public final class TransactionSearch {
         // Some rows are called something else than what is stored
         Path<TransactionCategory> chosen = transaction.get("chosenCategory");
         for (TransactionCategory category : TransactionCategory.values()) {
-            if (contains(category.getLabel(), text)) {
+            if (contains(Texts.of(category.getLabel()), text)) {
                 places.add(builder.equal(chosen, category));
             }
-            if (contains(category.getWording(), text)) {
+            if (category.getWording() != null && contains(Texts.of(category.getWording()), text)) {
                 Predicate kind = isA(category, transaction, builder);
                 // What was bought is called by what it counts for. A plan is always called one.
                 places.add(category == TransactionCategory.SUBSCRIPTION
@@ -91,7 +92,7 @@ public final class TransactionSearch {
             }
         }
         for (SubscriptionType plan : SubscriptionType.values()) {
-            if (contains(plan.getDisplayName() + " plan", text)) {
+            if (contains(Texts.of("%s plan", plan.getDisplayName()), text)) {
                 places.add(builder.and(
                         isA(TransactionCategory.SUBSCRIPTION, transaction, builder),
                         builder.like(description, "% " + plan.name())));
@@ -140,6 +141,6 @@ public final class TransactionSearch {
     }
 
     private static boolean contains(String wording, String text) {
-        return wording != null && wording.toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT));
+        return wording.toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT));
     }
 }

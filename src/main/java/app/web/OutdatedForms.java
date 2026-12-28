@@ -1,10 +1,13 @@
 package app.web;
 
+import app.language.Language;
+import app.language.Texts;
 import app.security.LoginProblem;
 import app.security.UserData;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -17,11 +20,13 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.FlashMap;
 import org.springframework.web.servlet.FlashMapManager;
+import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.support.SessionFlashMapManager;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -41,6 +46,13 @@ public class OutdatedForms implements AccessDeniedHandler {
     private final AccessDeniedHandler otherRefusals = new AccessDeniedHandlerImpl();
 
     private final FlashMapManager flashMapManager = new SessionFlashMapManager();
+
+    private final LocaleResolver localeResolver;
+
+    @Autowired
+    public OutdatedForms(LocaleResolver localeResolver) {
+        this.localeResolver = localeResolver;
+    }
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException refusal)
@@ -81,8 +93,11 @@ public class OutdatedForms implements AccessDeniedHandler {
 
     private void openAgain(URI page, HttpServletRequest request, HttpServletResponse response) throws IOException {
 
+        // This is before any controller, so nobody has set the language of the request yet
+        Language reader = Language.preferred(List.of(localeResolver.resolveLocale(request)));
+
         FlashMap message = new FlashMap();
-        message.put(DialogForms.PROBLEM, MESSAGE);
+        message.put(DialogForms.PROBLEM, Texts.in(reader, MESSAGE));
         message.setTargetRequestPath(page.getRawPath());
         flashMapManager.saveOutputFlashMap(message, request, response);
 

@@ -1,5 +1,6 @@
 package app.web.controller;
 
+import app.language.Texts;
 import app.security.UserData;
 import app.user.model.User;
 import app.user.service.UserService;
@@ -49,7 +50,7 @@ public class SharedWalletController {
         return dialogForms.submit("open-shared", bindingResult, redirectAttributes, PAGE, () -> {
             Wallet wallet = sharedWalletService.open(signedIn(userData), sharedWalletRequest);
 
-            return "%s is open, and %s is invited.".formatted(
+            return Texts.of("%s is open, and %s is invited.",
                     wallet.getNickname(), wallet.getInvited().getUsername());
         });
     }
@@ -61,15 +62,15 @@ public class SharedWalletController {
         return dialogForms.submit("invite-" + id, bindingResult, redirectAttributes, PAGE, () -> {
             Wallet wallet = sharedWalletService.invite(signedIn(userData), id, invitationRequest.getUsername());
 
-            return "%s is invited to %s.".formatted(wallet.getInvited().getUsername(), wallet.getNickname());
+            return Texts.of("%s is invited to %s.", wallet.getInvited().getUsername(), wallet.getNickname());
         });
     }
 
     @DeleteMapping("/{id}/invited")
     public String withdraw(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                            RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "The invitation to %s is withdrawn."
-                .formatted(sharedWalletService.withdraw(signedIn(userData), id).getUsername()));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("The invitation to %s is withdrawn.",
+                sharedWalletService.withdraw(signedIn(userData), id).getUsername()));
     }
 
     @PutMapping("/{id}/membership")
@@ -78,7 +79,7 @@ public class SharedWalletController {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
             Wallet wallet = sharedWalletService.join(signedIn(userData), id);
 
-            return "You share %s with %s now.".formatted(wallet.getNickname(), wallet.getOwner().getUsername());
+            return Texts.of("You share %s with %s now.", wallet.getNickname(), wallet.getOwner().getUsername());
         });
     }
 
@@ -89,16 +90,16 @@ public class SharedWalletController {
         return dialogForms.press(redirectAttributes, PAGE, () -> {
             Wallet wallet = sharedWalletService.leave(signedIn(userData), id, balance);
 
-            return (wallet.getOwner() == null ? "%s is closed." : "You have left %s.")
-                    .formatted(wallet.getNickname());
+            return Texts.of(wallet.getOwner() == null ? "%s is closed." : "You have left %s.",
+                    wallet.getNickname());
         });
     }
 
     @DeleteMapping("/{id}/invitation")
     public String decline(@PathVariable UUID id, @AuthenticationPrincipal UserData userData,
                           RedirectAttributes redirectAttributes) {
-        return dialogForms.press(redirectAttributes, PAGE, () -> "You declined the invitation to %s."
-                .formatted(sharedWalletService.decline(signedIn(userData), id).getNickname()));
+        return dialogForms.press(redirectAttributes, PAGE, () -> Texts.of("You declined the invitation to %s.",
+                sharedWalletService.decline(signedIn(userData), id).getNickname()));
     }
 
     private User signedIn(UserData userData) {

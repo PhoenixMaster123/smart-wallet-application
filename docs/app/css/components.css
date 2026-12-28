@@ -149,7 +149,7 @@
 
   .actions {
     display: grid;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-columns: minmax(min-content, 1fr);
     grid-auto-flow: column;
     gap: 6px;
     margin: 24px -8px 0;
@@ -161,7 +161,7 @@
 }
 
 /* With a large font, four names do not fit side by side on a phone. */
-@media (width < 17rem) {
+@media (width < 18rem) {
   .actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row;
@@ -363,6 +363,13 @@
   }
 }
 
+/* With a large font, every other week is still too many. */
+@media (width < 16rem) {
+  .capsules-labelled .capsule:not(:nth-child(4n)) .capsule-label {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------- rows */
 
 .rows {
@@ -509,7 +516,7 @@ button.row {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .row-task > .button {
+  .row-task > .row-text + * {
     grid-column: 2;
     justify-self: start;
   }
@@ -979,7 +986,7 @@ summary.chip .icon {
    place, or their lengths could not be compared. */
 .ranked {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(60%);
   gap: 18px 14px;
 }
 
@@ -997,10 +1004,10 @@ summary.chip .icon {
 
 /* Without anything in front of the names */
 .ranked-plain {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
 }
 
-.ranked .num {
+.ranked :is(.num, .num-text) {
   text-align: right;
 }
 
@@ -1089,6 +1096,11 @@ summary.chip .icon {
   flex-wrap: wrap;
   gap: 4px 10px;
   align-items: center;
+}
+
+/* It says by how much, which can be a long number. */
+.budget-name .badge {
+  white-space: normal;
 }
 
 .budget > .bar,
@@ -1584,46 +1596,53 @@ html:not(.can-share) [data-share] {
   display: block;
 }
 
-/* What and how much, and under that when and what was left. The headings are only read out. */
-@media screen and (max-width: 600px) {
-  .statement-rows,
-  .statement-rows tbody {
-    display: block;
+/* Where there is little room for the table: what and how much, and under that when and what was left.
+   The headings are only read out. */
+@media screen {
+  .statement {
+    container-type: inline-size;
   }
 
-  .statement-rows thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+  @container (width < 40rem) {
+    .statement-rows,
+    .statement-rows tbody {
+      display: block;
+    }
 
-  .statement-rows tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 12px;
-    padding: 12px;
-    border-top: 1px solid var(--line);
-  }
+    .statement-rows thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
 
-  .statement-rows td {
-    padding: 0;
-    border: 0;
-  }
+    .statement-rows tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 12px;
+      padding: 12px;
+      border-top: 1px solid var(--line);
+    }
 
-  .statement-rows td:nth-child(1) {
-    grid-area: 2 / 1;
-    color: var(--ink-2);
-  }
+    .statement-rows td {
+      padding: 0;
+      border: 0;
+    }
 
-  .statement-rows td:nth-child(2) {
-    grid-area: 1 / 1;
-  }
+    .statement-rows td:nth-child(1) {
+      grid-area: 2 / 1;
+      color: var(--ink-2);
+    }
 
-  .statement-rows td:nth-child(4) {
-    grid-area: 2 / 2;
-    color: var(--ink-2);
+    .statement-rows td:nth-child(2) {
+      grid-area: 1 / 1;
+    }
+
+    .statement-rows td:nth-child(4) {
+      grid-area: 2 / 2;
+      color: var(--ink-2);
+    }
   }
 }
 
@@ -1656,8 +1675,10 @@ html:not(.can-share) [data-share] {
 }
 
 .dialog-head h2 {
+  min-width: 0;
   font: 500 1.25rem / 1.3 var(--font-display);
   letter-spacing: -.02em;
+  overflow-wrap: anywhere;
 }
 
 .dialog-head .icon-button {
@@ -1851,7 +1872,7 @@ html:not(.can-share) [data-share] {
 .paycard {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(min-content, 1fr) auto;
   grid-template-rows: auto 1fr auto;
   gap: 0 12px;
   align-items: end;
@@ -1891,6 +1912,11 @@ html:not(.can-share) [data-share] {
   overflow-wrap: anywhere;
 }
 
+/* Next to the name there is a badge at most, while the row of the number has two things in it. */
+.paycard:not(:has(.badge)) h2 {
+  grid-column: 1 / -1;
+}
+
 .paycard .badge {
   align-self: start;
   background: rgb(0 0 0 / .28);
@@ -1916,6 +1942,19 @@ html:not(.can-share) [data-share] {
 
 .paycard-off {
   filter: grayscale(.9);
+}
+
+/* With a large font, a name and a badge do not fit side by side on a phone. */
+@media (width < 17rem) {
+  .paycard :is(h2, .badge) {
+    grid-column: 1 / -1;
+  }
+
+  .paycard .badge {
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 8px;
+  }
 }
 
 .paycard ~ .button-row {

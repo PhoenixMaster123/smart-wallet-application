@@ -71,7 +71,7 @@ public class RateAlertService {
             throw new RejectedException("rate", "You will be told about this one already");
         }
         if (existing.size() >= LIMIT) {
-            throw new RejectedException("rate", "You can have %d alerts. Delete one of them first.".formatted(LIMIT));
+            throw new RejectedException("rate", "You can have %d alerts. Delete one of them first.", LIMIT);
         }
 
         return alertRepository.save(alert);

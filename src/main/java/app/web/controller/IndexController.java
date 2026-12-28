@@ -4,6 +4,7 @@ import app.analytics.service.AnalyticsService;
 import app.budget.service.BudgetService;
 import app.exception.RejectedException;
 import app.exchange.service.ExchangeRates;
+import app.language.Texts;
 import app.pocket.service.PocketService;
 import app.request.model.RequestEntry;
 import app.request.service.PaymentRequestService;
@@ -164,12 +165,13 @@ public class IndexController {
         try {
             userService.register(registerRequest);
         } catch (RejectedException e) {
-            bindingResult.rejectValue(e.getField(), "rejected", e.getMessage());
+            bindingResult.rejectValue(e.getField(), "rejected", e.getLocalizedMessage());
 
             return new ModelAndView("register");
         }
 
-        redirectAttributes.addFlashAttribute("successfulRegistration", "Your account is ready. Log in to start.");
+        redirectAttributes.addFlashAttribute("successfulRegistration",
+                Texts.of("Your account is ready. Log in to start."));
 
         return new ModelAndView("redirect:/login");
     }

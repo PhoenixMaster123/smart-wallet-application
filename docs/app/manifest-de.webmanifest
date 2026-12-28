@@ -1,0 +1,35 @@
+{
+  "name": "Smart Wallet demo",
+  "short_name": "Smart Wallet",
+  "description": "Wallets in mehreren Währungen, Karten, Spartöpfe und Zahlungen unter Freunden",
+  "id": "smart-wallet-demo",
+  "start_url": "index.html",
+  "scope": ".",
+  "display": "standalone",
+  "lang": "de",
+  "background_color": "#f2f1f8",
+  "theme_color": "#f2f1f8",
+  "categories": ["finance"],
+  "icons": [
+    { "src": "images/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "images/app-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "images/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Geld senden",
+      "url": "transfers.html",
+      "icons": [{ "src": "images/shortcut-send.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Geld anfordern",
+      "url": "requests.html?open=new-request",
+      "icons": [{ "src": "images/shortcut-request.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Umtausch",
+      "url": "exchange.html",
+      "icons": [{ "src": "images/shortcut-exchange.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

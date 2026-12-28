@@ -1,5 +1,7 @@
 package app.web.view;
 
+import app.language.Texts;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
@@ -11,8 +13,6 @@ import java.util.stream.Stream;
 /** A list of movements as CSV, for a spreadsheet. */
 public final class Statement {
 
-    private static final String HEADER =
-            "Date,Time,Name,Type,Note,Amount,Currency,Status,Reason,Balance after,Wallet,Transaction ID,Category,By";
 
     /** What a formula begins with, also in the wide letters of East Asian keyboards. */
     private static final String FORMULA_STARTS = "=+-@\uFF1D\uFF0B\uFF0D\uFF20";
@@ -26,7 +26,15 @@ public final class Statement {
     public static String of(List<Movement> rows, Map<String, String> walletNames) {
         return rows.stream()
                 .map(row -> line(row, walletNames.get(row.getWalletId())))
-                .collect(Collectors.joining("\r\n", HEADER + "\r\n", "\r\n"));
+                .collect(Collectors.joining("\r\n", header() + "\r\n", "\r\n"));
+    }
+
+    private static String header() {
+        return String.join(",",
+                Texts.of("Date"), Texts.of("Time"), Texts.of("Name"), Texts.of("Type"), Texts.of("Note"),
+                Texts.of("Amount"), Texts.of("Currency"), Texts.of("Status"), Texts.of("Reason"),
+                Texts.of("Balance after"), Texts.of("Wallet"), Texts.of("Transaction ID"), Texts.of("Category"),
+                Texts.of("payment|By"));
     }
 
     private static String line(Movement row, String wallet) {
@@ -38,12 +46,12 @@ public final class Statement {
                 text(row.getNote()),
                 number(row.isIncoming() ? row.getAmount() : row.getAmount().negate()),
                 row.getCurrency().getCurrencyCode(),
-                row.isFailed() ? "Failed" : "Completed",
+                Texts.of(row.isFailed() ? "Failed" : "Completed"),
                 text(row.getFailureReason()),
                 number(row.getBalanceLeft()),
                 text(wallet),
                 row.getId(),
-                text(row.getCategory().getLabel()),
+                text(Texts.of(row.getCategory().getLabel())),
                 text(row.getMadeBy())
         ).map(Object::toString).collect(Collectors.joining(","));
     }

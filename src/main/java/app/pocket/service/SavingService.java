@@ -58,7 +58,7 @@ public class SavingService {
         Pocket pocket = pocketService.lockOwn(user, pocketId);
         if (pocket.isReached()) {
             throw new RejectedException(
-                    "%s has reached its target. Raise the target first.".formatted(pocket.getName()));
+                    null, "%s has reached its target. Raise the target first.", pocket.getName());
         }
 
         // If the dates stay, they are still counted from the same one. Otherwise the 31st became the 28th for good.
@@ -79,7 +79,7 @@ public class SavingService {
         SavingPlan plan = pocket.getSaving();
 
         if (plan == null) {
-            throw new RejectedException("Nothing is put into %s regularly.".formatted(pocket.getName()));
+            throw new RejectedException(null, "Nothing is put into %s regularly.", pocket.getName());
         }
         if (paused != plan.isPaused()) {
             pocket.setSaving(plan.withNextDate(paused ? null : plan.firstDateAfter(LocalDate.now())));

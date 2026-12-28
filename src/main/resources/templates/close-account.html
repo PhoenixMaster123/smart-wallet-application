@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Close account', 'profile', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Close account')}, 'profile', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -12,16 +12,16 @@
                 <span class="avatar" aria-hidden="true" th:classappend="|tone-${@format.tone(@format.code(wallet.currency))}|" th:text="${@format.code(wallet.currency)}">EUR</span>
                 <span class="row-text">
                     <strong th:text="${wallet.nickname}">Vault Zero</strong>
-                    <span th:text="|Still has ${@format.money(wallet.balance, wallet.currency)}${frozen ? ' and is frozen. Unfreeze it first.' : '. Send it, or pay with a card.'}|">Still has €15.50. Send it, or pay with a card.</span>
+                    <span th:text="${@texts.of(frozen ? 'Still has %s and is frozen. Unfreeze it first.' : 'Still has %s. Send it, or pay with a card.', @format.money(wallet.balance, wallet.currency))}">Still has €15.50. Send it, or pay with a card.</span>
                 </span>
                 <a class="button button-soft button-small" th:if="${frozen}" th:href="@{/wallets}">Go to wallets</a>
-                <a class="button button-soft button-small" th:unless="${frozen}" th:href="@{/transfers(wallet=${wallet.id})}" th:aria-label="|Send money from ${wallet.nickname}|">Send money</a>
+                <a class="button button-soft button-small" th:unless="${frozen}" th:href="@{/transfers(wallet=${wallet.id})}" th:aria-label="${@texts.of('Send money from %s', wallet.nickname)}">Send money</a>
             </li>
             <li class="row row-task" th:each="pocket : ${left.pockets}">
                 <span class="avatar" aria-hidden="true"><svg th:replace="~{fragments/parts :: icon('piggy-bank')}"></svg></span>
                 <span class="row-text">
                     <strong th:text="${pocket.name}">Holiday</strong>
-                    <span th:text="|Still has ${@format.money(pocket.balance, pocket.wallet.currency)}. Take it out, or close the pocket.|">Still has €4.50. Take it out, or close the pocket.</span>
+                    <span th:text="${@texts.of('Still has %s. Take it out, or close the pocket.', @format.money(pocket.balance, pocket.wallet.currency))}">Still has €4.50. Take it out, or close the pocket.</span>
                 </span>
                 <a class="button button-soft button-small" th:href="@{/pockets}">Go to pockets</a>
             </li>
@@ -39,16 +39,16 @@
     <section class="panel narrow" th:if="${left.nothing}">
         <div class="panel-head"><h2>This cannot be undone</h2></div>
         <ul class="points">
-            <li>Nobody can log in as <strong th:text="${user.username}">anna2026</strong> or send you money any more.</li>
+            <li th:text="${@texts.of('Nobody can log in as %s or send you money any more.', user.username)}">Nobody can log in as anna2026 or send you money any more.</li>
             <li>Your name, e-mail address, picture and password are deleted, and so are your cards, pockets, budgets and scheduled transfers. You leave your groups, and open requests end.</li>
-            <li th:unless="${user.plan.name() == 'DEFAULT'}" th:text="|Your ${user.plan.displayName} plan ends today. The rest of the time that you have paid for is lost.|">Your Premium plan ends today. The rest of the time that you have paid for is lost.</li>
-            <li th:each="wallet : ${left.leftBehind}" th:with="other=${wallet.getOther(user.id).get().username}" th:text="${wallet.hasMoney()} ? |${wallet.nickname} and the ${@format.money(wallet.balance, wallet.currency)} in it stay with ${other}.| : |${wallet.nickname} stays with ${other}.|">Household and the €40.00 in it stay with maria_k.</li>
-            <li th:each="member : ${left.staying}" th:with="pocket=${member.pocket}" th:text="|The ${@format.money(member.remaining, pocket.wallet.currency)} of yours in ${pocket.name} stays there. If you want it back, ask ${pocket.owner.username} to remove you from the pocket first.|">The €5.00 of yours in Holiday stays there. If you want it back, ask maria_k to remove you from the pocket first.</li>
-            <li th:each="group : ${left.unsettled}" th:with="amount=${@format.money(group.balance.abs(), group.currency)}" th:text="${group.owing} ? |You still owe ${amount} in ${group.name}. Pay it first, or the others never get it.| : |You still get ${amount} back in ${group.name}. Settle it first, or you never get it.|">You still owe €10.00 in Vienna. Pay it first, or the others never get it.</li>
+            <li th:unless="${user.plan.name() == 'DEFAULT'}" th:text="${@texts.of('Your %s plan ends today. The rest of the time that you have paid for is lost.', user.plan.displayName)}">Your Premium plan ends today. The rest of the time that you have paid for is lost.</li>
+            <li th:each="wallet : ${left.leftBehind}" th:with="other=${wallet.getOther(user.id).get().username}" th:text="${wallet.hasMoney() ? @texts.of('%s and the %s in it stay with %s.', wallet.nickname, @format.money(wallet.balance, wallet.currency), other) : @texts.of('%s stays with %s.', wallet.nickname, other)}">Household and the €40.00 in it stay with maria_k.</li>
+            <li th:each="member : ${left.staying}" th:with="pocket=${member.pocket}" th:text="${@texts.of('The %s of yours in %s stays there. If you want it back, ask %s to remove you from the pocket first.', @format.money(member.remaining, pocket.wallet.currency), pocket.name, pocket.owner.username)}">The €5.00 of yours in Holiday stays there. If you want it back, ask maria_k to remove you from the pocket first.</li>
+            <li th:each="group : ${left.unsettled}" th:with="amount=${@format.money(group.balance.abs(), group.currency)}" th:text="${group.owing ? @texts.of('You still owe %s in %s. Pay it first, or the others never get it.', amount, group.name) : @texts.of('You still get %s back in %s. Settle it first, or you never get it.', amount, group.name)}">You still owe €10.00 in Vienna. Pay it first, or the others never get it.</li>
             <li>Payments stay on record, because they belong to the activity of others, too. Nobody else can have your username.</li>
         </ul>
         <form class="form after" th:action="@{/close-account}" method="post" novalidate>
-            <div th:replace="~{fragments/forms :: password('close', 'password', 'Your password', 'current-password', null, false)}"></div>
+            <div th:replace="~{fragments/forms :: password('close', 'password', ${@texts.of('Your password')}, 'current-password', null, false)}"></div>
             <div class="button-row">
                 <button class="button button-danger" type="submit">Close account</button>
                 <a class="button button-soft" th:href="@{/users/{id}/profile(id=${user.id})}">Cancel</a>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
-      th:replace="~{fragments/layout :: page('Scheduled', 'transfers', ~{::main})}">
+      th:replace="~{fragments/layout :: page(${@texts.of('Scheduled')}, 'transfers', ~{::main})}">
 <body>
 <main class="main" id="main">
     <th:block th:replace="~{fragments/forms :: notices}"></th:block>
@@ -25,13 +25,13 @@
     <section class="panel" aria-labelledby="coming-up" th:unless="${comingUp.empty}">
         <div class="panel-head"><h2 id="coming-up">Coming up</h2></div>
         <div class="rows">
-            <div class="row row-ask" th:each="transfer : ${comingUp}">
+            <div class="row row-ask" th:each="transfer : ${comingUp}" th:with="often=${@texts.of(transfer.frequency.label)}">
                 <span th:replace="~{fragments/parts :: avatar(${transfer.recipient}, null)}"></span>
                 <span class="row-text">
                     <strong th:text="${transfer.recipient}">maria_k</strong>
-                    <span th:text="|${transfer.frequency.label}${transfer.paused ? '' : (transfer.repeating ? ', next on ' : ', on ') + @format.date(transfer.nextDate)}${transfer.note == null ? '' : ' “' + transfer.note + '”'}|">Every month, next on 31 Jan 2027 “Rent”</span>
+                    <span th:text="|${transfer.paused ? often : @texts.of(transfer.repeating ? '%s, next on %s' : '%s, on %s', often, @format.date(transfer.nextDate))}${@format.note(transfer.note)}|">Every month, next on 31 Jan 2027 “Rent”</span>
                     <a th:if="${transfer.paymentId != null}" th:href="@{/transactions/{id}(id=${transfer.paymentId})}" th:classappend="${transfer.failed} ? 'loss'"
-                       th:text="|Last one ${transfer.failed ? 'failed' : 'sent'} on ${@format.date(transfer.paidOn)}${transfer.failed ? ': ' + transfer.failureReason : ''}|">Last one sent on 31 Dec 2026</a>
+                       th:text="${transfer.failed ? @texts.of('Last one failed on %s: %s', @format.date(transfer.paidOn), @texts.reason(transfer.failureReason, transfer.recipient)) : @texts.of('Last one sent on %s', @format.date(transfer.paidOn))}">Last one sent on 31 Dec 2026</a>
                 </span>
                 <span class="row-end">
                     <strong class="num" th:text="${@format.money(transfer.amount, transfer.currency)}">€12.50</strong>
@@ -40,9 +40,9 @@
                 <div class="row-actions">
                     <form th:if="${transfer.repeating}" th:action="@{/scheduled/{id}/paused(id=${transfer.id})}" th:method="patch">
                         <input type="hidden" name="paused" th:value="${!transfer.paused}">
-                        <button class="button button-soft button-small" type="submit" th:aria-label="|${transfer.paused ? 'Resume' : 'Pause'} the transfers to ${transfer.recipient}|" th:text="${transfer.paused} ? 'Resume' : 'Pause'">Pause</button>
+                        <button class="button button-soft button-small" type="submit" th:aria-label="${@texts.of(transfer.paused ? 'Resume the transfers to %s' : 'Pause the transfers to %s', transfer.recipient)}" th:text="${@texts.of(transfer.paused ? 'Resume' : 'Pause')}">Pause</button>
                     </form>
-                    <button class="button button-soft button-small" type="button" th:data-open="|delete-${transfer.id}|" th:aria-label="|Delete the transfer to ${transfer.recipient}|">Delete</button>
+                    <button class="button button-soft button-small" type="button" th:data-open="|delete-${transfer.id}|" th:aria-label="${@texts.of('Delete the transfer to %s', transfer.recipient)}">Delete</button>
                 </div>
             </div>
         </div>
@@ -55,7 +55,7 @@
                 <span th:replace="~{fragments/parts :: avatar(${transfer.recipient}, null)}"></span>
                 <span class="row-text">
                     <strong th:text="${transfer.recipient}">ivan123</strong>
-                    <span th:text="|${transfer.failed ? transfer.failureReason + ', ' : 'Sent on '}${@format.date(transfer.paidOn)}${transfer.note == null ? '' : ' “' + transfer.note + '”'}|">Sent on 20 Dec 2026 “Birthday”</span>
+                    <span th:text="|${transfer.failed ? @texts.reason(transfer.failureReason, transfer.recipient) + ', ' + @format.date(transfer.paidOn) : @texts.of('Sent on %s', @format.date(transfer.paidOn))}${@format.note(transfer.note)}|">Sent on 20 Dec 2026 “Birthday”</span>
                 </span>
                 <span class="row-end">
                     <strong class="num" th:text="${@format.money(transfer.amount, transfer.currency)}">€20.00</strong>
@@ -66,24 +66,24 @@
     </section>
 
     <dialog class="dialog" th:each="transfer : ${comingUp}" th:with="delete=|delete-${transfer.id}|" th:id="${delete}" th:aria-labelledby="|${delete}-title|">
-        <div th:replace="~{fragments/forms :: dialog-head(${delete}, |Delete the transfer to ${transfer.recipient}?|)}"></div>
-        <p class="muted" th:text="|${@format.exact(transfer.amount, transfer.currency)} will not be sent${transfer.repeating ? ' anymore' : ''}.${transfer.paymentId == null ? '' : ' What was sent before stays in your activity.'}|">€12.50 will not be sent anymore. What was sent before stays in your activity.</p>
+        <div th:replace="~{fragments/forms :: dialog-head(${delete}, ${@texts.of('Delete the transfer to %s?', transfer.recipient)})}"></div>
+        <p class="muted" th:text="${@texts.of(transfer.repeating ? '%s will not be sent anymore.' : '%s will not be sent.', @format.exact(transfer.amount, transfer.currency))} + (${transfer.paymentId == null} ? '' : ' ' + ${@texts.of('What was sent before stays in your activity.')})">€12.50 will not be sent anymore. What was sent before stays in your activity.</p>
         <form th:action="@{/scheduled/{id}(id=${transfer.id})}" th:method="delete">
             <button class="button button-danger button-wide" type="submit">Delete transfer</button>
         </form>
     </dialog>
 
     <dialog class="dialog" id="new-schedule" aria-labelledby="new-schedule-title" th:data-open-now="${rejected.isFor('new-schedule')} ? 'true'">
-        <div th:replace="~{fragments/forms :: dialog-head('new-schedule', 'Schedule a transfer')}"></div>
+        <div th:replace="~{fragments/forms :: dialog-head('new-schedule', ${@texts.of('Schedule a transfer')})}"></div>
         <form class="form" method="post" th:action="@{/scheduled}" novalidate>
-            <div th:replace="~{fragments/forms :: amount('new-schedule', 'amount', 'Amount')}"></div>
-            <div th:replace="~{fragments/forms :: person('new-schedule', 'username', 'To', ${suggestions})}"></div>
-            <div th:replace="~{fragments/forms :: wallet('new-schedule', 'wallet', 'From', ${wallets})}"></div>
+            <div th:replace="~{fragments/forms :: amount('new-schedule', 'amount', ${@texts.of('Amount')})}"></div>
+            <div th:replace="~{fragments/forms :: person('new-schedule', 'username', ${@texts.of('To')}, ${suggestions})}"></div>
+            <div th:replace="~{fragments/forms :: wallet('new-schedule', 'wallet', ${@texts.of('From')}, ${wallets})}"></div>
             <div class="field-pair">
                 <div th:replace="~{fragments/forms :: frequency('new-schedule', ${frequencies}, '')}"></div>
-                <div th:replace="~{fragments/forms :: date('new-schedule', 'firstDay', 'Date', ${tomorrow}, ${tomorrow})}"></div>
+                <div th:replace="~{fragments/forms :: date('new-schedule', 'firstDay', ${@texts.of('Date')}, ${tomorrow}, ${tomorrow})}"></div>
             </div>
-            <div th:replace="~{fragments/forms :: text('new-schedule', 'note', 'Note (optional)', '', 'What it is for', 140)}"></div>
+            <div th:replace="~{fragments/forms :: text('new-schedule', 'note', ${@texts.of('Note (optional)')}, '', ${@texts.of('What it is for')}, 140)}"></div>
             <p class="hint">It is sent shortly after midnight. The money has to be in the wallet by then.</p>
             <button class="button button-wide" type="submit">Schedule transfer</button>
         </form>
