@@ -15,6 +15,14 @@ backend behind them. It opens on a couple of months of payments, which is what
 the analytics page reads. State lives in `sessionStorage`, and reloading the
 page starts the demo over on the login screen.
 
+## Walkthrough
+
+[![Smart Wallet from logging in and sending money to cards, pockets, groups and reports](docs/walkthrough.webp)](https://phoenixmaster123.github.io/smart-wallet-application/walkthrough.mp4)
+
+Everything it can do, in three minutes and without sound. The picture plays by itself.
+[The video](https://phoenixmaster123.github.io/smart-wallet-application/walkthrough.mp4) is sharper, and
+can be paused.
+
 ## Requirements
 
 - JDK 17
