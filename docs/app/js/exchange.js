@@ -2,9 +2,9 @@
 
 import {
   charge, credit, decline, planOf, walletsOf,
-} from './store.js?v=2.33.0';
-import { quote } from './rates.js?v=2.33.0';
-import { t } from './texts.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { quote } from './rates.js?v=2.33.1';
+import { t } from './texts.js?v=2.33.1';
 
 export function usableWallets(user) {
   return walletsOf(user.id).filter((wallet) => wallet.status === 'ACTIVE');

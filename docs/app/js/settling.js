@@ -1,13 +1,13 @@
 // SettlementService of the application: settling up in a group, straight away,
 // with a request, or with what was paid in cash.
 
-import { nowIso, payInto, persist, receivingWallet, rows, walletsOf } from './store.js?v=2.33.0';
-import { groupById, ownState, personById, settle } from './group-book.js?v=2.33.0';
-import { NOT_IN_IT } from './groups.js?v=2.33.0';
-import { debtsOf } from './debts.js?v=2.33.0';
-import { ask, pay, priceFrom, suggestedWallet } from './requests.js?v=2.33.0';
-import { convert } from './rates.js?v=2.33.0';
-import { t } from './texts.js?v=2.33.0';
+import { nowIso, payInto, persist, receivingWallet, rows, walletsOf } from './store.js?v=2.33.1';
+import { groupById, ownState, personById, settle } from './group-book.js?v=2.33.1';
+import { NOT_IN_IT } from './groups.js?v=2.33.1';
+import { debtsOf } from './debts.js?v=2.33.1';
+import { ask, pay, priceFrom, suggestedWallet } from './requests.js?v=2.33.1';
+import { convert } from './rates.js?v=2.33.1';
+import { t } from './texts.js?v=2.33.1';
 
 const requestById = (requestId) => rows('requests').find(({ id }) => id === requestId);
 const openIn = (groupId) => rows('requests').filter(({ status, settles }) => status === 'OPEN' && settles?.groupId === groupId);

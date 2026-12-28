@@ -3,10 +3,10 @@
 
 import {
   nowIso, payInto, persist, personNamed, rows, uuid, walletsOf,
-} from './store.js?v=2.33.0';
-import { price } from './rates.js?v=2.33.0';
-import { divide } from './split.js?v=2.33.0';
-import { t } from './texts.js?v=2.33.0';
+} from './store.js?v=2.33.1';
+import { price } from './rates.js?v=2.33.1';
+import { divide } from './split.js?v=2.33.1';
+import { t } from './texts.js?v=2.33.1';
 
 const ANSWERED_SHOWN = 20;
 const PEOPLE_PER_BILL = 20;

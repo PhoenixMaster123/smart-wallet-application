@@ -11,10 +11,10 @@ import {
   SEED_USERS, SEED_WALLETS, SEED_SUBSCRIPTIONS, SEED_TRANSACTIONS, SEED_CARDS, SEED_POCKETS, SEED_MEMBERS,
   SEED_REQUESTS, SEED_BUDGETS, SEED_SCHEDULES, SEED_RECURRING, SEED_GROUPS, SEED_GROUP_MEMBERS, SEED_BILLS,
   SUBSCRIPTION_PRICES, SMART_WALLET_IDENTIFIER,
-} from './seed.js?v=2.33.0';
-import { dayOf, localIso, periodAfter } from './dates.js?v=2.33.0';
-import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.33.0';
-import { CHOSEN_KEY, count, refusal, t } from './texts.js?v=2.33.0';
+} from './seed.js?v=2.33.1';
+import { dayOf, localIso, periodAfter } from './dates.js?v=2.33.1';
+import { convert, inEuro, price, priceIn, rateOf } from './rates.js?v=2.33.1';
+import { CHOSEN_KEY, count, refusal, t } from './texts.js?v=2.33.1';
 
 export { localIso };
 

@@ -79,13 +79,13 @@
                 <p>Nobody has added a payment yet.</p>
             </div>
             <div class="rows" th:unless="${found.bills.empty}">
-                <button class="row" type="button" th:each="bill : ${found.bills}" th:data-open="|bill-${bill.id}|"
+                <button class="row row-bill" type="button" th:each="bill : ${found.bills}" th:classappend="${bill.kind.settlement} ? 'row-whole'" th:data-open="|bill-${bill.id}|"
                         th:with="paid=${bill.payer == own.id ? @texts.of('You paid') : @texts.of('%s paid', bill.paidBy)}, share=${bill.getShareOf(own.id)}">
                     <th:block th:unless="${bill.kind.settlement}"><span th:replace="~{fragments/parts :: avatar(${bill.paidBy}, null)}"></span></th:block>
                     <span class="avatar" aria-hidden="true" th:if="${bill.kind.settlement}"><svg th:replace="~{fragments/parts :: icon(${bill.kind.icon})}"></svg></span>
                     <span class="row-text">
                         <strong th:text="${bill.getTitle(own.id)}">Dinner</strong>
-                        <span th:text="|${bill.kind.settlement ? @texts.of(bill.kind.label) : paid}, ${@format.shortDate(bill.paidOn)}|">You paid, 24 Dec</span>
+                        <span class="row-by" th:text="|${bill.kind.settlement ? @texts.of(bill.kind.label) : paid}, ${@format.shortDate(bill.paidOn)}|">You paid, 24 Dec</span>
                     </span>
                     <span class="row-end">
                         <strong class="num" th:text="${@format.money(bill.amount, currency)}">€30.00</strong>
