@@ -1,0 +1,63 @@
+name: Release
+
+# Pushing a tag such as v2.0.0 checks that version once more and then publishes
+# it as a GitHub release, with the jar attached. See "Releasing" in the README.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+# Never cancel a release halfway
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Tag and pom.xml agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Compare the tag with the version in pom.xml
+        run: |
+          version=$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('pom.xml').getroot().findtext('{*}version'))")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but pom.xml has version $version."
+            exit 1
+          fi
+          echo "Releasing version $version."
+
+  checks:
+    name: Checks
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      # The very jar that the checks have started
+      - name: Download the jar
+        uses: actions/download-artifact@v8
+        with:
+          name: smart-wallet-application-jar
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" smart-wallet-application-*.jar \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
