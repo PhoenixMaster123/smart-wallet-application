@@ -101,10 +101,23 @@ supply `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` as environment variables.
 ./mvnw clean verify       # build and test
 ```
 
-Both run in CI on every push and pull request against `master`, followed by a
-smoke test that boots the packaged jar. A second job builds the Docker image and
-starts it with MySQL. Checkstyle rules live in
-`config/checkstyle/checkstyle.xml`.
+Both run in CI on every push and pull request against `master`. Its jobs run side
+by side: the style, the tests in two halves, a smoke test that boots the packaged
+jar, and one that builds the Docker image and starts it with MySQL. Checkstyle
+rules live in `config/checkstyle/checkstyle.xml`.
+
+## Releasing
+
+Set the new version in `pom.xml`, merge that to `master` and push a tag with the
+same number:
+
+```bash
+git tag -a v2.0.0 -m "Smart Wallet 2.0.0"
+git push origin v2.0.0
+```
+
+The release workflow stops if the tag and `pom.xml` disagree. Otherwise it runs
+every check of CI again and publishes a GitHub release with the jar.
 
 ## Design
 
@@ -169,7 +182,8 @@ because a wallet without a connection could only show balances that are out of d
 
 Fonts: [Onest](https://github.com/googlefonts/onest) and
 [Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font
-License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
+License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License in
+`static/images`.
 
 ## Languages
 
@@ -547,3 +561,7 @@ Packages are organised by feature rather than by layer.
 | `app.init` | A sample call to another service when the application starts |
 | `app.event`, `app.email`, `app.gift` | Application events and their listeners |
 | `app.job` | What runs by the clock |
+
+## License
+
+[MIT](LICENSE). The fonts and icons keep their own licenses, see [Design](#design).
