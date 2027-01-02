@@ -102,7 +102,7 @@ supply `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` as environment variables.
 ```
 
 Both run in CI on every push and pull request against `master`. Its jobs run side
-by side: the style, the tests in two halves, a smoke test that boots the packaged
+by side: the style, the tests in three parts, a smoke test that boots the packaged
 jar, and one that builds the Docker image and starts it with MySQL. Checkstyle
 rules live in `config/checkstyle/checkstyle.xml`.
 
