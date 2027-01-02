@@ -54,9 +54,9 @@ jobs:
           path: target/checkstyle-result.xml
           if-no-files-found: ignore
 
-  # The pages take most of the time, so they run beside the other tests. The
-  # second pattern is the opposite of the first: a new test is always in one of
-  # the two, wherever it is added.
+  # The pages take most of the time, so they run in two parts beside the other
+  # tests. Each pattern leaves out exactly what the others take: a new test is
+  # always in one of them, wherever it is added.
   test:
     name: Test (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -65,8 +65,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pages
-            tests: 'app/web/**'
+          - name: pages A to M
+            tests: '%regex[app/web/[A-M].*]'
+          - name: pages N to Z
+            tests: 'app/web/**, !%regex[app/web/[A-M].*]'
           - name: everything else
             tests: '!app/web/**'
 

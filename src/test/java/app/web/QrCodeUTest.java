@@ -3,6 +3,7 @@ package app.web;
 import app.twostep.model.AuthenticatorKey;
 import app.web.view.QrCode;
 import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
@@ -26,8 +28,8 @@ class QrCodeUTest {
     private static final int WHITE = 0xFFFFFF;
 
     @Test
-    @DisplayName("A camera reads from the picture what was put into it")
-    void whenACodeIsDrawn_thenACameraCanReadIt() throws Exception {
+    @DisplayName("The picture says what was put into it")
+    void whenACodeIsDrawn_thenItCanBeRead() throws Exception {
         String link = AuthenticatorKey.create().linkFor("\u0418\u0432\u0430\u043D_77");
 
         assertThat(read(QrCode.of(link))).isEqualTo(link);
@@ -61,7 +63,10 @@ class QrCodeUTest {
         return Pattern.compile(pattern).matcher(text).results().findFirst().orElseThrow().group(1);
     }
 
-    /** Fills the bars like a browser and looks at the picture. */
+    /**
+     * Fills the bars like a browser and reads the picture. There is nothing else in it, and the reader has to
+     * know that: it looks for the code as in a photo otherwise, and misses about one in a hundred.
+     */
     static String read(QrCode code) throws Exception {
         int width = code.size() * PIXELS;
         int[] picture = new int[width * width];
@@ -75,7 +80,7 @@ class QrCodeUTest {
         });
 
         return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(
-                new RGBLuminanceSource(width, width, picture)))).getText();
+                new RGBLuminanceSource(width, width, picture))), Map.of(DecodeHintType.PURE_BARCODE, true)).getText();
     }
 
     private static int number(MatchResult bar, int group) {
