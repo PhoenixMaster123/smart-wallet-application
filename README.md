@@ -169,7 +169,8 @@ because a wallet without a connection could only show balances that are out of d
 
 Fonts: [Onest](https://github.com/googlefonts/onest) and
 [Unbounded](https://github.com/googlefonts/unbounded), both under the SIL Open Font
-License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License.
+License in `static/fonts`. Icons: [Lucide](https://lucide.dev), ISC License in
+`static/images`.
 
 ## Languages
 
@@ -547,3 +548,7 @@ Packages are organised by feature rather than by layer.
 | `app.init` | A sample call to another service when the application starts |
 | `app.event`, `app.email`, `app.gift` | Application events and their listeners |
 | `app.job` | What runs by the clock |
+
+## License
+
+[MIT](LICENSE). The fonts and icons keep their own licenses, see [Design](#design).
