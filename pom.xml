@@ -13,6 +13,13 @@
     <version>0.0.1-SNAPSHOT</version>
     <name>Smart Wallet Application</name>
     <description>Smart Wallet Application</description>
+    <!-- Without this, the license of the Spring Boot parent would be inherited -->
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/license/mit</url>
+        </license>
+    </licenses>
     <properties>
         <java.version>17</java.version>
         <spring-cloud.version>2024.0.2</spring-cloud.version>
